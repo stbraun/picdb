@@ -5,7 +5,7 @@ from pathlib import Path
 
 from xutilities.sysutils import get_venv
 
-PYTHON_VERSION = 'python3.9'
+PYTHON_VERSION = 'python3.7'
 
 sys.path.insert(0, "./picdb")
 

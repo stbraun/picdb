@@ -118,7 +118,8 @@ class StatusPanel(ttk.Frame):
         info = "memory usage: {:6.3f}MB".format(mem_info.rss / (1024 * 1024))
         self.memory_usage_var.set(info)
 
-    def report_usage(self, prev_mem_info=None, process=psutil.Process(os.getpid())):
+    def report_usage(self, prev_mem_info=None,
+                     process=psutil.Process(os.getpid())):
         """Report memory usage."""
         # find max memory
         if process.is_running():
