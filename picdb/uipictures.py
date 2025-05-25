@@ -147,7 +147,7 @@ class PictureManagement(ttk.Frame):
         """Let user select pictures and import them into database."""
         files = filedialog.askopenfilenames()
         self.logger.info('Files selected for import: %s', str(files))
-        pictures = [Picture(None, os.path.basename(pth), pth, None)
+        pictures = [Picture(None, os.path.basename(pth), pth, "")
                     for pth in files]
         import_counter = 0
         duplicate_counter = 0
