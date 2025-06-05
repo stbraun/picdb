@@ -61,6 +61,13 @@ class LRUCache:
             self._misses += 1
             raise
 
+    def remove(self, key):
+        """Remove the given key from cache."""
+        if key in self.__cache.keys():
+            self.__cache.pop(key)
+            if self.lru_required:
+                self.__update_usage(key)
+
     @property
     def size(self):
         """ Get current size of cache.

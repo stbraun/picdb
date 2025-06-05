@@ -192,6 +192,7 @@ class Persistence:
                          series.parent.key if series.parent is not None else
                          None,
                          series.key)
+        _GROUP_CACHE.remove(series.key)
 
     def delete_group(self, group_):
         """Delete group and picture assignments."""
@@ -199,6 +200,7 @@ class Persistence:
         stmt_grp = "DELETE FROM groups WHERE id=$1"
         self.execute_sql(stmt_pics, group_.key)
         self.execute_sql(stmt_grp, group_.key)
+        _GROUP_CACHE.remove(group_.key)
 
     def add_picture_to_group(self, picture, group_):
         """Add picture to a group.
@@ -378,6 +380,7 @@ class Persistence:
                          picture.path,
                          picture.description,
                          picture.key)
+        _PICTURE_CACHE.remove(picture.key)
 
     def delete_picture(self, picture):
         """Delete given picture. Does also remove tag assignments."""
@@ -386,6 +389,7 @@ class Persistence:
         stmt_pic = "DELETE FROM pictures WHERE id=$1"
         self.execute_sql(stmt_tags, picture.key)
         self.execute_sql(stmt_pic, picture.key)
+        _PICTURE_CACHE.remove(picture.key)
 
     def add_tag_to_picture(self, picture, tag):
         """Add tag to a picture.
@@ -576,12 +580,14 @@ class Persistence:
                          tag.parent.key if tag.parent is not None
                          else None,
                          tag.key)
+        _TAG_CACHE.remove(tag.key)
 
     def delete_tag(self, tag_):
         """Delete given tag and all its assignments."""
         self.logger.debug("delete_tag(%s)", repr(tag_))
         stmt = "DELETE FROM tags WHERE id=$1"
         self.execute_sql(stmt, tag_.key)
+        _TAG_CACHE.remove(tag_.key)
 
     def number_of_tags(self):
         """Provide number of tags currently in database."""
