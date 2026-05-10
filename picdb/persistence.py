@@ -468,7 +468,7 @@ class Persistence:
         :type groups: [Group]
         :param tags: limit result set based on given list of tags
         :type tags: [Tag]
-        :return: pictures matching given path.
+        :return: pictures matching given path, groups, and tags.
         :rtype: [Picture]
         """
         self.logger.debug(
