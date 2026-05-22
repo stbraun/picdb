@@ -31,6 +31,7 @@ from collections.abc import Iterable
 
 from picdb.tag import Tag
 from picdb.picture import Picture
+from picdb.uipictures import common_picture_tags
 
 
 class TestPicture(object):
@@ -94,6 +95,21 @@ class TestPicture(object):
         pic1.assign_tag(tag1)
         assert tag1 in pic1
         assert tag2 not in pic1
+
+    def test_common_picture_tags(self):
+        """Common tags should be returned for all selected pictures."""
+        pic1 = Picture(1, 'pic1', '/com/stbraun/pic1.jpg', 'Picture 1')
+        pic2 = Picture(2, 'pic2', '/com/stbraun/pic2.jpg', 'Picture 2')
+        tag1 = Tag(1, 'tag1', 'Tag 1', None)
+        tag2 = Tag(2, 'tag2', 'Tag 2', None)
+        tag3 = Tag(3, 'tag3', 'Tag 3', None)
+        pic1.tags = [tag1, tag2]
+        pic2.tags = [tag1, tag3]
+        assert [tag1] == common_picture_tags([pic1, pic2])
+
+    def test_common_picture_tags_empty(self):
+        """No common tags are returned when the picture set is empty."""
+        assert [] == common_picture_tags([])
 
     def assign_tags(self):
         """Test setting of tags vector."""

@@ -49,6 +49,24 @@ from .uimasterdata import PicTreeView, FilteredTreeView
 from .uitags import TagSelector
 
 
+def common_picture_tags(pictures):
+    """Return tags that are common to all given pictures.
+
+    The returned tags preserve the order of the first picture's tag list.
+
+    :param pictures: pictures for which common tags shall be computed.
+    :type pictures: [Picture]
+    :return: list of tags that are assigned to every picture
+    :rtype: [Tag]
+    """
+    if not pictures:
+        return []
+    first_picture_tags = list(pictures[0].tags)
+    common_tags = [tag for tag in first_picture_tags
+                   if all(tag in picture.tags for picture in pictures[1:])]
+    return common_tags
+
+
 class PictureManagement(ttk.Frame):
     """Provides UI for importing pictures."""
 
@@ -487,6 +505,7 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         self.save_button = None
         self.picture = None
         self.picture_set = None
+        self._original_common_tags = []
         self._create_widgets()
         # add key bindings: use self as (tk-)tag to bind a listener also to all
         # children widgets
@@ -557,11 +576,17 @@ class PictureMetadataEditor(ttk.Frame, Observable):
     def _save(self):
         """Save current picture or picture set."""
         if self.is_mass_assignment():
-            tags = self.tag_selector.selected_items()
+            selected_tags = self.tag_selector.selected_items()
             groups = self.grp_selector.selected_items()
+            tags_to_add = [tag for tag in selected_tags
+                           if tag not in self._original_common_tags]
+            tags_to_remove = [tag for tag in self._original_common_tags
+                              if tag not in selected_tags]
             for pic in self.picture_set:
-                for tag in tags:
+                for tag in tags_to_add:
                     pic.assign_tag(tag)
+                for tag in tags_to_remove:
+                    pic.remove_tag(tag)
                 for group_ in groups:
                     group_.assign_picture(pic)
                 save_picture(pic)
@@ -616,7 +641,8 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         """
         self.picture_set = pictures
         self.picture = None
-        self.tag_selector.load_items([])
+        self._original_common_tags = common_picture_tags(pictures)
+        self.tag_selector.load_items(self._original_common_tags)
         self.grp_selector.load_items([])
 
     def clear(self):
