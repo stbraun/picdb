@@ -31,9 +31,11 @@ Manage pictures via UI.
 
 import logging
 import os
+import subprocess
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, TclError
 import webbrowser
+from urllib.parse import urlparse, unquote
 
 from PIL import Image, ImageTk
 
@@ -379,6 +381,8 @@ class PictureReferenceTree(PicTreeView):
         external_viewer_cmd = self._show_selected_pic_in_external_viewer
         self.menu.add_command(label='Show in external viewer',
                               command=external_viewer_cmd)
+        self.menu.add_command(label='Reveal in Finder',
+                              command=self._show_selected_pic_in_finder)
 
     @classmethod
     def create_instance(cls, master, tree_only=False):  # pylint: disable=W0221
@@ -430,6 +434,39 @@ class PictureReferenceTree(PicTreeView):
                 webbrowser.open(pic.path)
             else:
                 webbrowser.open('file://' + pic.path)
+
+    def _local_path_from_uri(self, path):
+        """Convert a file URI to a local path if needed."""
+        if path.startswith('file://'):
+            parsed = urlparse(path)
+            return unquote(parsed.path)
+        return path
+
+    def _show_selected_pic_in_finder(self):
+        """Reveal selected picture(s) in macOS Finder."""
+        pics = self.selected_items()
+        for pic in pics:
+            path = self._local_path_from_uri(pic.path)
+            if path.startswith(('http://', 'https://', 'ftp://')):
+                messagebox.showinfo(
+                    title='Reveal in Finder',
+                    message='Cannot reveal remote URL in Finder: {}'.format(
+                        pic.path))
+                continue
+
+            if not os.path.exists(path):
+                messagebox.showerror(
+                    title='Reveal in Finder',
+                    message='File not found: {}'.format(path))
+                continue
+
+            try:
+                subprocess.run(['open', '-R', path], check=True)
+            except subprocess.CalledProcessError as exc:
+                self.logger.error('Failed to reveal file in Finder: %s', exc)
+                messagebox.showerror(
+                    title='Reveal in Finder',
+                    message='Unable to reveal {} in Finder.'.format(path))
 
 
 class PictureReferenceEditor(ttk.LabelFrame):
