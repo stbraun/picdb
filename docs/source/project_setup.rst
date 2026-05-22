@@ -58,6 +58,35 @@ Available commands are:
 
 
 
+Versioning
+==========
+
+Version numbers are maintained in the project metadata and used across distribution, documentation, and application packaging.
+The repository includes a `.bumpversion.cfg` file to automate version updates and file changes.
+
+Use `bumpversion` to update the package version and commit the updated files:
+
+.. code-block:: bash
+
+   bumpversion patch
+   # or bumpversion minor
+   # or bumpversion major
+
+After bumping the version, tag the release in Git with the new version number:
+
+.. code-block:: bash
+
+   git tag -a v1.3.1 -m "Release v1.3.1"
+   git push --tags
+
+The following files are updated by bumpversion and should remain in sync:
+
+- `setup.py`
+- `docs/source/conf.py`
+- `picdb/uistatus.py`
+- `PicDB.spec`
+
+
 Dependency Graph
 ================
 

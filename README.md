@@ -1,0 +1,155 @@
+# PicDB
+
+A simple image management tool for organizing pictures in a PostgreSQL-backed database.
+
+PicDB is built with Python and provides a small GUI application along with helper scripts for assigning pictures to series and tags.
+
+## Features
+
+- image metadata persistence in PostgreSQL
+- GUI built with `tkinter` / `ttk`
+- helper script for batch assigning pictures to groups and tags
+- support for building a macOS application bundle with PyInstaller
+
+## Requirements
+
+- Python 3.13
+- PostgreSQL server and database access
+- `Pillow`
+- `PyYAML`
+- `py-postgresql`
+- `psutil`
+- `xutilities`
+- `pipenv`
+- `bumpversion`
+
+## Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/stbraun/picdb.git
+   cd picdb
+   ```
+
+2. Install the package dependencies.
+
+   Using pip:
+
+   ```bash
+   python3 -m pip install -r <(python3 - <<'PY'
+import sys
+print('\n'.join(['Pillow', 'PyYAML', 'py-postgresql', 'psutil', 'xutilities']))
+PY
+)
+   ```
+
+   Or using pipenv:
+
+   ```bash
+   pipenv install --dev
+   ```
+
+3. Install the PicDB package locally:
+
+   ```bash
+   python3 -m pip install -e .
+   ```
+
+## Configuration
+
+Configuration files are stored under `picdb/resources/`:
+
+- `config_app.yaml` — application configuration
+- `config_log.yaml` — logging configuration
+
+Database connection information is loaded from the configuration, but can be overridden on the command line for helper scripts.
+
+## Usage
+
+Start the main application:
+
+```bash
+python start_picdb.py
+```
+
+Assign pictures to groups and tags using the helper script:
+
+```bash
+python scripts/assign_pictures.py '<path-pattern>' --group 'Series Name' --tag 'Tag Name'
+```
+
+A separate helper script is also provided for launching the NPix environment:
+
+```bash
+./scripts/start_npix.sh
+```
+
+Options supported by `assign_pictures.py`:
+
+- `--db` — database name
+- `--user` — database user
+- `--passwd` — database password
+- `--port` — database port
+- `-g/--group` — group/series name (repeatable)
+- `-t/--tag` — tag name (repeatable)
+- `-d/--dry_run` — list selected pictures without writing to the database
+- `-v/--verbose` — verbose output
+
+## Development
+
+- Tests are located in the `test/` directory.
+- The project uses `pytest`, `hypothesis`, `flake8`, and `pylint` for development.
+- `bumpversion` is used to manage package version updates.
+- Documentation is generated with Sphinx from `docs/source/`.
+
+Build the docs:
+
+```bash
+sphinx-build -b html docs/source docs/build
+```
+
+## Versioning
+
+PicDB maintains release version metadata in `setup.py`, `docs/source/conf.py`, `picdb/uistatus.py`, and `PicDB.spec`.
+Use `bumpversion` to bump the version and commit the updated files:
+
+```bash
+bumpversion patch
+# or bumpversion minor
+# or bumpversion major
+```
+
+After bumping the version, create a Git tag that matches the new version number:
+
+```bash
+git tag -a v1.3.1 -m "Release v1.3.1"
+git push --tags
+```
+
+## Packaging
+
+The repository includes a PyInstaller spec file (`PicDB.spec`) for creating a macOS application bundle.
+
+Build and packaging workflows are documented in `docs/source/project_setup.rst`.
+Use the helper scripts to create the application bundle and documentation:
+
+- `./builder.sh build` — build the macOS app bundle using PyInstaller
+- `./builder.sh doc` — build source distribution and generate HTML documentation
+- `./create_app.sh` — build the app from the current `PicDB.spec`
+- `./create_app.sh -n` — generate a new PyInstaller spec file from `start_picdb.py`
+
+Alternatively, use Paver commands if configured:
+
+- `paver build`
+- `paver build_app`
+- `paver deploy`
+
+## License
+
+MIT License
+
+## Project
+
+- Repository: https://github.com/stbraun/picdb
+- Author: Stefan Braun
