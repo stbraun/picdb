@@ -43,7 +43,7 @@ from .uistatus import StatusPanel
 from .uipictures import PictureManagement
 from .uigroups import GroupManagement
 from .uitags import TagManagement
-from .persistence import create_db, DBParameters
+from .persistence import create_db, DBParameters, clear_caches
 from .config import get_configuration
 
 
@@ -64,6 +64,10 @@ class Application(ttk.Frame):
         """
         self.master.title = title
 
+    def _clear_caches(self):
+        """Clear persistence caches."""
+        clear_caches()
+
     def create_widgets(self):
         """Build UI."""
         notebook = ttk.Notebook(self)
@@ -78,9 +82,17 @@ class Application(ttk.Frame):
         status_panel = StatusPanel(self)
         status_panel.grid(row=1, column=0, sticky=(tk.N, tk.W, tk.E, tk.S))
 
-        ttk.Button(self, text='Quit',
-                   command=self.quit).grid(row=2, column=0,
-                                           sticky=(tk.N, tk.S))
+        button_frame = ttk.Frame(self)
+        button_frame.grid(row=2, column=0, sticky=(tk.W, tk.E))
+        button_frame.columnconfigure(0, weight=1)
+        button_frame.columnconfigure(3, weight=1)
+        ttk.Button(button_frame, text='Clear caches',
+                   command=self._clear_caches).grid(row=0, column=1,
+                                                    sticky=(tk.W,),
+                                                    padx=(0, 5))
+        ttk.Button(button_frame, text='Quit',
+                   command=self.quit).grid(row=0, column=2,
+                                           sticky=(tk.W,))
         self.rowconfigure(0, weight=1, minsize=400)
         self.rowconfigure(1, weight=0)
         self.rowconfigure(2, weight=0)

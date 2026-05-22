@@ -119,6 +119,14 @@ def get_db():
     return _DB
 
 
+def clear_caches():
+    """Clear all persistence caches."""
+    if _DB is not None:
+        _TAG_CACHE.clear()
+        _PICTURE_CACHE.clear()
+        _GROUP_CACHE.clear()
+
+
 class Persistence:
     """Implementation of persistence."""
 
