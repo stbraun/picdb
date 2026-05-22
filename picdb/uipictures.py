@@ -37,6 +37,11 @@ import webbrowser
 
 from PIL import Image, ImageTk
 
+try:
+    RESAMPLING_FILTER = Image.Resampling.LANCZOS
+except AttributeError:
+    RESAMPLING_FILTER = Image.ANTIALIAS
+
 from .commons import get_resource_path
 from .groupservices import retrieve_groups_for_picture, save_group
 from .persistence import DuplicateException
@@ -223,7 +228,7 @@ class PictureManagement(ttk.Frame):
                 img = Image.open(placeholder)
             img.thumbnail(
                 (self._canvas_width - 2, self._canvas_height - 2),
-                Image.ANTIALIAS)
+                RESAMPLING_FILTER)
             self.image = ImageTk.PhotoImage(img)
             self.canvas.delete(self.image_tag)  # delete old picture if any
             self.canvas.create_image(1, 1, anchor=tk.NW,

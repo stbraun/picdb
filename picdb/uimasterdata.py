@@ -49,7 +49,14 @@ class PicTreeView(ttk.Treeview, Observable):
         self.menu = tk.Menu(self)
         self.menu.add_command(label='Delete selected items',
                               command=self.__delete_selected_items)
-        self.bind('<2>', lambda e: self.menu.post(e.x_root, e.y_root))
+        self.bind('<2>', self._show_context_menu)
+        self.bind('<3>', self._show_context_menu)
+        self.bind('<Control-Button-1>', self._show_context_menu)
+
+    def _show_context_menu(self, event):
+        """Show the context menu at the pointer location."""
+        self.menu.post(event.x_root, event.y_root)
+        return 'break'
 
     @classmethod
     def create_instance(cls, master, **kwargs):
