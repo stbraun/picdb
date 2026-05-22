@@ -32,6 +32,7 @@ from collections.abc import Iterable
 
 from picdb.group import Group
 from picdb.entity import Entity
+from picdb.tag import Tag
 
 
 class TestGroup(object):
@@ -101,3 +102,32 @@ class TestGroup(object):
         g.assign_picture(p1)
         assert p1 in g
         assert p2 not in g
+
+    def test_assign_tag(self):
+        g = Group(1, 'a', 'A')
+        t1 = Tag(None, 't1', '')
+        t2 = Tag(None, 't2', '')
+        g.assign_tag(t1)
+        g.assign_tag(t2)
+        tags = [t for t in g.tags]
+        assert 2 == len(tags)
+        assert t1 in tags
+        assert t2 in tags
+
+    def test_assign_same_tag_multiple_times(self):
+        g = Group(1, 'a', 'A')
+        t1 = Tag(None, 't1', '')
+        g.assign_tag(t1)
+        assert t1 in g.tags
+        assert 1 == len(g.tags)
+        g.assign_tag(t1)
+        assert 1 == len(g.tags)
+
+    def test_remove_tag(self):
+        g = Group(1, 'a', 'A')
+        t1 = Tag(None, 't1', '')
+        g.assign_tag(t1)
+        assert 1 == len(g.tags)
+        g.remove_tag(t1)
+        assert 0 == len(g.tags)
+        g.remove_tag(t1)

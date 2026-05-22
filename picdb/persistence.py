@@ -151,9 +151,9 @@ class Persistence:
         try:
             stmt = self.conn.prepare(stmt_)
             try:
-                stmt(*args)
+                result = stmt(*args)
                 self.conn.commit()
-                return True
+                return result
             except UniqueError as uq_err:
                 self.conn.rollback()
                 self.logger.debug('duplicate: %s', stmt)
@@ -174,10 +174,12 @@ class Persistence:
         """
         self.logger.debug("Add group to DB: %s", group.name)
         stmt = '''INSERT INTO groups (identifier, description, parent)
-        VALUES ($1, $2, $3)'''
+        VALUES ($1, $2, $3) RETURNING id'''
         parent = group.parent.key if group.parent is not None else None
         try:
-            self.execute_sql(stmt, group.name, group.description, parent)
+            result = self.execute_sql(stmt, group.name, group.description, parent)
+            if result is not False and len(result) > 0:
+                group.key = result[0][0]
         except UniqueError as uq_err:
             raise DuplicateException(group, uq_err)
 
@@ -195,10 +197,12 @@ class Persistence:
         _GROUP_CACHE.remove(series.key)
 
     def delete_group(self, group_):
-        """Delete group and picture assignments."""
+        """Delete group and picture and tag assignments."""
         stmt_pics = """DELETE FROM picture2group WHERE "group"=$1"""
+        stmt_tags = """DELETE FROM group2tag WHERE "group"=$1"""
         stmt_grp = "DELETE FROM groups WHERE id=$1"
         self.execute_sql(stmt_pics, group_.key)
+        self.execute_sql(stmt_tags, group_.key)
         self.execute_sql(stmt_grp, group_.key)
         _GROUP_CACHE.remove(group_.key)
 
@@ -227,6 +231,64 @@ class Persistence:
             "Removing picture %s from series %s.", str(picture), str(group))
         stmt = '''DELETE FROM picture2group WHERE picture=$1 AND "group"=$2'''
         self.execute_sql(stmt, picture.key, group.key)
+
+    def add_tag_to_group(self, group_, tag):
+        """Add tag to a group.
+
+        :param group_: the group
+        :type group_: Group
+        :param tag: the tag
+        :type tag: Tag
+        """
+        self.logger.debug("Adding tag %s to group %s.", str(tag), str(group_))
+        stmt = '''INSERT INTO group2tag VALUES($1, $2)'''
+        self.execute_sql(stmt, group_.key, tag.key)
+
+    def remove_tag_from_group(self, group_, tag):
+        """Remove tag from a group.
+
+        :param group_: the group
+        :type group_: Group
+        :param tag: the tag
+        :type tag: Tag
+        """
+        self.logger.debug("Removing tag %s from group %s.", str(tag), str(group_))
+        stmt = '''DELETE FROM group2tag WHERE "group"=$1 AND tag=$2'''
+        self.execute_sql(stmt, group_.key, tag.key)
+
+    def retrieve_tags_for_group(self, group_):
+        """Retrieve tags assigned to given group.
+
+        :param group_: the group.
+        :type group_: Group
+        :return: assigned tags
+        :rtype: [Tag]
+        """
+        self.logger.debug("retrieve_tags_for_group(%s)", str(group_))
+        stmt = 'SELECT id, identifier, description, parent ' \
+               'FROM tags WHERE id IN (SELECT tag ' \
+               'FROM group2tag WHERE "group"=$1)'
+        stmt_ = self.conn.prepare(stmt)
+        result = stmt_(group_.key)
+        records = [self._create_tag(*row) for row in result]
+        return list(records)
+
+    def retrieve_groups_by_tag(self, tag_):
+        """Retrieve groups associated with given tag.
+
+        :param tag_: tag
+        :type tag_: Tag
+        :return: groups.
+        :rtype: [Group]
+        """
+        self.logger.debug("retrieve_groups_by_tag(%s)", str(tag_))
+        stmt = 'SELECT id, identifier, description, parent ' \
+               'FROM groups WHERE id IN (SELECT "group" ' \
+               'FROM group2tag WHERE tag=$1)'
+        stmt_ = self.conn.prepare(stmt)
+        result = stmt_(tag_.key)
+        records = [self._create_group(*row) for row in result]
+        return list(records)
 
     def retrieve_group_by_key(self, key):
         """Retrieve series by key.
@@ -264,19 +326,29 @@ class Persistence:
         records = [self._create_group(*row) for row in result]
         return list(records)
 
-    def retrieve_groups_by_name_segment(self, name):
+    def retrieve_groups_by_name_segment(self, name, tags=None, limit=None):
         """Retrieve groups by name segment using wildcards.
 
         Example: name: 'a%'
 
         :param name: the name of the series
         :type name: str
+        :param tags: tags which groups shall have.
+        :type tags: [Tag]
+        :param limit: maximum number of records to retrieve.
+        :type limit: int
         :return: groups.
         :rtype: [Group]
         """
         self.logger.debug("retrieve_groups_by_name_segment(%s)", name)
         stmt = 'SELECT id, identifier, description, parent ' \
-               'FROM groups WHERE "identifier"LIKE $1'
+               'FROM groups WHERE "identifier" LIKE $1'
+        for tag in tags or []:
+            stmt += ' INTERSECT SELECT id, identifier, description, parent ' \
+                    'FROM groups WHERE id IN (SELECT "group" ' \
+                    'FROM group2tag WHERE tag={})'.format(str(tag.key))
+        if limit is not None:
+            stmt += ' LIMIT {}'.format(limit)
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(name)
         records = [self._create_group(*row) for row in result]
@@ -351,6 +423,8 @@ class Persistence:
             group = Group(key, identifier, description, parent=parent)
             pictures = self.retrieve_pictures_for_group(group)
             group.pictures = pictures
+            tags = self.retrieve_tags_for_group(group)
+            group.tags = tags
             _GROUP_CACHE.put(key, group)
             return group
 
@@ -364,10 +438,12 @@ class Persistence:
         """
         self.logger.debug("add_picture(%s)", str(picture))
         stmt = "INSERT INTO pictures (identifier, path, description) VALUES " \
-               "($1, $2, $3)"
+               "($1, $2, $3) RETURNING id"
         try:
-            self.execute_sql(stmt, picture.name,
-                             picture.path, picture.description)
+            result = self.execute_sql(stmt, picture.name,
+                                     picture.path, picture.description)
+            if result is not False and len(result) > 0:
+                picture.key = result[0][0]
         except UniqueError as uq_err:
             raise DuplicateException(picture, uq_err)
 
@@ -563,10 +639,12 @@ class Persistence:
         """
         self.logger.debug("add_tag(%s)", repr(tag))
         stmt = "INSERT INTO tags(identifier, description, parent) VALUES (" \
-               "$1, $2, $3)"
+               "$1, $2, $3) RETURNING id"
         parent = tag.parent.key if tag.parent is not None else None
         try:
-            self.execute_sql(stmt, tag.name, tag.description, parent)
+            result = self.execute_sql(stmt, tag.name, tag.description, parent)
+            if result is not False and len(result) > 0:
+                tag.key = result[0][0]
         except UniqueError as uq_err:
             raise DuplicateException(tag, uq_err)
 

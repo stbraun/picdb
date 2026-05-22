@@ -39,6 +39,7 @@ from .groupservices import retrieve_groups_by_name, delete_group, \
     save_group as save_group_, create_group
 from .persistence import UnknownEntityException
 from .selector import Selector
+from .uitags import TagSelector
 from .uicommon import tag_all_children
 from .uimasterdata import HierarchicalTreeView, FilteredTreeView
 
@@ -177,6 +178,8 @@ class GroupFilteredTreeView(FilteredTreeView):
         self.filter_frame = ttk.Frame(self)
         self.filter_frame.rowconfigure(0, weight=1)
         self.filter_frame.rowconfigure(1, weight=1)
+        self.filter_frame.rowconfigure(2, weight=1)
+        self.filter_frame.rowconfigure(3, weight=0)
         self.filter_frame.columnconfigure(0, weight=0)
         self.filter_frame.columnconfigure(1, weight=1)
         lbl_filter = ttk.Label(self.filter_frame, text='Filter on name')
@@ -192,6 +195,14 @@ class GroupFilteredTreeView(FilteredTreeView):
                                      validate='focusout',
                                      validatecommand=self._validate_limit)
         self.limit_entry.grid(row=1, column=1, sticky=(tk.W,))
+        lbl_tags = ttk.Label(self.filter_frame, text='Filter by tags')
+        lbl_tags.grid(row=2, column=0, sticky=tk.NE)
+        self.tag_selector = TagSelector(self.filter_frame, text='Tags')
+        self.tag_selector.grid(row=2, column=1, sticky=(tk.W, tk.E, tk.N, tk.S))
+        self.tag_selector.load_items([])
+        reset_button = ttk.Button(self.filter_frame, text='Reset selection',
+                                  command=self._reset_selection)
+        reset_button.grid(row=3, column=1, sticky=(tk.W,), pady=(4, 0))
 
     def selected_items(self):
         """Provide list of groups selected in tree.
@@ -211,8 +222,17 @@ class GroupFilteredTreeView(FilteredTreeView):
         """
         name_filter = self.name_filter_var.get()
         limit = self.limit_var.get()
-        groups = retrieve_groups_by_name_segment(name_filter, limit)
+        tags = self.tag_selector.selected_items() if hasattr(self, 'tag_selector') else []
+        groups = retrieve_groups_by_name_segment(name_filter, limit, tags)
         return groups
+
+    def _reset_selection(self):
+        """Reset group filter criteria to defaults."""
+        self.name_filter_var.set('%')
+        self.limit_var.set(self.limit_default)
+        if hasattr(self, 'tag_selector'):
+            self.tag_selector.load_items([])
+        self.load_items()
 
 
 class GroupTree(HierarchicalTreeView):
@@ -308,10 +328,17 @@ class GroupEditor(ttk.LabelFrame):
         self.description_var = tk.StringVar()
         self.name_entry = None
         self.create_widgets()
+        self.tag_selector.bind(self.tag_selector.EVT_ITEM_ASSIGNED,
+                               self._tag_changed)
+        self.tag_selector.bind(self.tag_selector.EVT_ITEM_UNASSIGNED,
+                               self._tag_changed)
 
     def create_widgets(self):
         """Create the widgets for the view."""
         self.rowconfigure(0, weight=0)
+        self.rowconfigure(1, weight=0)
+        self.rowconfigure(2, weight=0)
+        self.rowconfigure(3, weight=1)
         self.columnconfigure(1, weight=1)
         ttk.Label(self, text='id').grid(row=0, column=0, sticky=tk.E)
         ttk.Label(self, text='name').grid(row=1, column=0, sticky=tk.E)
@@ -324,6 +351,9 @@ class GroupEditor(ttk.LabelFrame):
                   textvariable=self.description_var).grid(row=2,
                                                           column=1,
                                                           sticky=(tk.E, tk.W))
+        self.tag_selector = TagSelector(self, text='Tags')
+        self.tag_selector.grid(row=3, column=0, columnspan=2,
+                               sticky=(tk.W, tk.E, tk.N, tk.S))
 
     @property
     def group(self):
@@ -331,6 +361,7 @@ class GroupEditor(ttk.LabelFrame):
         if self.group_ is not None:
             self.group_.name = self.name_var.get()
             self.group_.description = self.description_var.get()
+            self.group_.tags = self.tag_selector.selected_items()
         return self.group_
 
     @group.setter
@@ -342,15 +373,25 @@ class GroupEditor(ttk.LabelFrame):
             self.id_var.set(0)
             self.name_var.set('')
             self.description_var.set('')
+            self.tag_selector.load_items([])
         else:
             self.id_var.set(group_.key)
             self.name_var.set(group_.name)
             self.description_var.set(group_.description)
+            self.tag_selector.load_items(group_.tags)
         self.name_entry.focus()
 
     def clear(self):
         """Remove group from editor."""
         self.group_ = None
+
+    def _tag_changed(self, _):
+        """Persist tag assignment changes for existing groups."""
+        if self.group_ is None:
+            return
+        self.group_.tags = self.tag_selector.selected_items()
+        if self.group_.key is not None:
+            save_group_(self.group_)
 
 
 class GroupSelector(Selector):

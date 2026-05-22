@@ -40,7 +40,7 @@ P_TAG = 'UT_T_'
 P_PIC = 'UT_P_'
 P_GRP = 'UT_G_'
 
-create_db(DBParameters('pictest', 'sb', 'sb', '5432'))
+create_db(DBParameters('npix', 'sb', 'sb', '5432'))
 
 
 class TestPersistence(object):
@@ -108,6 +108,23 @@ class TestPersistence(object):
         get_db().update_group(group1)
         group2 = get_db().retrieve_group_by_key(group1.key)
         assert group1.description == group2.description
+
+    def test_add_tag_to_group(self):
+        group1 = self._new_grp_p()
+        tag1 = self._new_tag_p()
+        get_db().add_tag_to_group(group1, tag1)
+        tags = get_db().retrieve_tags_for_group(group1)
+        assert len(tags) == 1
+        assert tag1.name == tags[0].name
+
+    def test_retrieve_groups_by_tag(self):
+        group1 = self._new_grp_p()
+        group2 = self._new_grp_p()
+        tag1 = self._new_tag_p()
+        get_db().add_tag_to_group(group1, tag1)
+        groups = get_db().retrieve_groups_by_tag(tag1)
+        assert group1.key in [group.key for group in groups]
+        assert group2.key not in [group.key for group in groups]
 
     def test_add_and_retrieve_pictures_for_group(self):
         pass

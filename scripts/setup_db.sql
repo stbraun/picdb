@@ -136,6 +136,29 @@ ALTER TABLE public.picture2group
 OWNER TO sb;
 
 
+-- Table: public.group2tag
+
+-- DROP TABLE public.group2tag;
+
+CREATE TABLE public.group2tag
+(
+  "group" integer NOT NULL,
+  tag integer NOT NULL,
+  CONSTRAINT g2t_primary_key PRIMARY KEY ("group", tag),
+  CONSTRAINT g2t_group_fk FOREIGN KEY ("group")
+  REFERENCES public.groups (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE,
+  CONSTRAINT g2t_tag_fk FOREIGN KEY (tag)
+  REFERENCES public.tags (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
+)
+  WITH (
+  OIDS=FALSE
+);
+ALTER TABLE public.group2tag
+OWNER TO sb;
+
+
 -- Table: public.picture2tag
 
 -- DROP TABLE public.picture2tag;

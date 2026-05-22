@@ -39,9 +39,11 @@ def save_group(group_):
     Add group if it is new or update in case of existing group."""
     if group_.key is None:
         __add_group(group_)
+        __update_tags(group_)
     else:
         update_group(group_)
         __update_pictures(group_)
+        __update_tags(group_)
 
 
 def __add_group(group_):
@@ -59,6 +61,17 @@ def __update_pictures(group_):
         pictures_to_remove = saved_pics.difference(_pictures)
         add_pictures_to_group(group_, pictures_to_add)
         remove_pictures_from_group(group_, pictures_to_remove)
+
+
+def __update_tags(group_):
+    """Remove and add tags according to changes made during editing."""
+    if group_.tags is not None:
+        saved_tags = set(retrieve_tags_for_group(group_))
+        _tags = set(group_.tags)
+        tags_to_add = _tags.difference(saved_tags)
+        tags_to_remove = saved_tags.difference(_tags)
+        add_tags_to_group(group_, tags_to_add)
+        remove_tags_from_group(group_, tags_to_remove)
 
 
 def update_group(group):
@@ -92,13 +105,61 @@ def retrieve_group_by_key(key):
 
 def retrieve_groups_by_name(name):
     """Retrieve groups with given name"""
-    return retrieve_groups_by_name_segment(name, None)
+    return retrieve_groups_by_name_segment(name, None, None)
 
 
-def retrieve_groups_by_name_segment(name, _):
+def retrieve_groups_by_name_segment(name, limit=None, tags=None):
     """Retrieve groups matching given name or name segment."""
     data_base = get_db()
-    return data_base.retrieve_groups_by_name_segment(name)
+    return data_base.retrieve_groups_by_name_segment(name, tags, limit)
+
+
+def retrieve_tags_for_group(group):
+    """Retrieve tags for given group."""
+    data_base = get_db()
+    return data_base.retrieve_tags_for_group(group)
+
+
+def retrieve_groups_for_tag(tag_):
+    """Retrieve groups for given tag."""
+    data_base = get_db()
+    return data_base.retrieve_groups_by_tag(tag_)
+
+
+def add_tag_to_group(group_, tag):
+    """Add tag to group."""
+    data_base = get_db()
+    data_base.add_tag_to_group(group_, tag)
+
+
+def add_tags_to_group(group_, tags):
+    """Add set of tags to group.
+
+    :param group_: group to add tags to
+    :type group_: Group
+    :param tags: tags to add
+    :type tags: [Tag]
+    """
+    for tag in tags:
+        add_tag_to_group(group_, tag)
+
+
+def remove_tag_from_group(group_, tag):
+    """Remove given tag from group."""
+    data_base = get_db()
+    data_base.remove_tag_from_group(group_, tag)
+
+
+def remove_tags_from_group(group_, tags):
+    """Remove given set of tags from group.
+
+    :param group_: group to remove tags from
+    :type group_: Group
+    :param tags: tags to remove
+    :type tags: [Tag]
+    """
+    for tag in tags:
+        remove_tag_from_group(group_, tag)
 
 
 def retrieve_pictures_for_group(group):

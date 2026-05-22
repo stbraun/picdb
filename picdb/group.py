@@ -44,6 +44,8 @@ class Group(Entity):
             self._pictures = []
         else:
             self._pictures = pictures
+        # Currently assigned tags. May not be saved yet.
+        self._tags = []
 
     @property
     def pictures(self):
@@ -75,6 +77,48 @@ class Group(Entity):
     def parent(self):
         """Get parent."""
         return self._parent
+
+    @property
+    def tags(self):
+        """Get tags assigned to this group.
+
+        :return: tags assigned to group.
+        :rtype: [Tag]
+        """
+        return self._tags
+
+    @tags.setter
+    def tags(self, tags_):
+        """Replace the complete tag set of this group.
+
+        :param tags_: complete set of tags to assign to the group.
+        :type tags_: [Tag]
+        """
+        self._tags = tags_
+
+    def assign_tag(self, tag_):
+        """Assign a single tag to the group.
+
+        You must save the group to persist this assignment.
+
+        :param tag_: tag to assign
+        :type tag_: Tag
+        """
+        if tag_ not in self._tags:
+            self._tags.append(tag_)
+
+    def remove_tag(self, tag_):
+        """Remove given tag from group.
+
+        If the tag was not assigned, this operation is ignored.
+        You must save the group to persist this assignment.
+
+        :param tag_: tag to remove
+        :type tag_: Tag
+        """
+        if tag_ in self._tags:
+            self._tags.remove(tag_)
+
 
     @parent.setter
     def parent(self, parent_):
