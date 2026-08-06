@@ -270,12 +270,14 @@ class PictureFilteredTreeView(FilteredTreeView):
     def __init__(self, master):
         self.logger = logging.getLogger('picdb.ui')
         self.path_filter_var = tk.StringVar()
+        self.description_filter_var = tk.StringVar()
         self.limit_var = tk.IntVar()
         self.tag_selector = None
         self.group_selector = None
         super().__init__(master, PictureReferenceTree.create_instance)
-        self._set_default_path_filter()
+        self._set_default_filters()
         self.path_filter_entry = None
+        self.description_filter_entry = None
         self.limit_var.set(self.limit_default)
         # initialize selectors
         self.tag_selector.load_items([])
@@ -307,6 +309,7 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.filter_frame = ttk.Frame(self)
         self.filter_frame.rowconfigure(0, weight=1)
         self.filter_frame.rowconfigure(1, weight=1)
+        self.filter_frame.rowconfigure(2, weight=1)
         self.filter_frame.columnconfigure(0, weight=0)
         self.filter_frame.columnconfigure(1, weight=1)
         lbl_filter = ttk.Label(self.filter_frame, text='Filter on path')
@@ -314,17 +317,26 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.path_filter_entry = ttk.Entry(self.filter_frame,
                                            textvariable=self.path_filter_var)
         self.path_filter_entry.grid(row=0, column=1, sticky=(tk.W, tk.E,))
+        lbl_description_filter = ttk.Label(self.filter_frame,
+                                           text='Filter on description')
+        lbl_description_filter.grid(row=1, column=0, sticky=tk.E)
+        self.description_filter_entry = ttk.Entry(
+            self.filter_frame,
+            textvariable=self.description_filter_var)
+        self.description_filter_entry.grid(row=1, column=1,
+                                           sticky=(tk.W, tk.E,))
         lbl_limit = ttk.Label(self.filter_frame, text='Max. number of records')
-        lbl_limit.grid(row=1, column=0, sticky=tk.E)
+        lbl_limit.grid(row=2, column=0, sticky=tk.E)
         self.limit_entry = ttk.Entry(self.filter_frame,
                                      textvariable=self.limit_var,
                                      width=5,
                                      validate='focusout',
                                      validatecommand=self._validate_limit)
-        self.limit_entry.grid(row=1, column=1, sticky=(tk.W,))
+        self.limit_entry.grid(row=2, column=1, sticky=(tk.W,))
 
-    def _set_default_path_filter(self):
+    def _set_default_filters(self):
         self.path_filter_var.set('%')
+        self.description_filter_var.set('%')
 
     def selected_items(self):
         """Provide list of pictures selected in tree.
@@ -339,11 +351,13 @@ class PictureFilteredTreeView(FilteredTreeView):
 
         name_filter_var and limit_var are considered for retrieval.
         """
-        name_filter = self.path_filter_var.get()
+        path_filter = self.path_filter_var.get()
+        description_filter = self.description_filter_var.get()
         limit = self.limit_var.get()
         groups = self.group_selector.selected_items()
         tags = self.tag_selector.selected_items()
-        pics = retrieve_filtered_pictures(name_filter, limit, groups, tags)
+        pics = retrieve_filtered_pictures(path_filter, description_filter,
+                                          limit, groups, tags)
         return pics
 
     def _visibility_changed(self, event):
@@ -356,7 +370,7 @@ class PictureFilteredTreeView(FilteredTreeView):
 
     def clear_selection(self):
         """Clear current selection and reset filters to default."""
-        self._set_default_path_filter()
+        self._set_default_filters()
         self.limit_var.set(self.limit_default)
         self.tag_selector.load_items([])
         self.group_selector.load_items([])

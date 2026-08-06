@@ -539,27 +539,32 @@ class Persistence:
         row = result[0]
         return self._create_picture(*(list(row)))
 
-    def retrieve_filtered_pictures(self, path, limit, groups, tags):
-        """Retrieve picture by path segment using wildcards.
+    def retrieve_filtered_pictures(self, path, description, limit, groups,
+                                   tags):
+        """Retrieve picture by path and description segments using wildcards.
 
         Example: Path: '%jpg'
+        Example: Description: 'vacation%'
 
         :param path: the path to the picture
         :type path: str
+        :param description: the description to filter on
+        :type description: str
         :param limit: maximum number of records to retrieve
         :type limit: int
         :param groups: limit result set based on given list of groups
         :type groups: [Group]
         :param tags: limit result set based on given list of tags
         :type tags: [Tag]
-        :return: pictures matching given path, groups, and tags.
+        :return: pictures matching given path, description, groups, and tags.
         :rtype: [Picture]
         """
         self.logger.debug(
-            "retrieve_filtered_pictures(%s, %s, ...)", path, str(limit))
+            "retrieve_filtered_pictures(%s, %s, %s, ...)", path,
+            description, str(limit))
         stmt_p = 'SELECT DISTINCT id, identifier, path, description ' \
                  'FROM pictures WHERE ' \
-                 '"path" LIKE $1'
+                 '"path" LIKE $1 AND "description" LIKE $2'
         stmt_s = 'SELECT DISTINCT id, identifier, path, description ' \
                  'FROM pictures, picture2group WHERE ' \
                  'pictures.id=picture2group.picture AND ' \
@@ -576,7 +581,7 @@ class Persistence:
             stmt += ' LIMIT {}'.format(limit)
         self.logger.debug(stmt)
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_(path)
+        result = stmt_(path, description)
         records = [self._create_picture(*row) for row in result]
         records.sort()
         return list(records)

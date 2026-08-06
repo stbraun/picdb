@@ -99,7 +99,7 @@ class GroupManagement(ttk.Frame):
         self.filter_tree.bind(self.filter_tree.EVT_ITEM_DELETED,
                               self._item_deleted)
         self.editor = GroupEditor(self.content_frame)
-        self.editor.grid(row=0, column=1, sticky=(tk.N, tk.E, tk.W))
+        self.editor.grid(row=0, column=1, sticky=(tk.N, tk.S, tk.E, tk.W))
 
     def create_control_frame(self):
         """Create the control frame.
