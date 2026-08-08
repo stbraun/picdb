@@ -65,8 +65,7 @@ CREATE TABLE public.tags
   parent integer,
   CONSTRAINT tags_primary_key PRIMARY KEY (id),
   CONSTRAINT tags_parent FOREIGN KEY (parent)
-  REFERENCES public.groups (id) MATCH SIMPLE
-  ON UPDATE RESTRICT ON DELETE RESTRICT,
+  REFERENCES public.tags (id) MATCH SIMPLE,
   CONSTRAINT tags_uq UNIQUE (identifier, parent)
 )
   WITH (
