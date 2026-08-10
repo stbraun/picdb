@@ -38,6 +38,7 @@ from pkgutil import get_data
 
 import psutil
 
+from ._version import __version__
 from .groupservices import number_of_groups
 from .persistence import db_params, _TAG_CACHE, _PICTURE_CACHE, _GROUP_CACHE
 from .pictureservices import number_of_pictures
@@ -50,7 +51,7 @@ class StatusPanel(ttk.Frame):
     def __init__(self, master):
         super().__init__(master, borderwidth=2, relief=tk.GROOVE)
         self.logger = logging.getLogger("picdb.ui")
-        self.version = "1.4.1"
+        self.version = __version__
         self.num_pics_var = tk.StringVar()
         self.num_groups_var = tk.StringVar()
         self.num_tags_var = tk.StringVar()
