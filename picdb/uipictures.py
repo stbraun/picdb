@@ -49,7 +49,8 @@ from .groupservices import retrieve_groups_for_picture, save_group
 from .persistence import DuplicateException
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
-    retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture
+    retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \
+    retrieve_missing_pictures
 from .uicommon import tag_all_children, Observable
 from .uigroups import GroupSelector
 from .uimasterdata import PicTreeView, FilteredTreeView
@@ -152,10 +153,14 @@ class PictureManagement(ttk.Frame):
         import_button = ttk.Button(self.control_frame, text='import pictures',
                                    command=self.import_pictures)
         import_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
+        missing_button = ttk.Button(self.control_frame,
+                                    text='find missing pictures',
+                                    command=self.find_missing_pictures)
+        missing_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
         rst_text = 'reset selection [CMD-R]'
         clear_button = ttk.Button(self.control_frame, text=rst_text,
                                   command=self._reset)
-        clear_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
+        clear_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
 
     def load_pictures(self):
         """Load a bunch of pictures from database."""
@@ -193,6 +198,24 @@ class PictureManagement(ttk.Frame):
                                 import_counter if import_counter > 0 else 'No',
                                 duplicate_counter if duplicate_counter > 0
                                 else 'No'))
+
+    def find_missing_pictures(self):
+        """Show and select all pictures whose files are no longer present."""
+        self.logger.info('Checking pictures for missing files')
+        missing = retrieve_missing_pictures()
+        if not missing:
+            messagebox.showinfo(title='Missing pictures',
+                                message='No missing pictures found.')
+            return
+        self.filter_tree.tree.clear()
+        for pic in missing:
+            self.filter_tree.add_item_to_tree(pic)
+        item_ids = [str(pic.key) for pic in missing]
+        self.filter_tree.tree.selection_set(item_ids)
+        self.item_selected(None)
+        messagebox.showinfo(title='Missing pictures',
+                            message='{} pictures with missing files were '
+                                    'selected for review.'.format(len(missing)))
 
     def item_selected(self, _):
         """An item in the tree view was selected."""
@@ -436,7 +459,7 @@ class PictureReferenceTree(PicTreeView):
             for group_ in groups:
                 group_.remove_picture(pic)
                 save_group(group_)
-                delete_picture(pic)
+            delete_picture(pic)
 
     def _show_selected_pic_in_external_viewer(self):
         """Show selected pictures in external viewer."""

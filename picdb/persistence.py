@@ -539,6 +539,16 @@ class Persistence:
         row = result[0]
         return self._create_picture(*(list(row)))
 
+    def retrieve_all_pictures(self):
+        """Retrieve all pictures from the database."""
+        self.logger.debug('retrieve_all_pictures()')
+        stmt = 'SELECT id, identifier, path, description FROM pictures'
+        stmt_ = self.conn.prepare(stmt)
+        result = stmt_()
+        records = [self._create_picture(*row) for row in result]
+        records.sort()
+        return list(records)
+
     def retrieve_filtered_pictures(self, path, description, limit, groups,
                                    tags):
         """Retrieve picture by path and description segments using wildcards.

@@ -29,6 +29,9 @@ Service functions for pictures.
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
+import os
+from urllib.parse import unquote, urlparse
+
 from .persistence import get_db
 
 
@@ -120,6 +123,39 @@ def retrieve_filtered_pictures(path, description, limit, groups, tags):
     pictures = database.retrieve_filtered_pictures(path, description, limit,
                                                   groups, tags)
     return pictures
+
+
+def retrieve_missing_pictures(pictures=None):
+    """Return pictures whose files no longer exist on disk.
+
+    Remote URLs are treated as existing because they are not local filesystem
+    paths.
+
+    :param pictures: pictures to check, or None to check all pictures.
+    :type pictures: [Picture]
+    :return: pictures whose referenced files are missing.
+    :rtype: [Picture]
+    """
+    if pictures is None:
+        database = get_db()
+        pictures = database.retrieve_all_pictures()
+    missing_pictures = []
+    for picture in pictures:
+        if not _path_exists(picture.path):
+            missing_pictures.append(picture)
+    return missing_pictures
+
+
+def _path_exists(path):
+    """Check whether a picture path points to an existing local file."""
+    if not path:
+        return False
+    if path.startswith(('http://', 'https://', 'ftp://')):
+        return True
+    if path.startswith('file://'):
+        parsed_path = urlparse(path)
+        path = unquote(parsed_path.path)
+    return os.path.exists(path)
 
 
 def add_tag_to_picture(picture, tag):

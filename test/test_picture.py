@@ -29,9 +29,11 @@
 
 from collections.abc import Iterable
 
+import picdb.uipictures as uipictures_module
 from picdb.tag import Tag
 from picdb.picture import Picture
-from picdb.uipictures import common_picture_tags
+from picdb.pictureservices import retrieve_missing_pictures
+from picdb.uipictures import common_picture_tags, PictureReferenceTree
 
 
 class TestPicture(object):
@@ -110,6 +112,43 @@ class TestPicture(object):
     def test_common_picture_tags_empty(self):
         """No common tags are returned when the picture set is empty."""
         assert [] == common_picture_tags([])
+
+    def test_retrieve_missing_pictures(self, tmp_path):
+        """Pictures whose files disappeared from disk are reported."""
+        existing_path = tmp_path / 'existing.jpg'
+        existing_path.write_bytes(b'img')
+        missing_path = tmp_path / 'missing.jpg'
+        pic1 = Picture(1, 'pic1', str(existing_path), 'Picture 1')
+        pic2 = Picture(2, 'pic2', str(missing_path), 'Picture 2')
+
+        assert [pic2] == retrieve_missing_pictures([pic1, pic2])
+
+    def test_delete_items_without_groups_deletes_picture(self, monkeypatch):
+        """Pictures should be deleted even when not assigned to groups."""
+        deleted = []
+
+        def fake_retrieve_groups_for_picture(_picture):
+            return []
+
+        def fake_save_group(_group):
+            raise AssertionError('save_group should not be called')
+
+        def fake_delete_picture(picture):
+            deleted.append(picture)
+
+        monkeypatch.setattr(uipictures_module,
+                            'retrieve_groups_for_picture',
+                            fake_retrieve_groups_for_picture)
+        monkeypatch.setattr(uipictures_module, 'save_group', fake_save_group)
+        monkeypatch.setattr(uipictures_module, 'delete_picture',
+                            fake_delete_picture)
+
+        tree = PictureReferenceTree.__new__(PictureReferenceTree)
+        picture = Picture(7, 'pic7', '/tmp/pic7.jpg', 'desc')
+
+        tree._delete_items([picture])
+
+        assert [picture] == deleted
 
     def assign_tags(self):
         """Test setting of tags vector."""
