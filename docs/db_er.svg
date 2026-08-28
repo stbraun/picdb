@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222" />
+    </marker>
+    <style>
+      .box { fill:#fff; stroke:#111; stroke-width:1.8; rx:6; }
+      .title { font: bold 14px sans-serif; fill:#111 }
+      .field { font: 12px monospace; fill:#222 }
+      .line { stroke:#222; stroke-width:1.6; fill:none; marker-end:url(#arrow) }
+    </style>
+  </defs>
+
+  <!-- Tables -->
+  <g transform="translate(50,40)">
+    <rect class="box" x="0" y="0" width="240" height="120" />
+    <text class="title" x="12" y="22">PICTURES</text>
+    <text class="field" x="12" y="44">id (PK)</text>
+    <text class="field" x="12" y="62">identifier</text>
+    <text class="field" x="12" y="80">path</text>
+    <text class="field" x="12" y="98">description</text>
+  </g>
+
+  <g transform="translate(350,40)">
+    <rect class="box" x="0" y="0" width="240" height="140" />
+    <text class="title" x="12" y="22">TAGS</text>
+    <text class="field" x="12" y="44">id (PK)</text>
+    <text class="field" x="12" y="62">identifier</text>
+    <text class="field" x="12" y="80">description</text>
+    <text class="field" x="12" y="98">parent (FK → tags.id)</text>
+  </g>
+
+  <g transform="translate(650,40)">
+    <rect class="box" x="0" y="0" width="240" height="140" />
+    <text class="title" x="12" y="22">GROUPS</text>
+    <text class="field" x="12" y="44">id (PK)</text>
+    <text class="field" x="12" y="62">identifier</text>
+    <text class="field" x="12" y="80">description</text>
+    <text class="field" x="12" y="98">parent (FK → groups.id)</text>
+  </g>
+
+  <!-- Association tables -->
+  <g transform="translate(230,300)">
+    <rect class="box" x="0" y="0" width="200" height="72" />
+    <text class="title" x="12" y="22">PICTURE2TAG</text>
+    <text class="field" x="12" y="44">picture (FK → pictures.id)</text>
+    <text class="field" x="12" y="60">tag (FK → tags.id)</text>
+  </g>
+
+  <g transform="translate(460,300)">
+    <rect class="box" x="0" y="0" width="220" height="72" />
+    <text class="title" x="12" y="22">PICTURE2GROUP</text>
+    <text class="field" x="12" y="44">picture (FK → pictures.id)</text>
+    <text class="field" x="12" y="60">group (FK → groups.id)</text>
+  </g>
+
+  <g transform="translate(460,420)">
+    <rect class="box" x="0" y="0" width="220" height="72" />
+    <text class="title" x="12" y="22">GROUP2TAG</text>
+    <text class="field" x="12" y="44">group (FK → groups.id)</text>
+    <text class="field" x="12" y="60">tag (FK → tags.id)</text>
+  </g>
+
+  <!-- Lines: PICTURES -> PICTURE2TAG -> TAGS -->
+  <path class="line" d="M290,100 C300,180 290,260 290,320" />
+  <path class="line" d="M450,320 C470,260 490,180 450,100" />
+
+  <!-- Lines: PICTURES -> PICTURE2GROUP -> GROUPS -->
+  <path class="line" d="M290,120 C360,220 420,260 470,320" />
+  <path class="line" d="M610,320 C680,260 740,220 740,120" />
+
+  <!-- Lines: GROUPS -> GROUP2TAG -> TAGS -->
+  <path class="line" d="M740,160 C660,220 620,300 670,340" />
+  <path class="line" d="M530,340 C480,300 440,220 430,160" />
+
+  <!-- Parent relationships (self-referential) -->
+  <path class="line" d="M380,140 C380,200 620,200 620,140" marker-end="url(#arrow)" />
+  <text class="field" x="410" y="136">parent</text>
+
+  <!-- Footer note -->
+  <text class="field" x="20" y="660">Generated: ER diagram for PicDB — see scripts/setup_db.sql for canonical DDL</text>
+</svg>

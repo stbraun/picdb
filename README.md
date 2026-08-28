@@ -153,3 +153,58 @@ MIT License
 
 - Repository: https://github.com/stbraun/picdb
 - Author: Stefan Braun
+
+## ER Diagram
+
+The following Mermaid ER diagram shows the main database tables and relationships used by PicDB.
+
+```mermaid
+erDiagram
+      PICTURES {
+         INTEGER id PK
+         TEXT identifier
+         TEXT path
+         TEXT description
+      }
+      TAGS {
+         INTEGER id PK
+         TEXT identifier
+         TEXT description
+         INTEGER parent FK
+      }
+      GROUPS {
+         INTEGER id PK
+         TEXT identifier
+         TEXT description
+         INTEGER parent FK
+      }
+      PICTURE2TAG {
+         INTEGER picture FK
+         INTEGER tag FK
+      }
+      PICTURE2GROUP {
+         INTEGER picture FK
+         INTEGER group FK
+      }
+      GROUP2TAG {
+         INTEGER group FK
+         INTEGER tag FK
+      }
+
+      PICTURES ||--o{ PICTURE2TAG : has
+      TAGS ||--o{ PICTURE2TAG : tagged_by
+      PICTURES ||--o{ PICTURE2GROUP : member_of
+      GROUPS ||--o{ PICTURE2GROUP : contains
+      GROUPS ||--o{ GROUP2TAG : has
+      TAGS ||--o{ GROUP2TAG : tagged_by
+      TAGS ||--o{ TAGS : parent_child
+      GROUPS ||--o{ GROUPS : parent_child
+```
+
+   Rendered (static) ER diagram
+
+   ![ER diagram](docs/db_er.svg)
+
+   Detailed documentation
+
+   - See [Database ER document](docs/db_er.md) for a rendered diagram, example SQL, and notes.
