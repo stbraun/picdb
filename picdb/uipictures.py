@@ -478,7 +478,7 @@ class PictureReferenceTree(PicTreeView):
     def refresh_item(self, pic):
         """Refresh item in tree view with data from pic."""
         self.delete(pic.key)
-        self.add_item(pic, sort=not self.sort_by_hash)
+        self.add_item(pic)
 
     def _delete_items(self, items):
         """Delete given pictures.
