@@ -638,7 +638,7 @@ class Persistence:
         stmt = 'SELECT id, identifier, path, description, hash FROM pictures ' \
                'WHERE hash IS NOT NULL AND hash IN (' \
                'SELECT hash FROM pictures WHERE hash IS NOT NULL ' \
-               'GROUP BY hash HAVING count(*) > 1) ORDER BY path'
+               'GROUP BY hash HAVING count(*) > 1) ORDER BY hash'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_()
         records = [self._create_picture(*row) for row in result]
