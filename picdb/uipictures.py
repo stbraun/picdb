@@ -169,6 +169,7 @@ class PictureManagement(ttk.Frame):
     def load_pictures(self):
         """Load a bunch of pictures from database."""
         self.clear()
+        self.filter_tree.tree.sort_by_hash = False
         self.filter_tree.load_items()
 
     def add_picture(self):
@@ -233,6 +234,7 @@ class PictureManagement(ttk.Frame):
                                 message='No duplicate pictures found.')
             return
         self.filter_tree.tree.clear()
+        self.filter_tree.tree.sort_by_hash = True
         for picture in duplicates:
             self.filter_tree.add_item_to_tree(picture)
         item_ids = [str(picture.key) for picture in duplicates]
@@ -435,6 +437,7 @@ class PictureReferenceTree(PicTreeView):
 
     def __init__(self, master, tree_only=False):
         self.tree_only = tree_only
+        self.sort_by_hash = False
         columns = () if tree_only else ('path', 'description')
         super().__init__(master, columns=columns)
         if not tree_only:
@@ -467,12 +470,15 @@ class PictureReferenceTree(PicTreeView):
         return pics
 
     def _is_less(self, item, key):
-        return item < retrieve_picture_by_key(int(key))
+        other = retrieve_picture_by_key(int(key))
+        if self.sort_by_hash:
+            return (item.hash, item.path) < (other.hash, other.path)
+        return item < other
 
     def refresh_item(self, pic):
         """Refresh item in tree view with data from pic."""
         self.delete(pic.key)
-        self.add_item(pic)
+        self.add_item(pic, sort=not self.sort_by_hash)
 
     def _delete_items(self, items):
         """Delete given pictures.

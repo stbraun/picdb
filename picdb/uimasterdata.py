@@ -69,7 +69,7 @@ class PicTreeView(ttk.Treeview, Observable):
         if items:
             self.delete(*items)
 
-    def add_item(self, item):
+    def add_item(self, item, sort=True):
         """Add given item to tree.
 
         Keeps tree sorted by item names.
@@ -79,10 +79,11 @@ class PicTreeView(ttk.Treeview, Observable):
         """
         children = self.get_children(item=None)
         index = 'end'
-        for idx, child in enumerate(children):
-            if self._is_less(item, child):
-                index = idx
-                break
+        if sort:
+            for idx, child in enumerate(children):
+                if self._is_less(item, child):
+                    index = idx
+                    break
         try:
             self.insert('', index, item.key,
                         text=item.name, values=self._additional_values(item))
@@ -349,13 +350,13 @@ class FilteredTreeView(ttk.Frame, Observable):
         """
         raise NotImplementedError('Please override this method.')
 
-    def add_item_to_tree(self, item):
+    def add_item_to_tree(self, item, sort=True):
         """Add given item to tree view.
 
         :param item: item to add.
         :type item: Entity
         """
-        self.tree.add_item(item)
+        self.tree.add_item(item, sort=sort)
 
     def bind(self, sequence=None, func=None, add=None):
         """Bind to this widget at event SEQUENCE a call to function FUNC."""
