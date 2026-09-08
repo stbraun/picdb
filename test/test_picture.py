@@ -32,12 +32,20 @@ from collections.abc import Iterable
 import picdb.uipictures as uipictures_module
 from picdb.tag import Tag
 from picdb.picture import Picture
-from picdb.pictureservices import retrieve_missing_pictures
+from picdb.pictureservices import hash_picture, retrieve_missing_pictures
 from picdb.uipictures import common_picture_tags, PictureReferenceTree
 
 
 class TestPicture(object):
     """Test Picture class."""
+
+    def test_hash_picture(self, tmpdir):
+        """Hashing a picture reads its file contents."""
+        picture_path = tmpdir.join('picture.jpg')
+        picture_path.write_binary(b'picture contents')
+
+        assert hash_picture(str(picture_path)) == \
+            '48551902ce9f7df17880c3ed98a8e6ab3f91675aa0c8c079ba62c68fd5a219a7'
 
     def setUp(self):
         """Setup test data."""

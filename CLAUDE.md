@@ -43,14 +43,13 @@ Running locally (recommended)
    python start_picdb.py
 
 Tests
-- use pipenv to install dependencies and run tests:
+- Use Pipenv to install dependencies and run tests:
 
    pipenv install --dev
    pipenv run pytest -q
-- Tests live under `test/` and are runnable with `pytest`:
+- Tests live under `test/`. Run an individual test file with:
 
-   pip install -e .[test]  # if extras defined, else install pytest
-   pytest -q
+   pipenv run pytest -q test/test_picture.py
 
 Notes for assistants (Claude or similar)
 - This repository is self-contained; prefer examining `picdb/` first.

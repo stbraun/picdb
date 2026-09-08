@@ -24,6 +24,7 @@ setup(
     install_requires=['pillow', 'PyYAML'],
     requires=['pillow', 'PyYAML', 'PyInstaller', 'Sphinx'],
     provides=['picdb'],
-    scripts=['scripts/assign_pictures.py', 'start_picdb.py'],
+    scripts=['scripts/assign_pictures.py',
+             'scripts/update_picture_hashes.py', 'start_picdb.py'],
     tests_require=['pytest', 'pytest-cover', 'hypothesis'],
 )

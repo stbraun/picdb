@@ -35,9 +35,10 @@ from .entity import Entity
 class Picture(Entity):
     """A reference to an image on the file system."""
 
-    def __init__(self, key, name, path, description=""):
+    def __init__(self, key, name, path, description="", hash_value=None):
         super().__init__(key, name, description)
         self.path = path
+        self.hash = hash_value
         # Currently assigned tags. May not be saved yet.
         self._tags = []
 

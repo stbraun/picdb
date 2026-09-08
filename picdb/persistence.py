@@ -384,7 +384,7 @@ class Persistence:
         :rtype: [Picture]
         """
         self.logger.debug("retrieve_pictures_for_group(%s)", str(group_))
-        stmt = 'SELECT id, identifier, path, description FROM pictures ' \
+        stmt = 'SELECT id, identifier, path, description, hash FROM pictures ' \
                'WHERE id IN (SELECT ' \
                'picture FROM picture2group WHERE "group"=$1)'
         stmt_ = self.conn.prepare(stmt)
@@ -445,11 +445,12 @@ class Persistence:
         :type picture: Picture
         """
         self.logger.debug("add_picture(%s)", str(picture))
-        stmt = "INSERT INTO pictures (identifier, path, description) VALUES " \
-               "($1, $2, $3) RETURNING id"
+        stmt = "INSERT INTO pictures (identifier, path, description, hash) " \
+             "VALUES ($1, $2, $3, $4) RETURNING id"
         try:
             result = self.execute_sql(stmt, picture.name,
-                                     picture.path, picture.description)
+                                     picture.path, picture.description,
+                                     picture.hash)
             if result is not False and len(result) > 0:
                 picture.key = result[0][0]
         except UniqueError as uq_err:
@@ -459,10 +460,11 @@ class Persistence:
         """Update picture record."""
         self.logger.debug("update_picture(%s)", str(picture))
         stmt = "UPDATE pictures SET identifier=$1, path=$2, " \
-               "description=$3 WHERE id=$4"
+             "description=$3, hash=$4 WHERE id=$5"
         self.execute_sql(stmt, picture.name,
                          picture.path,
                          picture.description,
+                         picture.hash,
                          picture.key)
         _PICTURE_CACHE.remove(picture.key)
 
@@ -512,7 +514,7 @@ class Persistence:
         if key in _PICTURE_CACHE:
             return _PICTURE_CACHE.get(key)
         self.logger.debug("retrieve_picture_by_key(%s)", repr(key))
-        stmt = 'SELECT id, identifier, path, description ' \
+        stmt = 'SELECT id, identifier, path, description, hash ' \
                'FROM pictures WHERE "id"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(key)
@@ -530,7 +532,7 @@ class Persistence:
         :rtype: Picture
         """
         self.logger.debug('retrieve_picture_by_path(%s)', path)
-        stmt = 'SELECT id, identifier, path, description ' \
+        stmt = 'SELECT id, identifier, path, description, hash ' \
                'FROM pictures WHERE "path"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(path)
@@ -542,7 +544,7 @@ class Persistence:
     def retrieve_all_pictures(self):
         """Retrieve all pictures from the database."""
         self.logger.debug('retrieve_all_pictures()')
-        stmt = 'SELECT id, identifier, path, description FROM pictures'
+        stmt = 'SELECT id, identifier, path, description, hash FROM pictures'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_()
         records = [self._create_picture(*row) for row in result]
@@ -572,14 +574,14 @@ class Persistence:
         self.logger.debug(
             "retrieve_filtered_pictures(%s, %s, %s, ...)", path,
             description, str(limit))
-        stmt_p = 'SELECT DISTINCT id, identifier, path, description ' \
+        stmt_p = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures WHERE ' \
                  '"path" LIKE $1 AND "description" LIKE $2'
-        stmt_s = 'SELECT DISTINCT id, identifier, path, description ' \
+        stmt_s = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures, picture2group WHERE ' \
                  'pictures.id=picture2group.picture AND ' \
                  'picture2group.group={}'
-        stmt_t = 'SELECT DISTINCT id, identifier, path, description ' \
+        stmt_t = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures, picture2tag WHERE ' \
                  'pictures.id=picture2tag.picture AND picture2tag.tag={}'
         stmt = stmt_p
@@ -622,7 +624,7 @@ class Persistence:
         :rtype: [Picture]
         """
         self.logger.debug("retrieve_pictures_by_tag(%s)", repr(tag_))
-        stmt = 'SELECT id, identifier, path, description FROM pictures ' \
+        stmt = 'SELECT id, identifier, path, description, hash FROM pictures ' \
                'WHERE id IN (SELECT ' \
                'picture FROM picture2tag WHERE tag=$1)'
         stmt_ = self.conn.prepare(stmt)
@@ -636,7 +638,7 @@ class Persistence:
         stmt = 'SELECT count(*) FROM pictures'
         return self.conn.query.first(stmt)
 
-    def _create_picture(self, key, identifier, path, description):
+    def _create_picture(self, key, identifier, path, description, hash_value):
         """Create a Picture instance from raw database record info.
 
         Creates parent object if required.
@@ -646,7 +648,7 @@ class Persistence:
         except KeyError:
             self.logger.debug(
                 "_create_picture(%s, %s, ...)", str(key), identifier)
-            picture = Picture(key, identifier, path, description)
+            picture = Picture(key, identifier, path, description, hash_value)
             tags = self.retrieve_tags_for_picture(picture)
             picture.tags = tags
             _PICTURE_CACHE.put(key, picture)

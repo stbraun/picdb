@@ -85,6 +85,7 @@ CREATE TABLE public.pictures
   description text,
   identifier text NOT NULL,
   path text NOT NULL,
+  hash text,
   CONSTRAINT pictures_primary_key PRIMARY KEY (id),
   CONSTRAINT pictures_uq UNIQUE (path)
 )

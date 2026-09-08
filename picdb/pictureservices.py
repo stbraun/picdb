@@ -29,10 +29,20 @@ Service functions for pictures.
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
+import hashlib
 import os
 from urllib.parse import unquote, urlparse
 
 from .persistence import get_db
+
+
+def hash_picture(path):
+    """Return the SHA-256 hash of the file at path."""
+    digest = hashlib.sha256()
+    with open(path, 'rb') as picture_file:
+        for chunk in iter(lambda: picture_file.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def save_picture(picture):

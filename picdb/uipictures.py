@@ -50,7 +50,7 @@ from .persistence import DuplicateException
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
     retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \
-    retrieve_missing_pictures
+    retrieve_missing_pictures, hash_picture
 from .uicommon import tag_all_children, Observable
 from .uigroups import GroupSelector
 from .uimasterdata import PicTreeView, FilteredTreeView
@@ -177,8 +177,11 @@ class PictureManagement(ttk.Frame):
         """Let user select pictures and import them into database."""
         files = filedialog.askopenfilenames()
         self.logger.info('Files selected for import: %s', str(files))
-        pictures = [Picture(None, os.path.basename(pth), pth, "")
-                    for pth in files]
+        pictures = []
+        for path in files:
+            picture = Picture(None, os.path.basename(path), path, "",
+                              hash_value=hash_picture(path))
+            pictures.append(picture)
         import_counter = 0
         duplicate_counter = 0
         for pic in pictures:
