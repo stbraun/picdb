@@ -47,6 +47,9 @@ Tests
 
    pipenv install --dev
    pipenv run pytest -q
+- Remove test data from the PostgreSQL test database after running tests:
+
+   psql -U sb -d npix -p 5432 -f test/cleardb.sql
 - Tests live under `test/`. Run an individual test file with:
 
    pipenv run pytest -q test/test_picture.py
