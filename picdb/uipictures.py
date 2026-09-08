@@ -50,7 +50,7 @@ from .persistence import DuplicateException
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
     retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \
-    retrieve_missing_pictures, hash_picture
+    retrieve_missing_pictures, retrieve_duplicate_pictures, hash_picture
 from .uicommon import tag_all_children, Observable
 from .uigroups import GroupSelector
 from .uimasterdata import PicTreeView, FilteredTreeView
@@ -157,10 +157,14 @@ class PictureManagement(ttk.Frame):
                                     text='find missing pictures',
                                     command=self.find_missing_pictures)
         missing_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
+        duplicate_button = ttk.Button(
+            self.control_frame, text='find duplicate pictures',
+            command=self.find_duplicate_pictures)
+        duplicate_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
         rst_text = 'reset selection [CMD-R]'
         clear_button = ttk.Button(self.control_frame, text=rst_text,
                                   command=self._reset)
-        clear_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
+        clear_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
 
     def load_pictures(self):
         """Load a bunch of pictures from database."""
@@ -219,6 +223,25 @@ class PictureManagement(ttk.Frame):
         messagebox.showinfo(title='Missing pictures',
                             message='{} pictures with missing files were '
                                     'selected for review.'.format(len(missing)))
+
+    def find_duplicate_pictures(self):
+        """Show and select all pictures sharing a content hash."""
+        self.logger.info('Checking pictures for duplicate hashes')
+        duplicates = retrieve_duplicate_pictures()
+        if not duplicates:
+            messagebox.showinfo(title='Duplicate pictures',
+                                message='No duplicate pictures found.')
+            return
+        self.filter_tree.tree.clear()
+        for picture in duplicates:
+            self.filter_tree.add_item_to_tree(picture)
+        item_ids = [str(picture.key) for picture in duplicates]
+        self.filter_tree.tree.selection_set(item_ids)
+        self.item_selected(None)
+        messagebox.showinfo(
+            title='Duplicate pictures',
+            message='{} pictures sharing hashes were selected for review.'.
+            format(len(duplicates)))
 
     def item_selected(self, _):
         """An item in the tree view was selected."""

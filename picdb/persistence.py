@@ -632,6 +632,18 @@ class Persistence:
         records = [self._create_picture(*row) for row in result]
         return list(records)
 
+    def retrieve_duplicate_pictures(self):
+        """Retrieve all pictures whose hash occurs more than once."""
+        self.logger.debug("retrieve_duplicate_pictures()")
+        stmt = 'SELECT id, identifier, path, description, hash FROM pictures ' \
+               'WHERE hash IS NOT NULL AND hash IN (' \
+               'SELECT hash FROM pictures WHERE hash IS NOT NULL ' \
+               'GROUP BY hash HAVING count(*) > 1) ORDER BY path'
+        stmt_ = self.conn.prepare(stmt)
+        result = stmt_()
+        records = [self._create_picture(*row) for row in result]
+        return list(records)
+
     def number_of_pictures(self):
         """Provide number of pictures currently in database."""
         self.logger.debug('number_of_pictures()')

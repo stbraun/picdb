@@ -156,6 +156,12 @@ def retrieve_missing_pictures(pictures=None):
     return missing_pictures
 
 
+def retrieve_duplicate_pictures():
+    """Return pictures sharing a non-null hash, sorted by path."""
+    database = get_db()
+    return database.retrieve_duplicate_pictures()
+
+
 def _path_exists(path):
     """Check whether a picture path points to an existing local file."""
     if not path:
