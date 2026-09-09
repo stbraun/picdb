@@ -632,8 +632,13 @@ class Persistence:
         records = [self._create_picture(*row) for row in result]
         return list(records)
 
-    def retrieve_pictures_without_tags(self):
+    def retrieve_pictures_without_tags(self, limit):
         """Retrieve pictures that have no tag assignments at all.
+
+        :param limit: maximum number of records to retrieve
+        :type limit: int
+        :return: pictures without tags.
+        :rtype: [Picture]
 
         Express the search as a database anti-join (`NOT EXISTS`) and avoid
         the per-picture tag hydration path because untagged pictures cannot
@@ -643,7 +648,7 @@ class Persistence:
         stmt = 'SELECT p.id, p.identifier, p.path, p.description, p.hash ' \
                'FROM pictures p WHERE NOT EXISTS ' \
                '(SELECT 1 FROM picture2tag p2t WHERE p2t.picture = p.id) ' \
-               'ORDER BY p.path LIMIT 200'
+               'ORDER BY p.path LIMIT ' + str(limit)
         stmt_ = self.conn.prepare(stmt)
         result = stmt_()
         records = [self._create_picture(*row, load_tags=False)

@@ -30,6 +30,7 @@
 from collections.abc import Iterable
 
 import picdb.uipictures as uipictures_module
+from picdb.app import Application
 from picdb.tag import Tag
 from picdb.picture import Picture
 from picdb.pictureservices import hash_picture, retrieve_missing_pictures
@@ -141,8 +142,8 @@ class TestPicture(object):
         def fake_save_group(_group):
             raise AssertionError('save_group should not be called')
 
-        def fake_delete_picture(picture):
-            deleted.append(picture)
+        def fake_delete_picture(picture, delete_file=False):
+            deleted.append((picture, delete_file))
 
         monkeypatch.setattr(uipictures_module,
                             'retrieve_groups_for_picture',
@@ -156,7 +157,51 @@ class TestPicture(object):
 
         tree._delete_items([picture])
 
-        assert [picture] == deleted
+        assert [(picture, False)] == deleted
+
+    def test_delete_items_can_request_file_delete(self, monkeypatch):
+        """Picture-tree deletion can request an optional filesystem delete."""
+        deleted = []
+
+        def fake_retrieve_groups_for_picture(_picture):
+            return []
+
+        def fake_save_group(_group):
+            raise AssertionError('save_group should not be called')
+
+        def fake_delete_picture(picture, delete_file=False):
+            deleted.append((picture, delete_file))
+
+        monkeypatch.setattr(uipictures_module,
+                            'retrieve_groups_for_picture',
+                            fake_retrieve_groups_for_picture)
+        monkeypatch.setattr(uipictures_module, 'save_group', fake_save_group)
+        monkeypatch.setattr(uipictures_module, 'delete_picture',
+                            fake_delete_picture)
+
+        tree = PictureReferenceTree.__new__(PictureReferenceTree)
+        picture = Picture(7, 'pic7', '/tmp/pic7.jpg', 'desc')
+
+        tree._delete_items([picture], delete_file=True)
+
+        assert [(picture, True)] == deleted
+
+    def test_application_set_title_uses_tk_method(self):
+        """Application title assignment must preserve the Tk title method."""
+
+        class MasterStub:
+            def __init__(self):
+                self.seen_title = None
+
+            def title(self, title):
+                self.seen_title = title
+
+        app = Application.__new__(Application)
+        app.master = MasterStub()
+
+        app.set_title('My new title')
+
+        assert 'My new title' == app.master.seen_title
 
     def assign_tags(self):
         """Test setting of tags vector."""

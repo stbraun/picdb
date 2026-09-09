@@ -263,7 +263,8 @@ class PictureManagement(ttk.Frame):
         if not proceed:
             return
 
-        untagged = retrieve_pictures_without_tags()
+        limit = self.filter_tree.limit_var.get()
+        untagged = retrieve_pictures_without_tags(limit)
 
         if not untagged:
             messagebox.showinfo(title='Pictures without tags',
@@ -476,6 +477,7 @@ class PictureReferenceTree(PicTreeView):
         self.sort_by_hash = False
         columns = () if tree_only else ('path', 'description')
         super().__init__(master, columns=columns)
+        self.allow_file_delete = True
         if not tree_only:
             self.heading('path', text='Path')
             self.heading('description', text='Description')
@@ -516,18 +518,20 @@ class PictureReferenceTree(PicTreeView):
         self.delete(pic.key)
         self.add_item(pic)
 
-    def _delete_items(self, items):
+    def _delete_items(self, items, delete_file=False):
         """Delete given pictures.
 
         :param items: items to delete.
         :type items: [Picture]
+        :param delete_file: remove corresponding filesystem files too.
+        :type delete_file: bool
         """
         for pic in items:
             groups = retrieve_groups_for_picture(pic)
             for group_ in groups:
                 group_.remove_picture(pic)
                 save_group(group_)
-            delete_picture(pic)
+            delete_picture(pic, delete_file=delete_file)
 
     def _show_selected_pic_in_external_viewer(self):
         """Show selected pictures in external viewer."""

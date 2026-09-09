@@ -41,11 +41,33 @@ from .uicommon import Observable
 class PicTreeView(ttk.Treeview, Observable):
     """Extended tree view."""
 
+    @staticmethod
+    def _center_dialog(dialog, parent):
+        """Center a dialog over the parent widget or window.
+
+        :param dialog: dialog to center.
+        :type dialog: tk.Toplevel
+        :param parent: parent widget relative to which the dialog is centered.
+        :type parent: tk.Misc
+        """
+        parent.update_idletasks()
+        dialog.update_idletasks()
+        parent_x = parent.winfo_rootx()
+        parent_y = parent.winfo_rooty()
+        parent_w = parent.winfo_width()
+        parent_h = parent.winfo_height()
+        dialog_w = dialog.winfo_reqwidth()
+        dialog_h = dialog.winfo_reqheight()
+        x = parent_x + (parent_w - dialog_w) // 2
+        y = parent_y + (parent_h - dialog_h) // 2
+        dialog.geometry('+{}+{}'.format(x, y))
+
     def __init__(self, master, **kwargs):
         super().__init__(master, **kwargs)
         self.EVT_ITEM_DELETED = '<<ItemDeleted>>'
         Observable.__init__(self, super().bind, {self.EVT_ITEM_DELETED})
         self.logger = logging.getLogger('picdb.ui')
+        self.allow_file_delete = False
         self.menu = tk.Menu(self)
         self.menu.add_command(label='Delete selected items',
                               command=self.__delete_selected_items)
@@ -123,24 +145,96 @@ class PicTreeView(ttk.Treeview, Observable):
     def __delete_selected_items(self):
         """Delete selected items."""
         items = self.selected_items()
-        yes = messagebox.askyesno(title='Delete items?',
-                                  message='Do you want to delete the selected '
-                                          'items from database?\nNothing '
-                                          'will be deleted from the file '
-                                          'system.')
-        if yes:
+        proceed, delete_file = self._confirm_delete(items)
+        if proceed:
             self.logger.info(
                 'Delete item command triggered on: %s', str(items))
-            self._delete_items(items)
+            self._delete_items(items, delete_file=delete_file)
             for item in items:
                 self.delete(item.key)
             self._call_listeners(self.EVT_ITEM_DELETED, None)
 
-    def _delete_items(self, items):
+    def _confirm_delete(self, items):
+        """Ask whether the selected items should be deleted.
+
+        Returns (proceed, delete_file_from_filesystem), where
+        delete_file_from_filesystem is only meaningful for picture trees.
+        """
+        if not self.allow_file_delete:
+            yes = messagebox.askyesno(title='Delete items?',
+                                       message='Do you want to delete the selected '
+                                               'items from database?\nNothing '
+                                               'will be deleted from the file '
+                                               'system.')
+            return yes, False
+
+        parent = self.winfo_toplevel()
+        dialog = tk.Toplevel(parent)
+        dialog.title('Delete items?')
+        dialog.transient(parent)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        dialog.rowconfigure(0, weight=1)
+        dialog.columnconfigure(0, weight=1)
+
+        tk.Label(dialog,
+                 text='Do you want to delete the selected items from '
+                      'database?').grid(row=0, column=0,
+                                        columnspan=2,
+                                        padx=10,
+                                        pady=(10, 5),
+                                        sticky=tk.W)
+        delete_file_var = tk.BooleanVar(dialog, value=False)
+        ttk.Checkbutton(dialog,
+                        text='Delete image file also',
+                        variable=delete_file_var,
+                        offvalue=False,
+                        onvalue=True).grid(row=1, column=0,
+                                            columnspan=2,
+                                            padx=10,
+                                            pady=(0, 10),
+                                            sticky=tk.W)
+
+        result = {'proceed': False, 'delete_file': False}
+
+        def cancel():
+            dialog.destroy()
+
+        def delete_selected():
+            file_delete = delete_file_var.get()
+            if file_delete:
+                file_confirm = messagebox.askyesno(
+                    title='Confirm file deletion',
+                    message='This will permanently delete the selected '
+                            'image file from the file system. Continue?')
+                if not file_confirm:
+                    return
+                result['delete_file'] = True
+            else:
+                result['delete_file'] = False
+            result['proceed'] = True
+            dialog.destroy()
+
+        ttk.Button(dialog, text='Delete', command=delete_selected)\
+            .grid(row=2, column=0, padx=(10, 5), pady=(0, 10), sticky=tk.E)
+        ttk.Button(dialog, text='Cancel', command=cancel)\
+            .grid(row=2, column=1, padx=(5, 10), pady=(0, 10), sticky=tk.W)
+
+        dialog.update_idletasks()
+        self._center_dialog(dialog, parent)
+
+        dialog.wait_window(dialog)
+        if not result['proceed']:
+            return False, False
+        return True, result['delete_file']
+
+    def _delete_items(self, items, delete_file=False):
         """Delete given items.
 
         :param items: items to delete.
         :type items: [Entity]
+        :param delete_file: also remove files from the file system.
+        :type delete_file: bool
         """
         raise NotImplementedError
 
@@ -321,7 +415,7 @@ class FilteredTreeView(ttk.Frame, Observable):
         self.filter_frame = None
         self.tree = None
         self.tree_factory = tree_factory
-        self.limit_default = 1000
+        self.limit_default = 500
         self.limit_entry = None
         self._create_widgets()
         self.tree.bind('<<TreeviewSelect>>', self._item_selected)

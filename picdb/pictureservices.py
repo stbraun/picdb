@@ -77,12 +77,24 @@ def _update_picture(picture):
     database.update_picture(picture)
 
 
-def delete_picture(picture):
+def delete_picture(picture, delete_file=False):
     """Delete picture and tag assignments.
 
     :param picture: picture to delete
     :type picture: Picture
+    :param delete_file: remove the referenced file from the filesystem.
+    :type delete_file: bool
     """
+    if delete_file:
+        path = picture.path
+        if path.startswith('file://'):
+            parsed = urlparse(path)
+            path = unquote(parsed.path)
+        if path.startswith(('http://', 'https://', 'ftp://')):
+            raise ValueError('Cannot delete a remote file reference.')
+        if os.path.exists(path):
+            os.remove(path)
+
     database = get_db()
     database.delete_picture(picture)
 
@@ -162,10 +174,16 @@ def retrieve_duplicate_pictures():
     return database.retrieve_duplicate_pictures()
 
 
-def retrieve_pictures_without_tags():
-    """Return pictures that currently have no assigned tags."""
+def retrieve_pictures_without_tags(limit):
+    """Return pictures that currently have no assigned tags.
+    
+    :param limit: maximum number of records to retrieve
+    :type limit: int
+    :return: pictures without tags.
+    :rtype: [Picture]
+    """
     database = get_db()
-    return database.retrieve_pictures_without_tags()
+    return database.retrieve_pictures_without_tags(limit)
 
 
 def _path_exists(path):

@@ -57,12 +57,12 @@ class Application(ttk.Frame):
         self.create_widgets()
 
     def set_title(self, title):
-        """ Set application title.
+        """Set the application title.
 
         :param title: title to set
         :type title: str
         """
-        self.master.title = title
+        self.master.title(title)
 
     def _clear_caches(self):
         """Clear persistence caches."""
@@ -186,7 +186,7 @@ def start_application(argv):
     setup()
     initialize_logger()
     root = tk.Tk()
-    root.title = '-- libraries --'
+    root.title('-- libraries --')
     root.rowconfigure(0, weight=1)
     root.columnconfigure(0, weight=1)
     # no tear-off menus
