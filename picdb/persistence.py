@@ -643,7 +643,7 @@ class Persistence:
         stmt = 'SELECT p.id, p.identifier, p.path, p.description, p.hash ' \
                'FROM pictures p WHERE NOT EXISTS ' \
                '(SELECT 1 FROM picture2tag p2t WHERE p2t.picture = p.id) ' \
-               'ORDER BY p.path'
+               'ORDER BY p.path LIMIT 200'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_()
         records = [self._create_picture(*row, load_tags=False)
