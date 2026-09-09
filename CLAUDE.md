@@ -56,6 +56,18 @@ Tests
 
    pipenv run pytest -q test/test_picture.py
 
+Versioning
+- PicDB uses `bumpversion` to manage release metadata updates.
+- The repository tracks release version metadata in `setup.py`, `docs/source/conf.py`, `PicDB.spec`, and the `.bumpversion.cfg` source of truth (`current_version`).
+- Typical workflow:
+
+  ```bash
+  bumpversion patch --tag
+  # or bumpversion minor --tag
+  # or bumpversion major --tag
+  ```
+
+
 Notes for assistants (Claude or similar)
 - This repository is self-contained; prefer examining `picdb/` first.
 - Start with `start_picdb.py` and `picdb/app.py` to understand runtime flow.
