@@ -174,3 +174,21 @@ CREATE TABLE public.picture2tag
 );
 ALTER TABLE public.picture2tag
 OWNER TO sb;
+
+CREATE INDEX IF NOT EXISTS picture2tag_picture_idx
+ON public.picture2tag (picture);
+
+CREATE INDEX IF NOT EXISTS picture2tag_tag_idx
+ON public.picture2tag (tag);
+
+CREATE INDEX IF NOT EXISTS picture2group_picture_idx
+ON public.picture2group (picture);
+
+CREATE INDEX IF NOT EXISTS picture2group_group_idx
+ON public.picture2group ("group");
+
+CREATE INDEX IF NOT EXISTS group2tag_group_idx
+ON public.group2tag ("group");
+
+CREATE INDEX IF NOT EXISTS group2tag_tag_idx
+ON public.group2tag (tag);

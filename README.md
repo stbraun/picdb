@@ -102,6 +102,13 @@ Options supported by `assign_pictures.py`:
 - The project uses `pytest`, `hypothesis`, `flake8`, and `pylint` for development.
 - `bumpversion` is used to manage package version updates.
 - Documentation is generated with Sphinx from `docs/source/`.
+- Database-backed tests must be followed by:
+
+  ```bash
+  psql -U sb -d npix -p 5432 -f test/cleardb.sql
+  ```
+
+  The cleanup script removes `UT_*` fixtures from the join tables first, then deletes the generated `tags`, `pictures`, and `groups` rows so the schema stays hermetic after database tests.
 
 Build the docs:
 

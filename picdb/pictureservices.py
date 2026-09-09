@@ -162,6 +162,12 @@ def retrieve_duplicate_pictures():
     return database.retrieve_duplicate_pictures()
 
 
+def retrieve_pictures_without_tags():
+    """Return pictures that currently have no assigned tags."""
+    database = get_db()
+    return database.retrieve_pictures_without_tags()
+
+
 def _path_exists(path):
     """Check whether a picture path points to an existing local file."""
     if not path:

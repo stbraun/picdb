@@ -31,7 +31,9 @@ Manage pictures via UI.
 
 import logging
 import os
+import queue
 import subprocess
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, TclError
 import webbrowser
@@ -46,11 +48,12 @@ except AttributeError:
 
 from .commons import get_resource_path
 from .groupservices import retrieve_groups_for_picture, save_group
-from .persistence import DuplicateException
+from .persistence import DuplicateException, DBParameters, Persistence
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
     retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \
-    retrieve_missing_pictures, retrieve_duplicate_pictures, hash_picture
+    retrieve_missing_pictures, retrieve_duplicate_pictures, \
+    retrieve_pictures_without_tags, hash_picture
 from .uicommon import tag_all_children, Observable
 from .uigroups import GroupSelector
 from .uimasterdata import PicTreeView, FilteredTreeView
@@ -87,6 +90,7 @@ class PictureManagement(ttk.Frame):
         self.filter_tree = None
         self.editor = None
         self.edit_button = None
+        self.untagged_button = None
         self.tag_selector = None
         self.group_selector = None
         # canvas will hold the preview image.
@@ -161,10 +165,14 @@ class PictureManagement(ttk.Frame):
             self.control_frame, text='find duplicate pictures',
             command=self.find_duplicate_pictures)
         duplicate_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
+        self.untagged_button = ttk.Button(
+            self.control_frame, text='find pictures without tags',
+            command=self.find_pictures_without_tags)
+        self.untagged_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
         rst_text = 'reset selection [CMD-R]'
         clear_button = ttk.Button(self.control_frame, text=rst_text,
                                   command=self._reset)
-        clear_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
+        clear_button.grid(row=0, column=6, sticky=(tk.W, tk.N))
 
     def load_pictures(self):
         """Load a bunch of pictures from database."""
@@ -244,6 +252,34 @@ class PictureManagement(ttk.Frame):
             title='Duplicate pictures',
             message='{} pictures sharing hashes were selected for review.'.
             format(len(duplicates)))
+
+    def find_pictures_without_tags(self):
+        """Show and select all pictures with no tag assignments."""
+        self.logger.info('Checking pictures for tagless images')
+        proceed = messagebox.askyesno(
+            title='Long-running search',
+            message='Searching for pictures without tags may take several '
+                    'minutes on large databases. Continue?')
+        if not proceed:
+            return
+
+        untagged = retrieve_pictures_without_tags()
+
+        if not untagged:
+            messagebox.showinfo(title='Pictures without tags',
+                                message='No pictures without tags found.')
+            return
+        self.filter_tree.tree.clear()
+        self.filter_tree.tree.sort_by_hash = False
+        for picture in untagged:
+            self.filter_tree.add_item_to_tree(picture)
+        item_ids = [str(picture.key) for picture in untagged]
+        self.filter_tree.tree.selection_set(item_ids)
+        self.item_selected(None)
+        messagebox.showinfo(
+            title='Pictures without tags',
+            message='{} pictures without tags were selected for review.'.
+            format(len(untagged)))
 
     def item_selected(self, _):
         """An item in the tree view was selected."""

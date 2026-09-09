@@ -97,5 +97,12 @@ WHERE g.identifier = 'vacation';
 Notes
 - The Mermaid diagram renders on GitHub and many Markdown viewers that support Mermaid. If your viewer doesn't render Mermaid, use a Mermaid live editor or export tools to create an image.
 - For the canonical DDL, see `scripts/setup_db.sql`.
+- Database-backed tests should always be followed by:
+
+  ```bash
+  psql -U sb -d npix -p 5432 -f test/cleardb.sql
+  ```
+
+  The cleanup script removes `UT_*` fixture rows from the `picture2tag`, `picture2group`, and `group2tag` association tables before deleting the generated `tags`, `pictures`, and `groups` rows so the test database remains hermetic.
 
 End of document

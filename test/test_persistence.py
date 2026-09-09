@@ -28,6 +28,8 @@
 # THE SOFTWARE.
 
 import datetime
+import subprocess
+from pathlib import Path
 
 from picdb.persistence import create_db, DBParameters, get_db
 from picdb.tag import Tag
@@ -45,6 +47,20 @@ create_db(DBParameters('npix', 'sb', 'sb', '5432'))
 
 class TestPersistence(object):
     """Test case for persistence."""
+
+    def teardown_method(self, method):
+        """Clean generated database fixtures after each test method."""
+        repo_root = Path(__file__).resolve().parents[1]
+        cleanup_script = repo_root / 'test' / 'cleardb.sql'
+        subprocess.run(
+            ['psql', '-U', 'sb', '-d', 'npix', '-p', '5432', '-f',
+             str(cleanup_script)],
+            cwd=str(repo_root),
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
 
     def test_add_and_retrieve_by_name_tag(self):
         tag1 = self._new_tag_t()
@@ -128,6 +144,20 @@ class TestPersistence(object):
 
     def test_add_and_retrieve_pictures_for_group(self):
         pass
+
+    def test_retrieve_pictures_without_tags(self):
+        """Pictures lacking any tag assignment should be retrievable."""
+        pic_with_tag = self._new_pic_p()
+        pic_without_tag = self._new_pic_p()
+        tag = self._new_tag_p()
+
+        get_db().add_tag_to_picture(pic_with_tag, tag)
+
+        pictures = get_db().retrieve_pictures_without_tags()
+        picture_keys = [picture.key for picture in pictures]
+
+        assert pic_with_tag.key not in picture_keys
+        assert pic_without_tag.key in picture_keys
 
     def _uq_name(self, prefix):
         """Create a unique name with given prefix."""

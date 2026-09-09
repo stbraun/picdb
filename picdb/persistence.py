@@ -632,6 +632,24 @@ class Persistence:
         records = [self._create_picture(*row) for row in result]
         return list(records)
 
+    def retrieve_pictures_without_tags(self):
+        """Retrieve pictures that have no tag assignments at all.
+
+        Express the search as a database anti-join (`NOT EXISTS`) and avoid
+        the per-picture tag hydration path because untagged pictures cannot
+        have any tag objects to materialize.
+        """
+        self.logger.debug("retrieve_pictures_without_tags()")
+        stmt = 'SELECT p.id, p.identifier, p.path, p.description, p.hash ' \
+               'FROM pictures p WHERE NOT EXISTS ' \
+               '(SELECT 1 FROM picture2tag p2t WHERE p2t.picture = p.id) ' \
+               'ORDER BY p.path'
+        stmt_ = self.conn.prepare(stmt)
+        result = stmt_()
+        records = [self._create_picture(*row, load_tags=False)
+                   for row in result]
+        return list(records)
+
     def retrieve_duplicate_pictures(self):
         """Retrieve all pictures whose hash occurs more than once."""
         self.logger.debug("retrieve_duplicate_pictures()")
@@ -650,10 +668,13 @@ class Persistence:
         stmt = 'SELECT count(*) FROM pictures'
         return self.conn.query.first(stmt)
 
-    def _create_picture(self, key, identifier, path, description, hash_value):
+    def _create_picture(self, key, identifier, path, description,
+                        hash_value, load_tags=True):
         """Create a Picture instance from raw database record info.
 
-        Creates parent object if required.
+        Creates parent object if required. The caller may opt out of the
+        follow-up tag hydration query when the retrieval path is known to
+        produce tag-free pictures such as the untagged image search.
         """
         try:
             return _PICTURE_CACHE.get(key)
@@ -661,8 +682,11 @@ class Persistence:
             self.logger.debug(
                 "_create_picture(%s, %s, ...)", str(key), identifier)
             picture = Picture(key, identifier, path, description, hash_value)
-            tags = self.retrieve_tags_for_picture(picture)
-            picture.tags = tags
+            if load_tags:
+                tags = self.retrieve_tags_for_picture(picture)
+                picture.tags = tags
+            else:
+                picture.tags = []
             _PICTURE_CACHE.put(key, picture)
             return picture
 
