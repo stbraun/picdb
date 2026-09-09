@@ -8,7 +8,7 @@ Licensed under MIT.
 import sys
 from setuptools import setup
 
-VERSION = '1.7.0'
+VERSION = '1.7.1'
 
 setup(
     name='picdb',
