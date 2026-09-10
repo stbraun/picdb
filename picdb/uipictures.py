@@ -37,14 +37,22 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, TclError
 import webbrowser
+from io import BytesIO
 from urllib.parse import urlparse, unquote
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageCms, ImageOps, ImageTk
 
 try:
     RESAMPLING_FILTER = Image.Resampling.LANCZOS
 except AttributeError:
     RESAMPLING_FILTER = Image.ANTIALIAS
+
+try:
+    # psd-tools renders PSD/PSB composites (incl. 16-bit) more reliably
+    # than Pillow's built-in plugin. Optional: fall back to Pillow if absent.
+    from psd_tools import PSDImage
+except ImportError:
+    PSDImage = None
 
 from .commons import get_resource_path
 from .groupservices import retrieve_groups_for_picture, save_group
@@ -58,6 +66,50 @@ from .uicommon import tag_all_children, Observable
 from .uigroups import GroupSelector
 from .uimasterdata import PicTreeView, FilteredTreeView
 from .uitags import TagSelector
+
+
+def _apply_color_profile(img):
+    """Convert an image with an embedded ICC profile to sRGB.
+
+    Tk's canvas is not color-managed and assumes sRGB, so images tagged with
+    another profile (e.g. Adobe RGB, ProPhoto RGB) would otherwise render
+    with incorrect, usually oversaturated, colors.
+
+    :param img: image to convert.
+    :type img: PIL.Image.Image
+    :return: image converted to sRGB, or the original if it has no profile.
+    :rtype: PIL.Image.Image
+    """
+    icc_bytes = img.info.get('icc_profile')
+    if not icc_bytes:
+        return img
+    try:
+        src_profile = ImageCms.ImageCmsProfile(BytesIO(icc_bytes))
+        srgb_profile = ImageCms.createProfile('sRGB')
+        mode = img.mode if img.mode in ('RGB', 'RGBA') else 'RGB'
+        return ImageCms.profileToProfile(img, src_profile, srgb_profile,
+                                         outputMode=mode)
+    except ImageCms.PyCMSError:
+        return img
+
+
+def _open_image_for_display(path):
+    """Open an image file for preview.
+
+    Uses psd-tools to render PSD/PSB composites when available, and
+    normalizes orientation according to any EXIF orientation tag.
+
+    :param path: path to the image file.
+    :type path: str
+    :return: image ready for display.
+    :rtype: PIL.Image.Image
+    """
+    ext = os.path.splitext(path)[1].lower()
+    if ext in ('.psd', '.psb') and PSDImage is not None:
+        img = PSDImage.open(path).composite()
+    else:
+        img = ImageOps.exif_transpose(Image.open(path))
+    return _apply_color_profile(img)
 
 
 def common_picture_tags(pictures):
@@ -308,7 +360,7 @@ class PictureManagement(ttk.Frame):
         """Display current picture in canvas."""
         if self.current_picture is not None:
             try:
-                img = Image.open(self.current_picture.path)
+                img = _open_image_for_display(self.current_picture.path)
             except FileNotFoundError:
                 placeholder = get_resource_path('picdb',
                                                 'resources/not_found.png')

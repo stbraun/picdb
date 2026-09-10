@@ -20,6 +20,7 @@ psutil = "*"
 Pillow = "*"
 PyYAML = "*"
 xutilities = '*'
+psd-tools = "*"
 
 [requires]
 python_version = "3.13"
