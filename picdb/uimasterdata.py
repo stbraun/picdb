@@ -318,7 +318,8 @@ class HierarchicalTreeView(PicTreeView):
         """Finish dnd action."""
         item = self.identify_row(event.y)
         try:
-            if item != self._dnd_start_item:
+            if item != self._dnd_start_item and self._confirm_dnd_action(
+                    self._dnd_start_item, item):
                 self.logger.info('Finish DND on item %d', str(item))
                 self._dnd_action(self._dnd_start_item, item)
         finally:
@@ -326,6 +327,26 @@ class HierarchicalTreeView(PicTreeView):
             self._dnd_start_item = None
             self._dnd_active = False
             self.unbind('<Motion>')
+
+    def _confirm_dnd_action(self, start_item, target_item):
+        """Ask the user to confirm a drag 'n' drop re-parenting.
+
+        Drag 'n' drop can be triggered unintentionally, so require an
+        explicit confirmation before the item's parent is actually changed.
+
+        :param start_item: item which was dragged
+        :type start_item: str
+        :param target_item: item it was dropped on
+        :type target_item: str
+        :return: True if the user confirmed the move
+        :rtype: bool
+        """
+        start_label = self.item(start_item, 'text') if start_item else start_item
+        target_label = self.item(target_item, 'text') if target_item \
+            else 'top level'
+        return messagebox.askyesno(
+            'Confirm move',
+            "Move '{}' under '{}'?".format(start_label, target_label))
 
     def _dnd_action(self, start_item, target_item):
         """Item start was dragged to item target.
