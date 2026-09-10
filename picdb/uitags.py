@@ -55,14 +55,14 @@ class TagManagement(ttk.Frame):
         self.control_frame = None
         self.filter_tree = None
         self.editor = None
+        self._tags_loaded = False
         self.create_widgets()
         # add key bindings: use self as (tk-)tag to bind a listener also to all
         # children widgets
         tag_all_children(self, self)
         self.bind('<Meta_L>s', self._save_tag)
         self.bind('<Meta_L>n', self._add_tag)
-        # finally load tags into the tree
-        self.load_tags()
+        self.bind('<Visibility>', self._visibility_changed)
 
     def _save_tag(self, _):
         self.save_tag()
@@ -112,6 +112,12 @@ class TagManagement(ttk.Frame):
         save_button = ttk.Button(self.control_frame, text='save tag',
                                  command=self.save_tag)
         save_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
+
+    def _visibility_changed(self, _event=None):
+        """Defer the database-backed tag tree load until the panel is shown."""
+        if not self._tags_loaded:
+            self._tags_loaded = True
+            self.load_tags()
 
     def load_tags(self):
         """Load a bunch of tags from database."""

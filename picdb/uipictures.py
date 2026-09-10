@@ -362,14 +362,12 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.limit_var = tk.IntVar()
         self.tag_selector = None
         self.group_selector = None
+        self._selectors_loaded = False
         super().__init__(master, PictureReferenceTree.create_instance)
         self._set_default_filters()
         self.path_filter_entry = None
         self.description_filter_entry = None
         self.limit_var.set(self.limit_default)
-        # initialize selectors
-        self.tag_selector.load_items([])
-        self.group_selector.load_items([])
         # Bind listener for visibility change of frame
         self.bind("<Visibility>", self._visibility_changed)
 
@@ -449,10 +447,18 @@ class PictureFilteredTreeView(FilteredTreeView):
         return pics
 
     def _visibility_changed(self, event):
-        """Listener is called if visibility of widget changes."""
+        """Listener is called if visibility of widget changes.
+
+        Defer selector item loading until the filter frame has been shown.
+        """
         self.logger.info(
             'Visibility of PictureFilteredTreeView frame changed: %s',
             str(event.state))
+        if not self._selectors_loaded:
+            self._selectors_loaded = True
+            self.tag_selector.load_items([])
+            self.group_selector.load_items([])
+            return
         self.tag_selector.load_items(self.tag_selector.selected_items())
         self.group_selector.load_items(self.group_selector.selected_items())
 

@@ -55,6 +55,7 @@ class GroupManagement(ttk.Frame):
         self.control_frame = None
         self.filter_tree = None
         self.editor = None
+        self._groups_loaded = False
         self.create_widgets()
         self.bind('<Meta_L>s', self._save_group)
         self.bind('<Meta_L>n', self._add_group)
@@ -63,8 +64,7 @@ class GroupManagement(ttk.Frame):
         tag_all_children(self, self)
         self.bind('<Meta_L>s', self._save_group)
         self.bind('<Meta_L>n', self._add_group)
-        # finally load tags into the tree
-        self.load_groups()
+        self.bind('<Visibility>', self._visibility_changed)
 
     def _save_group(self, _):
         self.save_group()
@@ -120,6 +120,12 @@ class GroupManagement(ttk.Frame):
         save_button = ttk.Button(self.control_frame, text='save group',
                                  command=self.save_group)
         save_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
+
+    def _visibility_changed(self, _event=None):
+        """Defer the database-backed group tree load until the panel is shown."""
+        if not self._groups_loaded:
+            self._groups_loaded = True
+            self.load_groups()
 
     def load_groups(self):
         """Load a bunch of groups from database."""
