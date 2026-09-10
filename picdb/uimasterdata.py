@@ -90,6 +90,8 @@ class PicTreeView(ttk.Treeview, Observable):
         items = self.get_children()
         if items:
             self.delete(*items)
+        if hasattr(self, '_lazy_loaded_nodes'):
+            self._lazy_loaded_nodes.clear()
 
     def add_item(self, item, sort=True):
         """Add given item to tree.
@@ -260,11 +262,51 @@ class HierarchicalTreeView(PicTreeView):
         self._dnd_start_item = None
         self._dnd_last_hovered_item = None
         self._dnd_last_hovered_time = None
+        self._lazy_loaded_nodes = set()
+        self._lazy_child_loader = None
+        self.bind('<<TreeviewOpen>>', self._on_tree_node_open)
         if self._allow_change_parent:
             self.bind('<Button-1>', self._dnd_start)
             self.bind('<ButtonRelease-1>', self._dnd_finish)
             self.menu.add_command(label='Unlink from parent',
                                   command=self._unlink_from_parent)
+
+    def _on_tree_node_open(self, event=None):
+        """Hydrate child rows only when the user opens a tree node.
+
+        Prefer the tree's own focus item, then fall back to the event widget's
+        focus so the loader sees the branch the user is expanding.
+        """
+        node = self.focus()
+        if event is not None and hasattr(event, 'widget'):
+            try:
+                opened_node = event.widget.focus()
+            except (AttributeError, TclError):
+                opened_node = None
+            if opened_node:
+                node = opened_node
+        if not node or node in self._lazy_loaded_nodes:
+            return
+        if self._lazy_child_loader is None:
+            return
+        self._lazy_loaded_nodes.add(node)
+        self._load_children_for_node(node)
+
+    def _load_children_for_node(self, node):
+        """Fill a branch on demand for the given parent node key.
+
+        Subclasses can install a callback in ``self._lazy_child_loader`` and
+        return an entity list; the base tree will insert those items using the
+        standard hierarchical item insertion path.
+        """
+        if self._lazy_child_loader is None:
+            return
+        children = self._lazy_child_loader(node)
+        if not children:
+            return
+        for child in children:
+            if not self.exists(child.key):
+                self.add_item(child)
 
     def _dnd_start(self, event):
         """Start possible dnd action."""
@@ -317,6 +359,11 @@ class HierarchicalTreeView(PicTreeView):
         """Add given item to tree.
 
         Keeps tree sorted by item names.
+
+        The lazy child loader is intentionally not called here. Branches must
+        hydrate only when the user opens a node, so the selector right-hand
+        tree remains locked to the selected ancestor chain/subtree instead of
+        turning into a full materialized hierarchy while items are inserted.
 
         :param item: item to add
         :type item: Entity
@@ -421,6 +468,57 @@ class FilteredTreeView(ttk.Frame, Observable):
         self.tree.bind('<<TreeviewSelect>>', self._item_selected)
         self.tree.bind(self.tree.EVT_ITEM_DELETED, self._item_deleted)
 
+    def _update_toggle_button(self, tree, button):
+        """Synchronize a toggling button label with the tree state."""
+        if button is None:
+            return
+        button.configure(text='fold' if self._tree_has_open_items(tree)
+                         else 'unfold')
+
+    def _toggle_tree_state(self, tree, button):
+        """Flip a tree between a fully folded and unfolded state."""
+        if tree is None:
+            return
+        should_open = not self._tree_has_open_items(tree)
+        self._set_tree_state(tree, should_open)
+        self._update_toggle_button(tree, button)
+
+    def _iter_tree_items(self, tree, parent=None):
+        """Iterate through the complete hierarchical tree.
+
+        This is used by the fold/unfold helpers in filtered master-data trees.
+        """
+        if tree is None:
+            return
+        for item in tree.get_children(parent):
+            yield item
+            for child in self._iter_tree_items(tree, item):
+                yield child
+
+    def _tree_has_open_items(self, tree):
+        """Return True if the tree has any branch open."""
+        if tree is None:
+            return False
+        for item in self._iter_tree_items(tree):
+            if tree.item(item, 'open'):
+                return True
+        return False
+
+    def _set_tree_state(self, tree, open_state):
+        """Force all visible tree nodes to the requested fold/unfold state."""
+        if tree is None:
+            return
+        for item in self._iter_tree_items(tree):
+            tree.item(item, open=open_state)
+
+    def _toggle_tree_for_filtered_view(self, open_state):
+        """Expose a generic fold/unfold operation for the filtered tree."""
+        if self.tree is None:
+            return
+        self._set_tree_state(self.tree, open_state)
+        if hasattr(self, 'toggle_button'):
+            self._update_toggle_button(self.tree, self.toggle_button)
+
     def _create_widgets(self):
         self.rowconfigure(0, weight=0)
         self.rowconfigure(1, weight=1)
@@ -463,6 +561,8 @@ class FilteredTreeView(ttk.Frame, Observable):
         # reverse sort items to speed up insertion into tree
         for item in reversed(sorted(items)):
             self.tree.add_item(item)
+        if hasattr(self, 'toggle_button'):
+            self._update_toggle_button(self.tree, self.toggle_button)
 
     def _retrieve_items(self):
         """Retrieve items to load into tree view.

@@ -334,6 +334,29 @@ class Persistence:
         records = [self._create_group(*row) for row in result]
         return list(records)
 
+    def _build_group_filter_sql(self, name, tags=None, limit=None):
+        """Build a de-duplicated group filter query that requires all tags.
+
+        The selected filter tags must all be present on the same group. The
+        result should contain one row per matching group record only, with no
+        parent/child sibling expansion from the join table.
+        """
+        tag_keys = [str(tag.key) for tag in tags or []]
+        stmt = (
+            'SELECT DISTINCT g.id, g.identifier, g.description, g.parent '
+            'FROM groups g '
+            'WHERE g."identifier" LIKE $1 '
+        )
+        if tag_keys:
+            for tag_key in tag_keys:
+                stmt += (
+                    'AND EXISTS (SELECT 1 FROM group2tag gt '
+                    'WHERE gt."group" = g.id AND gt.tag = {}) '
+                ).format(tag_key)
+        if limit is not None:
+            stmt += ' LIMIT {}'.format(limit)
+        return stmt
+
     def retrieve_groups_by_name_segment(self, name, tags=None, limit=None):
         """Retrieve groups by name segment using wildcards.
 
@@ -349,14 +372,7 @@ class Persistence:
         :rtype: [Group]
         """
         self.logger.debug("retrieve_groups_by_name_segment(%s)", name)
-        stmt = 'SELECT id, identifier, description, parent ' \
-               'FROM groups WHERE "identifier" LIKE $1'
-        for tag in tags or []:
-            stmt += ' INTERSECT SELECT id, identifier, description, parent ' \
-                    'FROM groups WHERE id IN (SELECT "group" ' \
-                    'FROM group2tag WHERE tag={})'.format(str(tag.key))
-        if limit is not None:
-            stmt += ' LIMIT {}'.format(limit)
+        stmt = self._build_group_filter_sql(name, tags or [], limit)
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(name)
         records = [self._create_group(*row) for row in result]

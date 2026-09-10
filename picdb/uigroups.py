@@ -186,6 +186,8 @@ class GroupFilteredTreeView(FilteredTreeView):
         self.filter_frame.rowconfigure(1, weight=1)
         self.filter_frame.rowconfigure(2, weight=1)
         self.filter_frame.rowconfigure(3, weight=0)
+        self.filter_frame.rowconfigure(4, weight=0)
+        self.filter_frame.rowconfigure(5, weight=0)
         self.filter_frame.columnconfigure(0, weight=0)
         self.filter_frame.columnconfigure(1, weight=1)
         lbl_filter = ttk.Label(self.filter_frame, text='Filter on name')
@@ -203,12 +205,20 @@ class GroupFilteredTreeView(FilteredTreeView):
         self.limit_entry.grid(row=1, column=1, sticky=(tk.W,))
         lbl_tags = ttk.Label(self.filter_frame, text='Filter by tags')
         lbl_tags.grid(row=2, column=0, sticky=tk.NE)
-        self.tag_selector = TagSelector(self.filter_frame, text='Tags')
+        self.tag_selector = TagSelector(
+            self.filter_frame,
+            left_tree_options={'open_items': True},
+            text='Tags')
         self.tag_selector.grid(row=2, column=1, sticky=(tk.W, tk.E, tk.N, tk.S))
         self.tag_selector.load_items([])
         reset_button = ttk.Button(self.filter_frame, text='Reset selection',
                                   command=self._reset_selection)
         reset_button.grid(row=3, column=1, sticky=(tk.W,), pady=(4, 0))
+        self.toggle_button = ttk.Button(
+            self.filter_frame, text='unfold',
+            command=lambda: self._toggle_tree_state(self.tree,
+                                                     self.toggle_button))
+        self.toggle_button.grid(row=4, column=1, sticky=(tk.W,), pady=(4, 0))
 
     def selected_items(self):
         """Provide list of groups selected in tree.
@@ -219,9 +229,12 @@ class GroupFilteredTreeView(FilteredTreeView):
         return self.tree.selected_items()
 
     def _retrieve_items(self):
-        """Retrieve a bunch of groups from database.
+        """Retrieve all groups that match the active filter criteria.
 
-        name_filter_var and limit_var are considered for retrieval.
+        The filter view is expected to show every matching node and the
+        matching descendant branch that the database query already identified,
+        not a pruned root-only list. The tree insertion routine will arrange
+        the parent/child structure from the object graph itself.
 
         :return: groups as selected by filter criteria.
         :rtype: [Group]
@@ -229,6 +242,7 @@ class GroupFilteredTreeView(FilteredTreeView):
         name_filter = self.name_filter_var.get()
         limit = self.limit_var.get()
         tags = self.tag_selector.selected_items() if hasattr(self, 'tag_selector') else []
+        self.tree.set_tag_filter(tags)
         groups = retrieve_groups_by_name_segment(name_filter, limit, tags)
         return groups
 
@@ -248,8 +262,41 @@ class GroupTree(HierarchicalTreeView):
         self.tree_only = tree_only
         columns = () if tree_only else ('description',)
         super().__init__(master, columns=columns, **kwargs)
+        self._lazy_child_loader = self._load_lazy_children
+        self._active_tag_filter = []
         if not tree_only:
             self.heading('description', text='Description')
+
+    def set_tag_filter(self, tags):
+        """Set the tags that lazily-loaded children must all carry.
+
+        Without this, opening a branch would reveal every child group,
+        including ones that do not satisfy the active tag filter.
+
+        :param tags: tags that must all be assigned to a child to show it.
+        :type tags: [Tag]
+        """
+        self._active_tag_filter = tags or []
+
+    def _load_lazy_children(self, parent_key):
+        """Return all groups whose parent matches the requested node key.
+
+        This lets the tree display top-level items first and materialize the
+        rest only when an end-user opens a branch.
+        """
+        try:
+            parent = retrieve_group_by_key(int(parent_key))
+        except (TypeError, ValueError, UnknownEntityException):
+            return []
+        children = [group for group in get_all_groups()
+                    if group.parent is not None
+                    and group.parent.key == parent.key]
+        if self._active_tag_filter:
+            required_keys = {tag.key for tag in self._active_tag_filter}
+            children = [group for group in children
+                        if required_keys.issubset(
+                            {tag.key for tag in group.tags})]
+        return children
 
     @classmethod
     def create_instance(cls, master, tree_only=False,
@@ -357,7 +404,8 @@ class GroupEditor(ttk.LabelFrame):
                   textvariable=self.description_var).grid(row=2,
                                                           column=1,
                                                           sticky=(tk.E, tk.W))
-        self.tag_selector = TagSelector(self, text='Tags')
+        self.tag_selector = TagSelector(self, text='Tags',
+                                         left_tree_options={'open_items': True})
         self.tag_selector.grid(row=3, column=0, columnspan=2,
                                sticky=(tk.W, tk.E, tk.N, tk.S))
 
@@ -404,20 +452,50 @@ class GroupSelector(Selector):
     """Provide a selector component for groups."""
 
     def __init__(self, master, **kwargs):
+        left_tree_options = kwargs.pop('left_tree_options', None)
+        if left_tree_options is None:
+            left_tree_options = {'open_items': True}
+        else:
+            left_tree_options = dict(left_tree_options)
+            left_tree_options.setdefault('open_items', True)
+        kwargs['left_tree_options'] = left_tree_options
         super().__init__(master, GroupTree.create_instance,
                          GroupTree.create_instance,
                          **kwargs)
+        self._allowed_group_keys = set()
+
+    def _allow_keys_from_groups(self, groups):
+        """Return the selected group key plus ancestors up to root."""
+        allowed = set()
+        for group in groups:
+            cur = group
+            while cur is not None:
+                allowed.add(cur.key)
+                cur = cur.parent
+        return allowed
+
+    def _right_groups_from_chain(self, groups):
+        """Return the selected groups plus the ancestor chain to root.
+
+        This mirrors the right-hand selector semantics: the right pane must
+        show the moved nodes together with the lineage that makes the tree
+        understandable, while the left pane remains the complete hierarchy.
+        """
+        seen = set()
+        ordered = []
+        for group in groups:
+            cur = group
+            while cur is not None:
+                if cur.key not in seen:
+                    seen.add(cur.key)
+                    ordered.append(cur)
+                cur = cur.parent
+        return ordered
 
     def selected_items(self):
-        """Get selected groups.
-
-        :return: selected groups
-        :rtype: [Group]
-        """
+        """Return the groups present in the selector's right-hand tree."""
         items = self.right.get_all_items()
-        groups = [retrieve_group_by_key(int(item))
-                  for item in items]
-        return groups
+        return [retrieve_group_by_key(int(item)) for item in items]
 
     def load_items(self, picture_groups):  # pylint: disable=W0221
         """Load items into selector.
@@ -425,5 +503,7 @@ class GroupSelector(Selector):
         :param picture_groups: list of groups already assigned to picture.
         :type picture_groups: [Group]
         """
-        groups = get_all_groups()
-        self.init_trees(groups, picture_groups)
+        self._allowed_group_keys = self._allow_keys_from_groups(picture_groups)
+        all_groups = get_all_groups()
+        right_groups = self._right_groups_from_chain(picture_groups)
+        self.init_trees(all_groups, right_groups)

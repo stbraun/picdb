@@ -166,6 +166,8 @@ class TagFilteredTreeView(FilteredTreeView):
         self.filter_frame = ttk.Frame(self)
         self.filter_frame.rowconfigure(0, weight=1)
         self.filter_frame.rowconfigure(1, weight=1)
+        self.filter_frame.rowconfigure(2, weight=0)
+        self.filter_frame.rowconfigure(3, weight=0)
         self.filter_frame.columnconfigure(0, weight=0)
         self.filter_frame.columnconfigure(1, weight=1)
         lbl_filter = ttk.Label(self.filter_frame, text='Filter on name')
@@ -181,6 +183,11 @@ class TagFilteredTreeView(FilteredTreeView):
                                      validate='focusout',
                                      validatecommand=self._validate_limit)
         self.limit_entry.grid(row=1, column=1, sticky=(tk.W,))
+        self.toggle_button = ttk.Button(
+            self.filter_frame, text='unfold',
+            command=lambda: self._toggle_tree_state(self.tree,
+                                                     self.toggle_button))
+        self.toggle_button.grid(row=2, column=1, sticky=(tk.W,), pady=(4, 0))
 
     def selected_items(self):
         """Provide list of tags selected in tree.
@@ -191,9 +198,11 @@ class TagFilteredTreeView(FilteredTreeView):
         return self.tree.selected_items()
 
     def _retrieve_items(self):
-        """Retrieve a bunch of tags from database.
+        """Retrieve all tags that match the current filter criteria.
 
-        name_filter_var and limit_var are considered for retrieval.
+        The filter tree below the panel should render the matching node set as
+        a hierarchy and expose the full descendant structure already returned
+        by the database query, rather than force a root-only materialization.
         """
         name_filter = self.name_filter_var.get()
         limit = self.limit_var.get()
@@ -208,8 +217,23 @@ class TagTree(HierarchicalTreeView):
         self.tree_only = tree_only
         columns = () if tree_only else ('description',)
         super().__init__(master, columns=columns, **kwargs)
+        self._lazy_child_loader = self._load_lazy_children
         if not tree_only:
             self.heading('description', text='Description')
+
+    def _load_lazy_children(self, parent_key):
+        """Return all tags whose parent matches the requested node key.
+
+        Root tags are inserted when we load the filtered tree. Child tags are
+        fetched only after the user opens a parent branch.
+        """
+        try:
+            parent = retrieve_tag_by_key(int(parent_key))
+        except (TypeError, ValueError, UnknownEntityException):
+            return []
+        return [tag for tag in get_all_tags()
+                if tag.parent is not None
+                and tag.parent.key == parent.key]
 
     @classmethod
     def create_instance(cls, master, tree_only=False,
@@ -346,18 +370,44 @@ class TagSelector(Selector):
     """Provide a selector component for tags."""
 
     def __init__(self, master, **kwargs):
+        left_tree_options = kwargs.pop('left_tree_options', None)
+        if left_tree_options is None:
+            left_tree_options = {'open_items': True}
+        else:
+            left_tree_options = dict(left_tree_options)
+            left_tree_options.setdefault('open_items', True)
+        kwargs['left_tree_options'] = left_tree_options
         super().__init__(master, TagTree.create_instance,
                          TagTree.create_instance, **kwargs)
+        self._allowed_tag_keys = set()
+
+    def _allow_keys_from_tags(self, tags):
+        """Return the selected tag key plus the ancestor chain to root."""
+        allowed = set()
+        for tag in tags:
+            cur = tag
+            while cur is not None:
+                allowed.add(cur.key)
+                cur = cur.parent
+        return allowed
+
+    def _right_tags_from_chain(self, tags):
+        """Return selected tags and the ancestor chain to the top-level tag."""
+        seen = set()
+        ordered = []
+        for tag in tags:
+            cur = tag
+            while cur is not None:
+                if cur.key not in seen:
+                    seen.add(cur.key)
+                    ordered.append(cur)
+                cur = cur.parent
+        return ordered
 
     def selected_items(self):
-        """Get selected tags.
-
-        :return: selected tags
-        :rtype: [Tag]
-        """
+        """Return the tags present in the selector's right-hand tree."""
         items = self.right.get_all_items()
-        tags = [retrieve_tag_by_key(int(item)) for item in items]
-        return tags
+        return [retrieve_tag_by_key(int(item)) for item in items]
 
     def load_items(self, picture_tags):   # pylint: disable=W0221
         """Load items into selector.
@@ -365,5 +415,7 @@ class TagSelector(Selector):
         :param picture_tags: list of tags already assigned to picture.
         :type picture_tags: [Tag]
         """
+        self._allowed_tag_keys = self._allow_keys_from_tags(picture_tags)
         all_tags = get_all_tags()
-        self.init_trees(all_tags, picture_tags)
+        right_tags = self._right_tags_from_chain(picture_tags)
+        self.init_trees(all_tags, right_tags)
