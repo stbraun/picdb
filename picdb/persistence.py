@@ -30,6 +30,7 @@ Persistence.
 # THE SOFTWARE.
 
 import logging
+from collections import defaultdict
 from tkinter import messagebox
 
 import postgresql.driver.dbapi20 as dbapi
@@ -374,8 +375,13 @@ class Persistence:
         self.logger.debug("retrieve_groups_by_name_segment(%s)", name)
         stmt = self._build_group_filter_sql(name, tags or [], limit)
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_(name)
-        records = [self._create_group(*row) for row in result]
+        rows = list(stmt_(name))
+        group_ids = [row[0] for row in rows]
+        tags_by_group = self._batch_tags_for_groups(group_ids)
+        pictures_by_group = self._batch_pictures_for_groups(group_ids)
+        records = [self._create_group(*row, pictures=pictures_by_group[row[0]],
+                                      tags=tags_by_group[row[0]])
+                  for row in rows]
         return list(records)
 
     def retrieve_all_groups(self):
@@ -387,8 +393,13 @@ class Persistence:
         self.logger.debug("retrieve_all_groups()")
         stmt = 'SELECT id, identifier, description, parent FROM groups'
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_()
-        records = [self._create_group(*row) for row in result]
+        rows = list(stmt_())
+        group_ids = [row[0] for row in rows]
+        tags_by_group = self._batch_tags_for_groups(group_ids)
+        pictures_by_group = self._batch_pictures_for_groups(group_ids)
+        records = [self._create_group(*row, pictures=pictures_by_group[row[0]],
+                                      tags=tags_by_group[row[0]])
+                  for row in rows]
         return list(records)
 
     def retrieve_pictures_for_group(self, group_):
@@ -430,10 +441,13 @@ class Persistence:
         stmt = 'SELECT count(*) FROM groups'
         return self.conn.query.first(stmt)
 
-    def _create_group(self, key, identifier, description, parent_id):
+    def _create_group(self, key, identifier, description, parent_id,
+                      pictures=None, tags=None):
         """Create a Group instance from raw database record info.
 
-        Creates parent object if required.
+        Creates parent object if required. If ``pictures``/``tags`` are
+        given (e.g. from a batch lookup for a whole result set), they are
+        used directly instead of issuing separate per-group queries.
         """
         try:
             return _GROUP_CACHE.get(key)
@@ -445,12 +459,72 @@ class Persistence:
             else:
                 parent = None
             group = Group(key, identifier, description, parent=parent)
-            pictures = self.retrieve_pictures_for_group(group)
-            group.pictures = pictures
-            tags = self.retrieve_tags_for_group(group)
-            group.tags = tags
+            group.pictures = pictures if pictures is not None \
+                else self.retrieve_pictures_for_group(group)
+            group.tags = tags if tags is not None \
+                else self.retrieve_tags_for_group(group)
             _GROUP_CACHE.put(key, group)
             return group
+
+    def _batch_tags_for_groups(self, group_ids):
+        """Fetch tags for many groups in a single query, keyed by id.
+
+        Avoids issuing one retrieve_tags_for_group query per group (N+1)
+        when hydrating a whole result set of groups.
+
+        :param group_ids: group keys to fetch tags for.
+        :type group_ids: [int]
+        :return: tags per group id.
+        :rtype: dict[int, [Tag]]
+        """
+        tags_by_group = defaultdict(list)
+        uncached_ids = [gid for gid in group_ids if gid not in _GROUP_CACHE]
+        if not uncached_ids:
+            return tags_by_group
+        ids = ','.join(str(int(gid)) for gid in uncached_ids)
+        stmt = ('SELECT g2t."group", t.id, t.identifier, t.description, '
+               't.parent FROM group2tag g2t JOIN tags t ON t.id = g2t.tag '
+               'WHERE g2t."group" IN ({})').format(ids)
+        stmt_ = self.conn.prepare(stmt)
+        for group_id, tag_id, tag_identifier, tag_description, parent \
+                in stmt_():
+            tag = self._create_tag(tag_id, tag_identifier, tag_description,
+                                   parent)
+            tags_by_group[group_id].append(tag)
+        return tags_by_group
+
+    def _batch_pictures_for_groups(self, group_ids):
+        """Fetch pictures for many groups in a single query, keyed by id.
+
+        Avoids issuing one retrieve_pictures_for_group query per group (N+1),
+        which itself would issue one further tag query per picture, when
+        hydrating a whole result set of groups.
+
+        :param group_ids: group keys to fetch pictures for.
+        :type group_ids: [int]
+        :return: pictures per group id.
+        :rtype: dict[int, [Picture]]
+        """
+        pictures_by_group = defaultdict(list)
+        uncached_ids = [gid for gid in group_ids if gid not in _GROUP_CACHE]
+        if not uncached_ids:
+            return pictures_by_group
+        ids = ','.join(str(int(gid)) for gid in uncached_ids)
+        stmt = ('SELECT p2g."group", p.id, p.identifier, p.path, '
+               'p.description, p.hash FROM picture2group p2g '
+               'JOIN pictures p ON p.id = p2g.picture '
+               'WHERE p2g."group" IN ({})').format(ids)
+        stmt_ = self.conn.prepare(stmt)
+        rows = list(stmt_())
+        tags_by_picture = self._batch_tags_for_pictures(
+            [row[1] for row in rows])
+        for group_id, pic_id, identifier, path, description, hash_value \
+                in rows:
+            picture = self._create_picture(
+                pic_id, identifier, path, description, hash_value,
+                tags=tags_by_picture[pic_id])
+            pictures_by_group[group_id].append(picture)
+        return pictures_by_group
 
     # ------ picture related
 
@@ -562,8 +636,11 @@ class Persistence:
         self.logger.debug('retrieve_all_pictures()')
         stmt = 'SELECT id, identifier, path, description, hash FROM pictures'
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_()
-        records = [self._create_picture(*row) for row in result]
+        rows = list(stmt_())
+        tags_by_picture = self._batch_tags_for_pictures(
+            [row[0] for row in rows])
+        records = [self._create_picture(*row, tags=tags_by_picture[row[0]])
+                  for row in rows]
         records.sort()
         return list(records)
 
@@ -609,8 +686,11 @@ class Persistence:
             stmt += ' LIMIT {}'.format(limit)
         self.logger.debug(stmt)
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_(path, description)
-        records = [self._create_picture(*row) for row in result]
+        rows = list(stmt_(path, description))
+        tags_by_picture = self._batch_tags_for_pictures(
+            [row[0] for row in rows])
+        records = [self._create_picture(*row, tags=tags_by_picture[row[0]])
+                  for row in rows]
         records.sort()
         return list(records)
 
@@ -644,8 +724,11 @@ class Persistence:
                'WHERE id IN (SELECT ' \
                'picture FROM picture2tag WHERE tag=$1)'
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_(tag_.key)
-        records = [self._create_picture(*row) for row in result]
+        rows = list(stmt_(tag_.key))
+        tags_by_picture = self._batch_tags_for_pictures(
+            [row[0] for row in rows])
+        records = [self._create_picture(*row, tags=tags_by_picture[row[0]])
+                  for row in rows]
         return list(records)
 
     def retrieve_pictures_without_tags(self, limit):
@@ -690,12 +773,14 @@ class Persistence:
         return self.conn.query.first(stmt)
 
     def _create_picture(self, key, identifier, path, description,
-                        hash_value, load_tags=True):
+                        hash_value, load_tags=True, tags=None):
         """Create a Picture instance from raw database record info.
 
-        Creates parent object if required. The caller may opt out of the
-        follow-up tag hydration query when the retrieval path is known to
-        produce tag-free pictures such as the untagged image search.
+        Creates parent object if required. If ``tags`` is given (e.g. from a
+        batch lookup for a whole result set), it is used directly instead of
+        issuing a separate per-picture query. The caller may otherwise opt
+        out of the follow-up tag hydration query when the retrieval path is
+        known to produce tag-free pictures such as the untagged image search.
         """
         try:
             return _PICTURE_CACHE.get(key)
@@ -703,13 +788,41 @@ class Persistence:
             self.logger.debug(
                 "_create_picture(%s, %s, ...)", str(key), identifier)
             picture = Picture(key, identifier, path, description, hash_value)
-            if load_tags:
-                tags = self.retrieve_tags_for_picture(picture)
+            if tags is not None:
                 picture.tags = tags
+            elif load_tags:
+                picture.tags = self.retrieve_tags_for_picture(picture)
             else:
                 picture.tags = []
             _PICTURE_CACHE.put(key, picture)
             return picture
+
+    def _batch_tags_for_pictures(self, picture_ids):
+        """Fetch tags for many pictures in a single query, keyed by id.
+
+        Avoids issuing one retrieve_tags_for_picture query per picture (N+1)
+        when hydrating a whole result set of pictures.
+
+        :param picture_ids: picture keys to fetch tags for.
+        :type picture_ids: [int]
+        :return: tags per picture id.
+        :rtype: dict[int, [Tag]]
+        """
+        tags_by_picture = defaultdict(list)
+        uncached_ids = [pid for pid in picture_ids if pid not in _PICTURE_CACHE]
+        if not uncached_ids:
+            return tags_by_picture
+        ids = ','.join(str(int(pid)) for pid in uncached_ids)
+        stmt = ('SELECT p2t.picture, t.id, t.identifier, t.description, '
+               't.parent FROM picture2tag p2t JOIN tags t ON t.id = p2t.tag '
+               'WHERE p2t.picture IN ({})').format(ids)
+        stmt_ = self.conn.prepare(stmt)
+        for picture_id, tag_id, tag_identifier, tag_description, parent \
+                in stmt_():
+            tag = self._create_tag(tag_id, tag_identifier, tag_description,
+                                   parent)
+            tags_by_picture[picture_id].append(tag)
+        return tags_by_picture
 
     # ------ tag related
 
