@@ -10,12 +10,16 @@ PicDB is built with Python and provides a small GUI application along with helpe
 - GUI built with `tkinter` / `ttk`
 - helper script for batch assigning pictures to groups and tags
 - support for building a macOS application bundle with PyInstaller
+- picture preview with automatic EXIF orientation correction
+- picture preview converts embedded ICC color profiles (e.g. Adobe RGB) to sRGB for correct on-screen colors
+- Photoshop `.psd`/`.psb` preview support, including 16-bit images, via `psd-tools`
 
 ## Requirements
 
 - Python 3.13
 - PostgreSQL server and database access
 - `Pillow`
+- `psd-tools`
 - `PyYAML`
 - `py-postgresql`
 - `psutil`
@@ -39,7 +43,7 @@ PicDB is built with Python and provides a small GUI application along with helpe
    ```bash
    python3 -m pip install -r <(python3 - <<'PY'
 import sys
-print('\n'.join(['Pillow', 'PyYAML', 'py-postgresql', 'psutil', 'xutilities']))
+print('\n'.join(['Pillow', 'psd-tools', 'PyYAML', 'py-postgresql', 'psutil', 'xutilities']))
 PY
 )
    ```
