@@ -351,11 +351,13 @@ class GroupTree(HierarchicalTreeView):
             self.move(start_item, target_item, index)
             save_group_(start_item_)
 
-    def _delete_items(self, items):
+    def _delete_items(self, items, delete_file=False):
         """Delete given groups.
 
         :param items: groups to delete.
         :type items: [Group]
+        :param delete_file: unused, groups have no associated files.
+        :type delete_file: bool
         """
         for group_ in items:
             delete_group(group_)

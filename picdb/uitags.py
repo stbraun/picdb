@@ -288,11 +288,13 @@ class TagTree(HierarchicalTreeView):
             self.move(start_item, target_item, index)
             save_tag_(start_item_)
 
-    def _delete_items(self, items):
+    def _delete_items(self, items, delete_file=False):
         """Delete given tags.
 
         :param items: tags to delete.
         :type items: [Tag]
+        :param delete_file: unused, tags have no associated files.
+        :type delete_file: bool
         """
         for tag_ in items:
             pics = retrieve_pictures_by_tag(tag_)
