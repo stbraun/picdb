@@ -38,6 +38,11 @@ from picdb.tag import Tag
 class TestGroup(object):
     """Test group class."""
 
+    def test_entity_equality_ignores_none_operand(self):
+        """Comparing a Group against None must not crash via Entity.__eq__."""
+        group = Group(1, 'a', 'A')
+        assert (group == None) is False
+
     def setUp(self):
         """Setup test data."""
         self.g = Group(1, 'a', 'A')

@@ -47,6 +47,10 @@ class Entity:
         return self.__str__()
 
     def __eq__(self, other):
+        if other is None:
+            return False
+        if not hasattr(other, 'name'):
+            return False
         return self.name == other.name
 
     def __lt__(self, other):
