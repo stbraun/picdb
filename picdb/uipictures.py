@@ -205,8 +205,9 @@ class PictureManagement(ttk.Frame):
                 self.logger.warning(
                     'Duplicate picture not imported: %s', str(pic))
             else:
-                pic_ = retrieve_picture_by_path(pic.path)
-                self.filter_tree.add_item_to_tree(pic_)
+                # save_picture() already populated pic.key via RETURNING id,
+                # so re-fetching the same row from the database is redundant.
+                self.filter_tree.add_item_to_tree(pic)
                 import_counter += 1
         msg_tmpl = '{} pictures added.\n{} duplicates.'
         messagebox.showinfo(title='Picture Import',
