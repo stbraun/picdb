@@ -29,18 +29,13 @@ Database & scripts
 - Test DB reset: `test/cleardb.sql`
 
 Running locally (recommended)
-1. Create and activate a virtual environment:
+1. Install dependencies with pipenv:
 
-   python3 -m venv .venv
-   source .venv/bin/activate
+   pipenv install --dev
 
-2. Install dependencies (editable install recommended):
+2. Run the app:
 
-   pip install -e .
-
-3. Run the app:
-
-   python start_picdb.py
+   pipenv run python start_picdb.py
 
 Tests
 - Use Pipenv to install dependencies and run tests:
@@ -62,9 +57,9 @@ Versioning
 - Typical workflow:
 
   ```bash
-  bumpversion patch --tag
-  # or bumpversion minor --tag
-  # or bumpversion major --tag
+  pipenv run bumpversion patch --tag
+  # or pipenv run bumpversion minor --tag
+  # or pipenv run bumpversion major --tag
   ```
 
 
@@ -87,8 +82,8 @@ INSERT INTO tags (identifier, description, parent) VALUES ('nature', 'Nature pho
 INSERT INTO tags (identifier, description, parent) VALUES ('landscape', 'Landscape photos', (SELECT id FROM tags WHERE identifier = 'nature'));
 
 -- Pictures
-INSERT INTO pictures (identifier, path, description) VALUES ('IMG_0001', '/path/to/IMG_0001.jpg', 'Sunset at the beach');
-INSERT INTO pictures (identifier, path, description) VALUES ('IMG_0002', '/path/to/IMG_0002.jpg', 'Mountain view');
+INSERT INTO pictures (identifier, path, description, hash) VALUES ('IMG_0001', '/path/to/IMG_0001.jpg', 'Sunset at the beach', 'a1b2c3d4e5f6...');
+INSERT INTO pictures (identifier, path, description, hash) VALUES ('IMG_0002', '/path/to/IMG_0002.jpg', 'Mountain view', 'f6e5d4c3b2a1...');
 
 -- Groups
 INSERT INTO groups (identifier, description, parent) VALUES ('vacation', 'Vacation photos', NULL);
