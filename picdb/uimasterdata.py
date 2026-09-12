@@ -443,9 +443,43 @@ class HierarchicalTreeView(PicTreeView):
         start_label = self.item(start_item, 'text') if start_item else start_item
         target_label = self.item(target_item, 'text') if target_item \
             else 'top level'
-        return messagebox.askyesno(
-            'Confirm move',
-            "Move '{}' under '{}'?".format(start_label, target_label))
+
+        parent = self.winfo_toplevel()
+        dialog = tk.Toplevel(parent)
+        dialog.title('Confirm move')
+        dialog.transient(parent)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        dialog.rowconfigure(0, weight=1)
+        dialog.columnconfigure(0, weight=1)
+        dialog.columnconfigure(1, weight=1)
+
+        tk.Label(dialog,
+                 text="Move '{}' under '{}'?".format(start_label, target_label),
+                 justify=tk.LEFT).grid(row=0, column=0,
+                                       columnspan=2,
+                                       padx=12,
+                                       pady=(12, 8),
+                                       sticky=tk.W)
+
+        result = {'confirmed': False}
+
+        def confirm_move():
+            result['confirmed'] = True
+            dialog.destroy()
+
+        def cancel_move():
+            dialog.destroy()
+
+        ttk.Button(dialog, text='Move', command=confirm_move)\
+            .grid(row=1, column=0, padx=(12, 4), pady=(0, 10), sticky=tk.E)
+        ttk.Button(dialog, text='Cancel', command=cancel_move)\
+            .grid(row=1, column=1, padx=(4, 12), pady=(0, 10), sticky=tk.W)
+
+        dialog.update_idletasks()
+        self._position_dialog_near_mouse(dialog, self)
+        dialog.wait_window(dialog)
+        return result['confirmed']
 
     def _dnd_action(self, start_item, target_item):
         """Item start was dragged to item target.
