@@ -186,6 +186,41 @@ class TestPicture(object):
 
         assert [(picture, True)] == deleted
 
+    def test_recalculate_selected_pic_hash(self, tmp_path, monkeypatch):
+        """Recalculating hash updates picture hash and calls save_picture."""
+        img_file = tmp_path / 'test_img.jpg'
+        img_file.write_bytes(b'new file content')
+
+        saved = []
+
+        def fake_save_picture(pic):
+            saved.append(pic)
+
+        monkeypatch.setattr(uipictures_module, 'save_picture', fake_save_picture)
+
+        picture = Picture(1, 'pic1', str(img_file), 'desc', hash_value='old_hash')
+        tree = PictureReferenceTree.__new__(PictureReferenceTree)
+        tree.selected_items = lambda: [picture]
+
+        tree._recalculate_selected_pic_hash()
+
+        expected_hash = hash_picture(str(img_file))
+        assert picture.hash == expected_hash
+        assert saved == [picture]
+
+    def test_recalculate_hash_context_menu_entry(self):
+        """PictureReferenceTree context menu should include recalculate hash."""
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            tree = PictureReferenceTree(root)
+            labels = [tree.menu.entrycget(i, 'label')
+                      for i in range(tree.menu.index('end') + 1)]
+            assert 'Recalculate hash' in labels
+        finally:
+            root.destroy()
+
     def test_application_set_title_uses_tk_method(self):
         """Application title assignment must preserve the Tk title method."""
 

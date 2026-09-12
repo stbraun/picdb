@@ -558,6 +558,8 @@ class PictureReferenceTree(PicTreeView):
                               command=external_viewer_cmd)
         self.menu.add_command(label='Reveal in Finder',
                               command=self._show_selected_pic_in_finder)
+        self.menu.add_command(label='Recalculate hash',
+                              command=self._recalculate_selected_pic_hash)
 
     @classmethod
     def create_instance(cls, master, tree_only=False):  # pylint: disable=W0221
@@ -647,6 +649,34 @@ class PictureReferenceTree(PicTreeView):
                 messagebox.showerror(
                     title='Reveal in Finder',
                     message='Unable to reveal {} in Finder.'.format(path))
+
+    def _recalculate_selected_pic_hash(self):
+        """Recalculate SHA-256 hash for selected picture(s) and save to database."""
+        pics = self.selected_items()
+        for pic in pics:
+            path = self._local_path_from_uri(pic.path)
+            if path.startswith(('http://', 'https://', 'ftp://')):
+                messagebox.showinfo(
+                    title='Recalculate hash',
+                    message='Cannot recalculate hash for remote URL: {}'.format(
+                        pic.path))
+                continue
+
+            if not os.path.exists(path):
+                messagebox.showerror(
+                    title='Recalculate hash',
+                    message='File not found: {}'.format(path))
+                continue
+
+            try:
+                pic.hash = hash_picture(path)
+                save_picture(pic)
+            except Exception as exc:
+                self.logger.error('Failed to recalculate hash for %s: %s',
+                                  path, exc)
+                messagebox.showerror(
+                    title='Recalculate hash',
+                    message='Unable to recalculate hash for {}.'.format(path))
 
 
 class PictureReferenceEditor(ttk.LabelFrame):

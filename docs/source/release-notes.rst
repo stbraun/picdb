@@ -9,6 +9,8 @@ Release Notes
   ProPhoto RGB) to sRGB so colors render correctly on screen.
 * Added preview support for Photoshop ``.psd``/``.psb`` files, including
   16-bit images, via the new ``psd-tools`` dependency.
+* Added context menu option in the picture list to recalculate the content hash
+  (SHA-256) of selected images.
 * Fixed group tag filtering: opening a branch in the filtered group tree no
   longer shows sibling groups that don't match the active tag filter.
 * Added a confirmation dialog before drag 'n' drop re-parents a group or tag,

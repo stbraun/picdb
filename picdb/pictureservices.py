@@ -174,11 +174,11 @@ def retrieve_duplicate_pictures():
     return database.retrieve_duplicate_pictures()
 
 
-def retrieve_pictures_without_tags(limit):
+def retrieve_pictures_without_tags(limit=None):
     """Return pictures that currently have no assigned tags.
-    
+
     :param limit: maximum number of records to retrieve
-    :type limit: int
+    :type limit: int or None
     :return: pictures without tags.
     :rtype: [Picture]
     """

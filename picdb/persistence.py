@@ -731,11 +731,11 @@ class Persistence:
                   for row in rows]
         return list(records)
 
-    def retrieve_pictures_without_tags(self, limit):
+    def retrieve_pictures_without_tags(self, limit=None):
         """Retrieve pictures that have no tag assignments at all.
 
         :param limit: maximum number of records to retrieve
-        :type limit: int
+        :type limit: int or None
         :return: pictures without tags.
         :rtype: [Picture]
 
@@ -747,7 +747,9 @@ class Persistence:
         stmt = 'SELECT p.id, p.identifier, p.path, p.description, p.hash ' \
                'FROM pictures p WHERE NOT EXISTS ' \
                '(SELECT 1 FROM picture2tag p2t WHERE p2t.picture = p.id) ' \
-               'ORDER BY p.path LIMIT ' + str(limit)
+               'ORDER BY p.path'
+        if limit is not None:
+            stmt += ' LIMIT ' + str(limit)
         stmt_ = self.conn.prepare(stmt)
         result = stmt_()
         records = [self._create_picture(*row, load_tags=False)
