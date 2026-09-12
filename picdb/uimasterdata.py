@@ -271,6 +271,12 @@ class HierarchicalTreeView(PicTreeView):
             self.menu.add_command(label='Unlink from parent',
                                   command=self._unlink_from_parent)
 
+    def _collapse_descendants(self, parent):
+        """Recursively fold all descendant nodes under the given parent."""
+        for child in self.get_children(parent):
+            self.item(child, open=False)
+            self._collapse_descendants(child)
+
     def _on_tree_node_open(self, event=None):
         """Hydrate child rows only when the user opens a tree node.
 
@@ -285,7 +291,10 @@ class HierarchicalTreeView(PicTreeView):
                 opened_node = None
             if opened_node:
                 node = opened_node
-        if not node or node in self._lazy_loaded_nodes:
+        if not node:
+            return
+        self._collapse_descendants(node)
+        if node in self._lazy_loaded_nodes:
             return
         if self._lazy_child_loader is None:
             return

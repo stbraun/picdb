@@ -242,7 +242,8 @@ class GroupFilteredTreeView(FilteredTreeView):
         name_filter = self.name_filter_var.get()
         limit = self.limit_var.get()
         tags = self.tag_selector.selected_items() if hasattr(self, 'tag_selector') else []
-        self.tree.set_tag_filter(tags)
+        if hasattr(self, 'tree') and hasattr(self.tree, 'set_tag_filter'):
+            self.tree.set_tag_filter(tags)
         groups = retrieve_groups_by_name_segment(name_filter, limit, tags)
         return groups
 
