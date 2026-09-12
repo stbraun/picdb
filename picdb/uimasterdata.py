@@ -42,6 +42,40 @@ class PicTreeView(ttk.Treeview, Observable):
     """Extended tree view."""
 
     @staticmethod
+    def _position_dialog_near_mouse(dialog, widget=None):
+        """Position a dialog near the mouse pointer.
+
+        Falls back to centering on screen/parent if mouse coordinates cannot
+        be determined or dialog would be positioned off-screen.
+
+        :param dialog: dialog to position.
+        :type dialog: tk.Toplevel
+        :param widget: reference widget to query pointer coordinates from.
+        :type widget: tk.Misc
+        """
+        dialog.update_idletasks()
+        dialog_w = dialog.winfo_reqwidth()
+        dialog_h = dialog.winfo_reqheight()
+        ref = widget or dialog
+        try:
+            pointer_x = ref.winfo_pointerx()
+            pointer_y = ref.winfo_pointery()
+        except (AttributeError, tk.TclError):
+            pointer_x = ref.winfo_rootx() + ref.winfo_width() // 2
+            pointer_y = ref.winfo_rooty() + ref.winfo_height() // 2
+
+        # Offset slightly so cursor is inside/near top-left but visible
+        x = pointer_x - 50
+        y = pointer_y - 30
+
+        # Keep dialog within screen bounds
+        screen_w = dialog.winfo_screenwidth()
+        screen_h = dialog.winfo_screenheight()
+        x = max(10, min(x, screen_w - dialog_w - 10))
+        y = max(10, min(y, screen_h - dialog_h - 10))
+        dialog.geometry('+{}+{}'.format(x, y))
+
+    @staticmethod
     def _center_dialog(dialog, parent):
         """Center a dialog over the parent widget or window.
 
@@ -162,20 +196,47 @@ class PicTreeView(ttk.Treeview, Observable):
         Returns (proceed, delete_file_from_filesystem), where
         delete_file_from_filesystem is only meaningful for picture trees.
         """
-        if not self.allow_file_delete:
-            yes = messagebox.askyesno(title='Delete items?',
-                                       message='Do you want to delete the selected '
-                                               'items from database?\nNothing '
-                                               'will be deleted from the file '
-                                               'system.')
-            return yes, False
-
         parent = self.winfo_toplevel()
         dialog = tk.Toplevel(parent)
         dialog.title('Delete items?')
         dialog.transient(parent)
         dialog.grab_set()
         dialog.resizable(False, False)
+
+        result = {'proceed': False, 'delete_file': False}
+
+        def cancel():
+            dialog.destroy()
+
+        if not self.allow_file_delete:
+            dialog.rowconfigure(0, weight=1)
+            dialog.columnconfigure(0, weight=1)
+            dialog.columnconfigure(1, weight=1)
+
+            tk.Label(dialog,
+                     text='Do you want to delete the selected items from '
+                          'database?\nNothing will be deleted from the file '
+                          'system.',
+                     justify=tk.LEFT).grid(row=0, column=0,
+                                           columnspan=2,
+                                           padx=12,
+                                           pady=(12, 8),
+                                           sticky=tk.W)
+
+            def delete_simple():
+                result['proceed'] = True
+                dialog.destroy()
+
+            ttk.Button(dialog, text='Delete', command=delete_simple)\
+                .grid(row=1, column=0, padx=(12, 4), pady=(0, 10), sticky=tk.E)
+            ttk.Button(dialog, text='Cancel', command=cancel)\
+                .grid(row=1, column=1, padx=(4, 12), pady=(0, 10), sticky=tk.W)
+
+            dialog.update_idletasks()
+            self._position_dialog_near_mouse(dialog, self)
+            dialog.wait_window(dialog)
+            return result['proceed'], False
+
         dialog.rowconfigure(0, weight=1)
         dialog.columnconfigure(0, weight=1)
 
@@ -197,19 +258,48 @@ class PicTreeView(ttk.Treeview, Observable):
                                             pady=(0, 10),
                                             sticky=tk.W)
 
-        result = {'proceed': False, 'delete_file': False}
+        def confirm_file_deletion():
+            sub_dialog = tk.Toplevel(dialog)
+            sub_dialog.title('Confirm file deletion')
+            sub_dialog.transient(dialog)
+            sub_dialog.grab_set()
+            sub_dialog.resizable(False, False)
+            sub_dialog.rowconfigure(0, weight=1)
+            sub_dialog.columnconfigure(0, weight=1)
+            sub_dialog.columnconfigure(1, weight=1)
 
-        def cancel():
-            dialog.destroy()
+            tk.Label(sub_dialog,
+                     text='This will permanently delete the selected '
+                          'image file from the file system.\nContinue?',
+                     justify=tk.LEFT).grid(row=0, column=0,
+                                           columnspan=2,
+                                           padx=12,
+                                           pady=(12, 8),
+                                           sticky=tk.W)
+
+            sub_result = {'confirmed': False}
+
+            def sub_ok():
+                sub_result['confirmed'] = True
+                sub_dialog.destroy()
+
+            def sub_cancel():
+                sub_dialog.destroy()
+
+            ttk.Button(sub_dialog, text='Delete file', command=sub_ok)\
+                .grid(row=1, column=0, padx=(12, 4), pady=(0, 10), sticky=tk.E)
+            ttk.Button(sub_dialog, text='Cancel', command=sub_cancel)\
+                .grid(row=1, column=1, padx=(4, 12), pady=(0, 10), sticky=tk.W)
+
+            sub_dialog.update_idletasks()
+            self._position_dialog_near_mouse(sub_dialog, dialog)
+            sub_dialog.wait_window(sub_dialog)
+            return sub_result['confirmed']
 
         def delete_selected():
             file_delete = delete_file_var.get()
             if file_delete:
-                file_confirm = messagebox.askyesno(
-                    title='Confirm file deletion',
-                    message='This will permanently delete the selected '
-                            'image file from the file system. Continue?')
-                if not file_confirm:
+                if not confirm_file_deletion():
                     return
                 result['delete_file'] = True
             else:
@@ -223,7 +313,7 @@ class PicTreeView(ttk.Treeview, Observable):
             .grid(row=2, column=1, padx=(5, 10), pady=(0, 10), sticky=tk.W)
 
         dialog.update_idletasks()
-        self._center_dialog(dialog, parent)
+        self._position_dialog_near_mouse(dialog, self)
 
         dialog.wait_window(dialog)
         if not result['proceed']:
