@@ -73,7 +73,7 @@ Contact / Maintainer
 - See `README.md` or `setup.py` for author metadata.
 
 Database example entries
-- The database schema is defined in `scripts/setup_db.sql`. Below are example SQL snippets showing how to insert common objects and link them together. These are intended as examples for psql or any SQL client against the `mypics` DB.
+- The database schema is defined in `scripts/setup_db.sql`. Below are example SQL snippets showing how to insert common objects and link them together. These are intended as examples for psql or any SQL client against the database (e.g. `npix`).
 
 Sample inserts
 
