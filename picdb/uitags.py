@@ -408,8 +408,7 @@ class TagSelector(Selector):
 
     def selected_items(self):
         """Return the tags present in the selector's right-hand tree."""
-        items = self.right.get_all_items()
-        return [retrieve_tag_by_key(int(item)) for item in items]
+        return [retrieve_tag_by_key(key) for key in self.selected_keys()]
 
     def excluded_items(self):
         """Return explicitly excluded tags."""
@@ -427,4 +426,4 @@ class TagSelector(Selector):
         self._allowed_tag_keys = self._allow_keys_from_tags(picture_tags)
         all_tags = get_all_tags()
         right_tags = self._right_tags_from_chain(picture_tags)
-        self.init_trees(all_tags, right_tags, excluded_tags)
+        self.init_trees(all_tags, right_tags, excluded_tags, picture_tags)

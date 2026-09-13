@@ -32,9 +32,11 @@ from collections.abc import Iterable
 import picdb.uipictures as uipictures_module
 from picdb.app import Application
 from picdb.tag import Tag
+from picdb.group import Group
 from picdb.picture import Picture
 from picdb.pictureservices import hash_picture, retrieve_missing_pictures
-from picdb.uipictures import common_picture_tags, PictureReferenceTree
+from picdb.uipictures import common_picture_groups, common_picture_tags, \
+    PictureReferenceTree
 
 
 class TestPicture(object):
@@ -121,6 +123,23 @@ class TestPicture(object):
     def test_common_picture_tags_empty(self):
         """No common tags are returned when the picture set is empty."""
         assert [] == common_picture_tags([])
+
+    def test_common_picture_groups_uses_ids(self, monkeypatch):
+        """Common groups are intersected by key, not identifier."""
+        pic1 = Picture(1, 'pic1', '/com/stbraun/pic1.jpg')
+        pic2 = Picture(2, 'pic2', '/com/stbraun/pic2.jpg')
+        shared = Group(10, 'same', 'Shared')
+        same_name_different_group = Group(11, 'same', 'Other')
+
+        assignments = {
+            pic1.key: [shared],
+            pic2.key: [same_name_different_group],
+        }
+        monkeypatch.setattr(uipictures_module,
+                            'retrieve_groups_for_picture',
+                            lambda picture: assignments[picture.key])
+
+        assert [] == common_picture_groups([pic1, pic2])
 
     def test_retrieve_missing_pictures(self, tmp_path):
         """Pictures whose files disappeared from disk are reported."""

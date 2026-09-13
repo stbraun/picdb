@@ -75,6 +75,7 @@ class Selector(ttk.LabelFrame, Observable):
         self.excluded = None
         self.excluded_frame = None
         self.excluded_toggle_button = None
+        self._selected_keys = set()
         self._excluded_keys = set()
         self._create_widgets()
 
@@ -197,6 +198,7 @@ class Selector(ttk.LabelFrame, Observable):
         items = self.left.selected_items()
         self.logger.info('add item: %s', str(items))
         for item in items:
+            self._selected_keys.add(item.key)
             self._excluded_keys.discard(item.key)
             if self.allow_exclude and self.excluded.exists(item.key):
                 self._remove_excluded_branch(item.key)
@@ -207,6 +209,7 @@ class Selector(ttk.LabelFrame, Observable):
         items = self.right.selected_items()
         self.logger.info('remove item: %s', str(items))
         for item in items:
+            self._selected_keys.discard(item.key)
             self.right.delete(item.key)
         self._call_listeners(self.EVT_ITEM_UNASSIGNED, items)
 
@@ -214,6 +217,7 @@ class Selector(ttk.LabelFrame, Observable):
         """Move selected available items to the excluded tree."""
         items = self.left.selected_items()
         for item in items:
+            self._selected_keys.discard(item.key)
             if self.right.exists(item.key):
                 self.right.delete(item.key)
             self.excluded.add_item(item)
@@ -249,10 +253,13 @@ class Selector(ttk.LabelFrame, Observable):
             self.excluded.delete(parent)
             parent = next_parent
 
-    def init_trees(self, all_entities, right_entities, excluded_entities=None):
+    def init_trees(self, all_entities, right_entities, excluded_entities=None,
+                   selected_entities=None):
         """Write given entities into left tree."""
         self.clear()
         left_entities = all_entities
+        self._selected_entities = selected_entities or []
+        self._selected_keys = {entity.key for entity in self._selected_entities}
         self._excluded_entities = excluded_entities or []
         self._excluded_keys = {entity.key for entity in self._excluded_entities}
         for entity in left_entities:
@@ -270,6 +277,7 @@ class Selector(ttk.LabelFrame, Observable):
 
     def clear(self):
         """Clear selector."""
+        self._selected_keys.clear()
         self.left.clear()
         self.right.clear()
         if self.allow_exclude:
@@ -291,6 +299,10 @@ class Selector(ttk.LabelFrame, Observable):
     def excluded_keys(self):
         """Return the explicitly excluded entity keys."""
         return set(self._excluded_keys)
+
+    def selected_keys(self):
+        """Return the explicitly included entity keys."""
+        return set(self._selected_keys)
 
     def load_items(self, items):
         """Load initial items into tree views.

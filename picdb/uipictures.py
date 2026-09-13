@@ -130,6 +130,28 @@ def common_picture_tags(pictures):
     return common_tags
 
 
+def common_picture_groups(pictures):
+    """Return groups assigned to every selected picture.
+
+    The returned groups preserve the order of the first picture's group list.
+
+    :param pictures: pictures for which common groups shall be computed.
+    :type pictures: [Picture]
+    :return: groups assigned to every picture
+    :rtype: list[Group]
+    """
+    if not pictures:
+        return []
+    picture_groups = [retrieve_groups_for_picture(picture)
+                      for picture in pictures]
+    first_picture_groups = picture_groups[0]
+    common_keys = {group.key for group in first_picture_groups}
+    for groups in picture_groups[1:]:
+        common_keys.intersection_update(group.key for group in groups)
+    return [group for group in first_picture_groups
+            if group.key in common_keys]
+
+
 class PictureManagement(ttk.Frame):
     """Provides UI for importing pictures."""
 
@@ -433,14 +455,16 @@ class PictureFilteredTreeView(FilteredTreeView):
         self._create_filter_frame()
         self.group_selector = GroupSelector(
             self,
-            left_tree_options={'open_items': True},
+            left_tree_options={'open_items': False},
+            right_tree_options={'open_items': True},
             allow_exclude=True,
             text='Select group')
         self.group_selector.grid(row=1, column=0,
                                  sticky=(tk.N, tk.S, tk.W, tk.E))
         self.tag_selector = TagSelector(
             self,
-            left_tree_options={'open_items': True},
+            left_tree_options={'open_items': False},
+            right_tree_options={'open_items': True},
             allow_exclude=True,
             text='Select tags')
         self.tag_selector.grid(row=2, column=0,
@@ -765,6 +789,7 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         self.picture = None
         self.picture_set = None
         self._original_common_tags = []
+        self._original_common_groups = []
         self._create_widgets()
         # add key bindings: use self as (tk-)tag to bind a listener also to all
         # children widgets
@@ -836,20 +861,30 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         """Save current picture or picture set."""
         if self.is_mass_assignment():
             selected_tags = self.tag_selector.selected_items()
-            groups = self.grp_selector.selected_items()
+            selected_groups = self.grp_selector.selected_items()
             tags_to_add = [tag for tag in selected_tags
                            if tag not in self._original_common_tags]
             tags_to_remove = [tag for tag in self._original_common_tags
                               if tag not in selected_tags]
+            common_group_keys = {group.key
+                                 for group in self._original_common_groups}
+            selected_group_keys = {group.key for group in selected_groups}
+            groups_to_add = [group for group in selected_groups
+                             if group.key not in common_group_keys]
+            groups_to_remove = [group for group in self._original_common_groups
+                                if group.key not in selected_group_keys]
             for pic in self.picture_set:
                 for tag in tags_to_add:
                     pic.assign_tag(tag)
                 for tag in tags_to_remove:
                     pic.remove_tag(tag)
-                for group_ in groups:
+                for group_ in groups_to_add:
                     group_.assign_picture(pic)
                 save_picture(pic)
-            for group_ in groups:
+            for group_ in groups_to_remove:
+                for pic in self.picture_set:
+                    group_.remove_picture(pic)
+            for group_ in groups_to_add + groups_to_remove:
                 save_group(group_)
         else:
             self.picture = self.editor.picture
@@ -901,8 +936,9 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         self.picture_set = pictures
         self.picture = None
         self._original_common_tags = common_picture_tags(pictures)
+        self._original_common_groups = common_picture_groups(pictures)
         self.tag_selector.load_items(self._original_common_tags)
-        self.grp_selector.load_items([])
+        self.grp_selector.load_items(self._original_common_groups)
 
     def clear(self):
         """Clear the editor."""

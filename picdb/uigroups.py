@@ -493,8 +493,7 @@ class GroupSelector(Selector):
 
     def selected_items(self):
         """Return the groups present in the selector's right-hand tree."""
-        items = self.right.get_all_items()
-        return [retrieve_group_by_key(int(item)) for item in items]
+        return [retrieve_group_by_key(key) for key in self.selected_keys()]
 
     def excluded_items(self):
         """Return explicitly excluded groups."""
@@ -512,4 +511,5 @@ class GroupSelector(Selector):
         self._allowed_group_keys = self._allow_keys_from_groups(picture_groups)
         all_groups = get_all_groups()
         right_groups = self._right_groups_from_chain(picture_groups)
-        self.init_trees(all_groups, right_groups, excluded_groups)
+        self.init_trees(all_groups, right_groups, excluded_groups,
+                picture_groups)
