@@ -198,6 +198,32 @@ def test_group_and_tag_filtered_tree_views_return_all_matching_nodes(monkeypatch
         root.destroy()
 
 
+def test_pic_treeview_delete_dialog_does_not_show_second_confirmation(monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        tree = PicTreeView(root)
+        tree.allow_file_delete = True
+        created_dialogs = []
+
+        real_toplevel = tk.Toplevel
+
+        def tracking_toplevel(*args, **kwargs):
+            dialog = real_toplevel(*args, **kwargs)
+            created_dialogs.append(dialog)
+            dialog.wait_window = lambda *inner_args, **inner_kwargs: None
+            return dialog
+
+        monkeypatch.setattr(tk, 'Toplevel', tracking_toplevel)
+        monkeypatch.setattr(tree, '_position_dialog_near_mouse',
+                            staticmethod(lambda dialog, widget=None: None))
+
+        assert tree._confirm_delete([object()]) == (False, False)
+        assert len(created_dialogs) == 1
+    finally:
+        root.destroy()
+
+
 def test_pic_treeview_centers_delete_dialog_over_parent_window():
     root = tk.Tk()
     root.withdraw()

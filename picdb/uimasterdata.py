@@ -258,52 +258,9 @@ class PicTreeView(ttk.Treeview, Observable):
                                             pady=(0, 10),
                                             sticky=tk.W)
 
-        def confirm_file_deletion():
-            sub_dialog = tk.Toplevel(dialog)
-            sub_dialog.title('Confirm file deletion')
-            sub_dialog.transient(dialog)
-            sub_dialog.grab_set()
-            sub_dialog.resizable(False, False)
-            sub_dialog.rowconfigure(0, weight=1)
-            sub_dialog.columnconfigure(0, weight=1)
-            sub_dialog.columnconfigure(1, weight=1)
-
-            tk.Label(sub_dialog,
-                     text='This will permanently delete the selected '
-                          'image file from the file system.\nContinue?',
-                     justify=tk.LEFT).grid(row=0, column=0,
-                                           columnspan=2,
-                                           padx=12,
-                                           pady=(12, 8),
-                                           sticky=tk.W)
-
-            sub_result = {'confirmed': False}
-
-            def sub_ok():
-                sub_result['confirmed'] = True
-                sub_dialog.destroy()
-
-            def sub_cancel():
-                sub_dialog.destroy()
-
-            ttk.Button(sub_dialog, text='Delete file', command=sub_ok)\
-                .grid(row=1, column=0, padx=(12, 4), pady=(0, 10), sticky=tk.E)
-            ttk.Button(sub_dialog, text='Cancel', command=sub_cancel)\
-                .grid(row=1, column=1, padx=(4, 12), pady=(0, 10), sticky=tk.W)
-
-            sub_dialog.update_idletasks()
-            self._position_dialog_near_mouse(sub_dialog, dialog)
-            sub_dialog.wait_window(sub_dialog)
-            return sub_result['confirmed']
-
         def delete_selected():
             file_delete = delete_file_var.get()
-            if file_delete:
-                if not confirm_file_deletion():
-                    return
-                result['delete_file'] = True
-            else:
-                result['delete_file'] = False
+            result['delete_file'] = bool(file_delete)
             result['proceed'] = True
             dialog.destroy()
 
