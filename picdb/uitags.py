@@ -411,13 +411,20 @@ class TagSelector(Selector):
         items = self.right.get_all_items()
         return [retrieve_tag_by_key(int(item)) for item in items]
 
-    def load_items(self, picture_tags):   # pylint: disable=W0221
+    def excluded_items(self):
+        """Return explicitly excluded tags."""
+        return [retrieve_tag_by_key(key) for key in self.excluded_keys()]
+
+    def load_items(self, picture_tags, excluded_tags=None):
+        # pylint: disable=W0221
         """Load items into selector.
 
         :param picture_tags: list of tags already assigned to picture.
         :type picture_tags: [Tag]
+        :param excluded_tags: tags excluded by the search filter.
+        :type excluded_tags: [Tag]
         """
         self._allowed_tag_keys = self._allow_keys_from_tags(picture_tags)
         all_tags = get_all_tags()
         right_tags = self._right_tags_from_chain(picture_tags)
-        self.init_trees(all_tags, right_tags)
+        self.init_trees(all_tags, right_tags, excluded_tags)

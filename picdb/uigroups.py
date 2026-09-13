@@ -496,13 +496,20 @@ class GroupSelector(Selector):
         items = self.right.get_all_items()
         return [retrieve_group_by_key(int(item)) for item in items]
 
-    def load_items(self, picture_groups):  # pylint: disable=W0221
+    def excluded_items(self):
+        """Return explicitly excluded groups."""
+        return [retrieve_group_by_key(key) for key in self.excluded_keys()]
+
+    def load_items(self, picture_groups, excluded_groups=None):
+        # pylint: disable=W0221
         """Load items into selector.
 
         :param picture_groups: list of groups already assigned to picture.
         :type picture_groups: [Group]
+        :param excluded_groups: groups excluded by the search filter.
+        :type excluded_groups: [Group]
         """
         self._allowed_group_keys = self._allow_keys_from_groups(picture_groups)
         all_groups = get_all_groups()
         right_groups = self._right_groups_from_chain(picture_groups)
-        self.init_trees(all_groups, right_groups)
+        self.init_trees(all_groups, right_groups, excluded_groups)

@@ -434,12 +434,14 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.group_selector = GroupSelector(
             self,
             left_tree_options={'open_items': True},
+            allow_exclude=True,
             text='Select group')
         self.group_selector.grid(row=1, column=0,
                                  sticky=(tk.N, tk.S, tk.W, tk.E))
         self.tag_selector = TagSelector(
             self,
             left_tree_options={'open_items': True},
+            allow_exclude=True,
             text='Select tags')
         self.tag_selector.grid(row=2, column=0,
                                sticky=(tk.N, tk.S, tk.W, tk.E))
@@ -507,8 +509,11 @@ class PictureFilteredTreeView(FilteredTreeView):
         limit = self.limit_var.get()
         groups = self.group_selector.selected_items()
         tags = self.tag_selector.selected_items()
+        excluded_groups = self.group_selector.excluded_items()
+        excluded_tags = self.tag_selector.excluded_items()
         pics = retrieve_filtered_pictures(path_filter, description_filter,
-                                          limit, groups, tags)
+                          limit, groups, tags,
+                          excluded_groups, excluded_tags)
         return pics
 
     def _visibility_changed(self, event):
@@ -524,8 +529,10 @@ class PictureFilteredTreeView(FilteredTreeView):
             self.tag_selector.load_items([])
             self.group_selector.load_items([])
             return
-        self.tag_selector.load_items(self.tag_selector.selected_items())
-        self.group_selector.load_items(self.group_selector.selected_items())
+        self.tag_selector.load_items(self.tag_selector.selected_items(),
+                                     self.tag_selector.excluded_items())
+        self.group_selector.load_items(self.group_selector.selected_items(),
+                                       self.group_selector.excluded_items())
 
     def clear_selection(self):
         """Clear current selection and reset filters to default."""

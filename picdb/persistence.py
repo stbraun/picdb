@@ -645,7 +645,8 @@ class Persistence:
         return list(records)
 
     def retrieve_filtered_pictures(self, path, description, limit, groups,
-                                   tags):
+                                   tags, excluded_groups=None,
+                                   excluded_tags=None):
         """Retrieve picture by path and description segments using wildcards.
 
         Example: Path: '%jpg'
@@ -661,6 +662,10 @@ class Persistence:
         :type groups: [Group]
         :param tags: limit result set based on given list of tags
         :type tags: [Tag]
+        :param excluded_groups: exclude pictures assigned to these groups.
+        :type excluded_groups: [Group]
+        :param excluded_tags: exclude pictures assigned to these tags.
+        :type excluded_tags: [Tag]
         :return: pictures matching given path, description, groups, and tags.
         :rtype: [Picture]
         """
@@ -670,6 +675,14 @@ class Persistence:
         stmt_p = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures WHERE ' \
                  '"path" LIKE $1 AND "description" LIKE $2'
+        for item in excluded_groups or []:
+            stmt_p += ' AND NOT EXISTS (SELECT 1 FROM picture2group p2g '
+            stmt_p += 'WHERE p2g.picture = pictures.id AND p2g."group" = {})'.format(
+                str(item.key))
+        for item in excluded_tags or []:
+            stmt_p += ' AND NOT EXISTS (SELECT 1 FROM picture2tag p2t '
+            stmt_p += 'WHERE p2t.picture = pictures.id AND p2t.tag = {})'.format(
+                str(item.key))
         stmt_s = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures, picture2group WHERE ' \
                  'pictures.id=picture2group.picture AND ' \

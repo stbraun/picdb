@@ -35,3 +35,27 @@ def test_retrieve_filtered_pictures_applies_path_and_description_filters():
     assert '"path" LIKE' in prepared_stmt
     assert '"description" LIKE' in prepared_stmt
     assert persistence.conn.args == ('%', '%')
+
+
+def test_retrieve_filtered_pictures_excludes_groups_and_tags():
+    """Exclusion filters use IDs and apply to the base picture set."""
+    persistence = Persistence.__new__(Persistence)
+    persistence.logger = logging.getLogger('picdb.db')
+    persistence.conn = DummyConn()
+    persistence._create_picture = lambda *row: row
+
+    class Entity:
+        def __init__(self, key):
+            self.key = key
+
+    persistence.retrieve_filtered_pictures(
+        '%', '%', 5, [Entity(11)], [Entity(21)],
+        [Entity(31)], [Entity(41)])
+
+    prepared_stmt = persistence.conn.prepared_statements[-1]
+    assert 'p2g."group" = 31' in prepared_stmt
+    assert 'p2t.tag = 41' in prepared_stmt
+    assert 'picture2group.group=11' in prepared_stmt
+    assert 'picture2tag.tag=21' in prepared_stmt
+    assert prepared_stmt.index('p2g."group" = 31') < prepared_stmt.index(
+        'INTERSECT')

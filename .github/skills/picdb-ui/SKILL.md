@@ -34,7 +34,12 @@ user-invocable: true
 - Use `Observable` (`picdb/uicommon.py`) for decoupled view notifications:
   - `<<ItemSelected>>`, `<<ItemDeleted>>`, `<<ItemAssigned>>`, `<<ItemUnassigned>>`.
 
-### 5. Color Profile & Orientation in Image Previews
+### 5. Picture Search Include/Exclude Filters
+- Picture search selectors enable an optional excluded pane with `allow_exclude=True`.
+- Included and excluded entities are mutually exclusive in the selector.
+- Pass included and excluded `Group`/`Tag` objects separately to `retrieve_filtered_pictures()`; persistence applies ID-based `NOT EXISTS` predicates for exclusions.
+
+### 6. Color Profile & Orientation in Image Previews
 - Use `_open_image_for_display(path)` in `uipictures.py`:
   - Normalizes EXIF orientation with `ImageOps.exif_transpose()`.
   - Converts embedded ICC color profiles (e.g. Adobe RGB) to sRGB using `ImageCms` for accurate Tkinter canvas rendering.

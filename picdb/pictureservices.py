@@ -125,7 +125,8 @@ def retrieve_picture_by_path(path):
     return picture
 
 
-def retrieve_filtered_pictures(path, description, limit, groups, tags):
+def retrieve_filtered_pictures(path, description, limit, groups, tags,
+                               excluded_groups=None, excluded_tags=None):
     """Retrieve pictures applying filter.
 
     :param path: path to picture, may include SQL wildcards
@@ -138,12 +139,18 @@ def retrieve_filtered_pictures(path, description, limit, groups, tags):
     :type groups: [Group]
     :param tags: tags which shall be assigned to the pictures.
     :type tags: [Tag]
+    :param excluded_groups: groups which pictures must not be assigned to.
+    :type excluded_groups: [Group]
+    :param excluded_tags: tags which pictures must not be assigned to.
+    :type excluded_tags: [Tag]
     :return: pictures matching given criteria.
     :rtype: [Picture]
     """
     database = get_db()
     pictures = database.retrieve_filtered_pictures(path, description, limit,
-                                                  groups, tags)
+                                                  groups, tags,
+                                                  excluded_groups,
+                                                  excluded_tags)
     return pictures
 
 

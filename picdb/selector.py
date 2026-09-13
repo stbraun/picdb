@@ -43,6 +43,7 @@ class Selector(ttk.LabelFrame, Observable):
                  tree_factory_right,
                  left_tree_options=None,
                  right_tree_options=None, **kwargs):  # noqa
+        self.allow_exclude = kwargs.pop('allow_exclude', False)
         super().__init__(master, **kwargs)
         self.logger = logging.getLogger('picdb.ui')
         # Register observable events
@@ -71,6 +72,10 @@ class Selector(ttk.LabelFrame, Observable):
         self.left_toggle_button = None
         self.right_frame = None
         self.right_toggle_button = None
+        self.excluded = None
+        self.excluded_frame = None
+        self.excluded_toggle_button = None
+        self._excluded_keys = set()
         self._create_widgets()
 
     def _create_widgets(self):
@@ -78,6 +83,8 @@ class Selector(ttk.LabelFrame, Observable):
         self.columnconfigure(0, weight=1)
         self.columnconfigure(1, weight=0)
         self.columnconfigure(2, weight=1)
+        if self.allow_exclude:
+            self.columnconfigure(3, weight=1)
         self.left_frame = ttk.Frame(self)
         self.left_frame.rowconfigure(0, weight=0)
         self.left_frame.rowconfigure(1, weight=1)
@@ -105,6 +112,23 @@ class Selector(ttk.LabelFrame, Observable):
                                              **self.right_tree_options)
         self.right.grid(row=1, column=0, sticky=(tk.N, tk.S, tk.E, tk.W))
         self.right_frame.grid(row=0, column=2, sticky=(tk.N, tk.S, tk.E, tk.W))
+        if self.allow_exclude:
+            self.excluded_frame = ttk.LabelFrame(self, text='Excluded')
+            self.excluded_frame.rowconfigure(0, weight=0)
+            self.excluded_frame.rowconfigure(1, weight=1)
+            self.excluded_frame.columnconfigure(0, weight=1)
+            self.excluded_toggle_button = ttk.Button(
+                self.excluded_frame, text='fold',
+                command=lambda: self._toggle_tree_state(
+                    self.excluded, self.excluded_toggle_button))
+            self.excluded_toggle_button.grid(
+                row=0, column=0, sticky=(tk.E, tk.W))
+            self.excluded = self.tree_factory_right(
+                self.excluded_frame, **self.right_tree_options)
+            self.excluded.grid(
+                row=1, column=0, sticky=(tk.N, tk.S, tk.E, tk.W))
+            self.excluded_frame.grid(
+                row=0, column=3, sticky=(tk.N, tk.S, tk.E, tk.W))
         self.control_frame = self._create_control_frame()
         self.control_frame.grid(row=0, column=1)
 
@@ -118,6 +142,11 @@ class Selector(ttk.LabelFrame, Observable):
                                         command=self._remove_item,
                                         width=1)
         self.remove_button.grid(row=1, column=0)
+        if self.allow_exclude:
+            ttk.Button(frame, text='!', command=self._exclude_item,
+                       width=1).grid(row=2, column=0)
+            ttk.Button(frame, text='x', command=self._remove_excluded_item,
+                       width=1).grid(row=3, column=0)
         return frame
 
     def _iter_tree_items(self, tree, parent=None):
@@ -168,6 +197,9 @@ class Selector(ttk.LabelFrame, Observable):
         items = self.left.selected_items()
         self.logger.info('add item: %s', str(items))
         for item in items:
+            self._excluded_keys.discard(item.key)
+            if self.allow_exclude and self.excluded.exists(item.key):
+                self._remove_excluded_branch(item.key)
             self.right.add_item(item)
         self._call_listeners(self.EVT_ITEM_ASSIGNED, items)
 
@@ -178,27 +210,87 @@ class Selector(ttk.LabelFrame, Observable):
             self.right.delete(item.key)
         self._call_listeners(self.EVT_ITEM_UNASSIGNED, items)
 
-    def init_trees(self, all_entities, right_entities):
+    def _exclude_item(self):
+        """Move selected available items to the excluded tree."""
+        items = self.left.selected_items()
+        for item in items:
+            if self.right.exists(item.key):
+                self.right.delete(item.key)
+            self.excluded.add_item(item)
+            self._excluded_keys.add(item.key)
+        self._call_listeners(self.EVT_ITEM_ASSIGNED, items)
+
+    def _remove_excluded_item(self):
+        """Remove selected items from the excluded tree."""
+        items = self.excluded.selected_items()
+        for item in items:
+            self._remove_excluded_branch(item.key)
+        self._call_listeners(self.EVT_ITEM_UNASSIGNED, items)
+
+    def _remove_excluded_branch(self, key):
+        """Remove an excluded branch and unused hierarchy-only ancestors."""
+        descendants = list(self._iter_tree_items(self.excluded, key))
+        branch_keys = [key] + descendants
+        parent = self.excluded.parent(key)
+        for branch_key in branch_keys:
+            self._excluded_keys.discard(int(branch_key))
+        self.excluded.delete(key)
+
+        while parent:
+            try:
+                parent_key = int(parent)
+            except (TypeError, ValueError):
+                break
+            if parent_key in self._excluded_keys:
+                break
+            if self.excluded.get_children(parent):
+                break
+            next_parent = self.excluded.parent(parent)
+            self.excluded.delete(parent)
+            parent = next_parent
+
+    def init_trees(self, all_entities, right_entities, excluded_entities=None):
         """Write given entities into left tree."""
         self.clear()
         left_entities = all_entities
+        self._excluded_entities = excluded_entities or []
+        self._excluded_keys = {entity.key for entity in self._excluded_entities}
         for entity in left_entities:
             self.left.add_item(entity)
         for entity in right_entities:
             self.right.add_item(entity)
+        if self.allow_exclude:
+            for entity in self._excluded_entities:
+                self.excluded.add_item(entity)
         self._update_toggle_button(self.left, self.left_toggle_button)
         self._update_toggle_button(self.right, self.right_toggle_button)
+        if self.allow_exclude:
+            self._update_toggle_button(self.excluded,
+                                       self.excluded_toggle_button)
 
     def clear(self):
         """Clear selector."""
         self.left.clear()
         self.right.clear()
+        if self.allow_exclude:
+            self.excluded.clear()
         self._update_toggle_button(self.left, self.left_toggle_button)
         self._update_toggle_button(self.right, self.right_toggle_button)
+        if self.allow_exclude:
+            self._update_toggle_button(self.excluded,
+                                       self.excluded_toggle_button)
 
     def selected_items(self):
         """Return the selected items."""
         raise NotImplementedError
+
+    def excluded_items(self):
+        """Return items currently in the excluded tree."""
+        raise NotImplementedError
+
+    def excluded_keys(self):
+        """Return the explicitly excluded entity keys."""
+        return set(self._excluded_keys)
 
     def load_items(self, items):
         """Load initial items into tree views.
