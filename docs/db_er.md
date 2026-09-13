@@ -53,27 +53,29 @@ erDiagram
 Example SQL (inserts)
 
 ```sql
+-- Use the IDs returned by each insert for all relationships. Identifiers are
+-- labels/search values and may be repeated in different hierarchy branches.
 -- Tags
-INSERT INTO tags (identifier, description, parent) VALUES ('nature', 'Nature photos', NULL);
-INSERT INTO tags (identifier, description, parent) VALUES ('landscape', 'Landscape photos', (SELECT id FROM tags WHERE identifier = 'nature'));
+INSERT INTO tags (identifier, description, parent) VALUES ('nature', 'Nature photos', NULL) RETURNING id \gset tag_nature_
+INSERT INTO tags (identifier, description, parent) VALUES ('landscape', 'Landscape photos', :'tag_nature_id') RETURNING id \gset tag_landscape_
 
 -- Pictures
-INSERT INTO pictures (identifier, path, description) VALUES ('IMG_0001', '/path/to/IMG_0001.jpg', 'Sunset at the beach');
-INSERT INTO pictures (identifier, path, description) VALUES ('IMG_0002', '/path/to/IMG_0002.jpg', 'Mountain view');
+INSERT INTO pictures (identifier, path, description) VALUES ('IMG_0001', '/path/to/IMG_0001.jpg', 'Sunset at the beach') RETURNING id \gset picture_0001_
+INSERT INTO pictures (identifier, path, description) VALUES ('IMG_0002', '/path/to/IMG_0002.jpg', 'Mountain view') RETURNING id \gset picture_0002_
 
 -- Groups
-INSERT INTO groups (identifier, description, parent) VALUES ('vacation', 'Vacation photos', NULL);
-INSERT INTO groups (identifier, description, parent) VALUES ('europe_trip', 'Europe 2020', (SELECT id FROM groups WHERE identifier = 'vacation'));
+INSERT INTO groups (identifier, description, parent) VALUES ('vacation', 'Vacation photos', NULL) RETURNING id \gset group_vacation_
+INSERT INTO groups (identifier, description, parent) VALUES ('europe_trip', 'Europe 2020', :'group_vacation_id') RETURNING id \gset group_europe_trip_
 
 -- Linking
 INSERT INTO picture2tag (picture, tag)
-  VALUES ((SELECT id FROM pictures WHERE identifier = 'IMG_0001'), (SELECT id FROM tags WHERE identifier = 'nature'));
+  VALUES (:'picture_0001_id', :'tag_nature_id');
 
 INSERT INTO picture2group (picture, "group")
-  VALUES ((SELECT id FROM pictures WHERE identifier = 'IMG_0001'), (SELECT id FROM groups WHERE identifier = 'vacation'));
+  VALUES (:'picture_0001_id', :'group_vacation_id');
 
 INSERT INTO group2tag ("group", tag)
-  VALUES ((SELECT id FROM groups WHERE identifier = 'vacation'), (SELECT id FROM tags WHERE identifier = 'nature'));
+  VALUES (:'group_vacation_id', :'tag_nature_id');
 ```
 
 Example queries

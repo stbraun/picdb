@@ -35,8 +35,8 @@ from tkinter import ttk
 from tkinter import messagebox
 
 from .tag import Tag
-from .tagservices import retrieve_tag_by_name, retrieve_tags_by_name_segment, \
-    retrieve_tag_by_key, get_all_tags, delete_tag, save_tag as save_tag_
+from .tagservices import retrieve_tags_by_name_segment, retrieve_tag_by_key, \
+    get_all_tags, delete_tag, save_tag as save_tag_
 from .uimasterdata import HierarchicalTreeView, FilteredTreeView
 from .selector import Selector
 from .uicommon import tag_all_children
@@ -134,7 +134,7 @@ class TagManagement(ttk.Frame):
         if tag_ is not None:
             save_tag_(tag_)
         self.load_tags()
-        self.editor.tag = retrieve_tag_by_name(tag_.name)
+        self.editor.tag = retrieve_tag_by_key(tag_.key)
 
     def item_selected(self, _):
         """An item in the tree view was selected."""

@@ -34,8 +34,8 @@ import tkinter as tk
 from tkinter import messagebox
 from tkinter import ttk
 
-from .groupservices import retrieve_groups_by_name, delete_group, \
-    retrieve_groups_by_name_segment, retrieve_group_by_key, get_all_groups, \
+from .groupservices import delete_group, retrieve_groups_by_name_segment, \
+    retrieve_group_by_key, get_all_groups, \
     save_group as save_group_, create_group
 from .persistence import UnknownEntityException
 from .selector import Selector
@@ -142,11 +142,7 @@ class GroupManagement(ttk.Frame):
         if group_ is not None:
             save_group_(group_)
         self.load_groups()  # refresh tree
-        groups = retrieve_groups_by_name(group_.name)
-        for grp in groups:
-            if self.editor.group.parent == grp.parent:
-                self.editor.group = grp
-                break
+        self.editor.group = retrieve_group_by_key(group_.key)
 
     def item_selected(self, _):
         """An item in the tree view was selected."""

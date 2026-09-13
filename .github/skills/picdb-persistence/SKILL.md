@@ -13,6 +13,13 @@ user-invocable: true
 
 ## Critical Performance Patterns
 
+## Object Identity
+
+- Address persisted objects and relationship rows by their numeric database `id`/model `key`.
+- Treat `identifier` as a user-facing label or search value only; it is not a stable unique reference across hierarchy branches.
+- Use `retrieve_*_by_key()` for refreshes, mutations, and relationship operations. Name-based retrieval is appropriate only for explicit search or CLI input, and must not silently select one object when multiple matches are possible.
+- The `test/cleardb.sql` identifier predicates are a controlled `UT_*` fixture cleanup mechanism, not application object addressing.
+
 ### 1. Preventing N+1 Query Anti-Patterns
 When fetching multiple entities, never hydrate child relations (tags for pictures, pictures/tags for groups) in a per-row loop:
 
