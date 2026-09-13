@@ -44,3 +44,8 @@ user-invocable: true
   - Normalizes EXIF orientation with `ImageOps.exif_transpose()`.
   - Converts embedded ICC color profiles (e.g. Adobe RGB) to sRGB using `ImageCms` for accurate Tkinter canvas rendering.
   - Delegates `.psd`/`.psb` files to `psd-tools` (`PSDImage.open(path).composite()`) when available.
+
+### 7. Image Tab Pane Resizing
+- The image tab uses draggable `tk.Frame` grid separators rather than nested `PanedWindow` widgets because nested classic Tk paned windows rendered unreliably on macOS.
+- The four visible areas are grouped as two independently resizable pairs: Filter/Image list and Editor/Viewer.
+- Resize handlers must use captured mouse deltas, explicit integer grid sizes, minimum pane widths, and mouse capture/release so dragging remains stable after the pointer leaves the separator.

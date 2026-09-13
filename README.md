@@ -13,6 +13,7 @@ PicDB is built with Python and provides a small GUI application along with helpe
 - picture preview with automatic EXIF orientation correction
 - picture preview converts embedded ICC color profiles (e.g. Adobe RGB) to sRGB for correct on-screen colors
 - Photoshop `.psd`/`.psb` preview support, including 16-bit images, via `psd-tools`
+- resizable image-tab panes with draggable grid separators for filtering, image list, editor, and viewer
 
 ## Requirements
 

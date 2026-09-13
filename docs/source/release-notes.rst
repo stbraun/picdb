@@ -2,7 +2,7 @@
 Release Notes
 =============
 
-**Release 1.9.0**
+**Release 1.10.0**
 
 * Picture preview now corrects orientation using the image's EXIF tag.
 * Picture preview converts embedded ICC color profiles (e.g. Adobe RGB,
@@ -11,6 +11,8 @@ Release Notes
   16-bit images, via the new ``psd-tools`` dependency.
 * Added context menu option in the picture list to recalculate the content hash
   (SHA-256) of selected images.
+* Added draggable grid separators to resize the Filter, Image list, Editor,
+  and Viewer panes in the image tab.
 * Fixed group tag filtering: opening a branch in the filtered group tree no
   longer shows sibling groups that don't match the active tag filter.
 * Added a confirmation dialog before drag 'n' drop re-parents a group or tag,
