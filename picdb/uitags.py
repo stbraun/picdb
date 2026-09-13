@@ -155,10 +155,12 @@ class TagFilteredTreeView(FilteredTreeView):
     def __init__(self, master, **kwargs):
         self.logger = logging.getLogger('picdb.ui')
         self.name_filter_var = tk.StringVar()
+        self.description_filter_var = tk.StringVar()
         self.limit_var = tk.IntVar()
         super().__init__(master, TagTree.create_instance_change_parent,
                          **kwargs)
         self.name_filter_var.set('%')
+        self.description_filter_var.set('%')
         self.name_filter_entry = None
         self.limit_var.set(self.limit_default)
 
@@ -175,19 +177,26 @@ class TagFilteredTreeView(FilteredTreeView):
         self.name_filter_entry = ttk.Entry(self.filter_frame,
                                            textvariable=self.name_filter_var)
         self.name_filter_entry.grid(row=0, column=1, sticky=(tk.W, tk.E,))
+        lbl_description_filter = ttk.Label(self.filter_frame,
+                                           text='Filter on description')
+        lbl_description_filter.grid(row=1, column=0, sticky=tk.E)
+        self.description_filter_entry = ttk.Entry(
+            self.filter_frame, textvariable=self.description_filter_var)
+        self.description_filter_entry.grid(row=1, column=1,
+                                           sticky=(tk.W, tk.E,))
         lbl_limit = ttk.Label(self.filter_frame, text='Max. number of records')
-        lbl_limit.grid(row=1, column=0, sticky=tk.E)
+        lbl_limit.grid(row=2, column=0, sticky=tk.E)
         self.limit_entry = ttk.Entry(self.filter_frame,
                                      textvariable=self.limit_var,
                                      width=5,
                                      validate='focusout',
                                      validatecommand=self._validate_limit)
-        self.limit_entry.grid(row=1, column=1, sticky=(tk.W,))
+        self.limit_entry.grid(row=2, column=1, sticky=(tk.W,))
         self.toggle_button = ttk.Button(
             self.filter_frame, text='unfold',
             command=lambda: self._toggle_tree_state(self.tree,
                                                      self.toggle_button))
-        self.toggle_button.grid(row=2, column=1, sticky=(tk.W,), pady=(4, 0))
+        self.toggle_button.grid(row=3, column=1, sticky=(tk.W,), pady=(4, 0))
 
     def selected_items(self):
         """Provide list of tags selected in tree.
@@ -205,8 +214,15 @@ class TagFilteredTreeView(FilteredTreeView):
         by the database query, rather than force a root-only materialization.
         """
         name_filter = self.name_filter_var.get()
+        description_filter = getattr(self, 'description_filter_var', None)
+        description_filter = (description_filter.get()
+                              if description_filter is not None else '%')
         limit = self.limit_var.get()
-        tags = retrieve_tags_by_name_segment(name_filter, limit)
+        if description_filter == '%':
+            tags = retrieve_tags_by_name_segment(name_filter, limit)
+        else:
+            tags = retrieve_tags_by_name_segment(name_filter, limit,
+                                                 description_filter)
         return tags
 
 

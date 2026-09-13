@@ -169,10 +169,12 @@ class GroupFilteredTreeView(FilteredTreeView):
     def __init__(self, master, **kwargs):
         self.logger = logging.getLogger('picdb.ui')
         self.name_filter_var = tk.StringVar()
+        self.description_filter_var = tk.StringVar()
         self.limit_var = tk.IntVar()
         super().__init__(master, GroupTree.create_instance_change_parent,
                          **kwargs)
         self.name_filter_var.set('%')
+        self.description_filter_var.set('%')
         self.name_filter_entry = None
         self.limit_var.set(self.limit_default)
 
@@ -191,30 +193,37 @@ class GroupFilteredTreeView(FilteredTreeView):
         self.name_filter_entry = ttk.Entry(self.filter_frame,
                                            textvariable=self.name_filter_var)
         self.name_filter_entry.grid(row=0, column=1, sticky=(tk.W, tk.E,))
+        lbl_description_filter = ttk.Label(self.filter_frame,
+                                           text='Filter on description')
+        lbl_description_filter.grid(row=1, column=0, sticky=tk.E)
+        self.description_filter_entry = ttk.Entry(
+            self.filter_frame, textvariable=self.description_filter_var)
+        self.description_filter_entry.grid(row=1, column=1,
+                                           sticky=(tk.W, tk.E,))
         lbl_limit = ttk.Label(self.filter_frame, text='Max. number of records')
-        lbl_limit.grid(row=1, column=0, sticky=tk.E)
+        lbl_limit.grid(row=2, column=0, sticky=tk.E)
         self.limit_entry = ttk.Entry(self.filter_frame,
                                      textvariable=self.limit_var,
                                      width=5,
                                      validate='focusout',
                                      validatecommand=self._validate_limit)
-        self.limit_entry.grid(row=1, column=1, sticky=(tk.W,))
+        self.limit_entry.grid(row=2, column=1, sticky=(tk.W,))
         lbl_tags = ttk.Label(self.filter_frame, text='Filter by tags')
-        lbl_tags.grid(row=2, column=0, sticky=tk.NE)
+        lbl_tags.grid(row=3, column=0, sticky=tk.NE)
         self.tag_selector = TagSelector(
             self.filter_frame,
             left_tree_options={'open_items': True},
             text='Tags')
-        self.tag_selector.grid(row=2, column=1, sticky=(tk.W, tk.E, tk.N, tk.S))
+        self.tag_selector.grid(row=3, column=1, sticky=(tk.W, tk.E, tk.N, tk.S))
         self.tag_selector.load_items([])
         reset_button = ttk.Button(self.filter_frame, text='Reset selection',
                                   command=self._reset_selection)
-        reset_button.grid(row=3, column=1, sticky=(tk.W,), pady=(4, 0))
+        reset_button.grid(row=4, column=1, sticky=(tk.W,), pady=(4, 0))
         self.toggle_button = ttk.Button(
             self.filter_frame, text='unfold',
             command=lambda: self._toggle_tree_state(self.tree,
                                                      self.toggle_button))
-        self.toggle_button.grid(row=4, column=1, sticky=(tk.W,), pady=(4, 0))
+        self.toggle_button.grid(row=5, column=1, sticky=(tk.W,), pady=(4, 0))
 
     def selected_items(self):
         """Provide list of groups selected in tree.
@@ -236,16 +245,24 @@ class GroupFilteredTreeView(FilteredTreeView):
         :rtype: [Group]
         """
         name_filter = self.name_filter_var.get()
+        description_filter = getattr(self, 'description_filter_var', None)
+        description_filter = (description_filter.get()
+                      if description_filter is not None else '%')
         limit = self.limit_var.get()
         tags = self.tag_selector.selected_items() if hasattr(self, 'tag_selector') else []
         if hasattr(self, 'tree') and hasattr(self.tree, 'set_tag_filter'):
             self.tree.set_tag_filter(tags)
-        groups = retrieve_groups_by_name_segment(name_filter, limit, tags)
+        if description_filter == '%':
+            groups = retrieve_groups_by_name_segment(name_filter, limit, tags)
+        else:
+            groups = retrieve_groups_by_name_segment(
+                name_filter, limit, tags, description_filter)
         return groups
 
     def _reset_selection(self):
         """Reset group filter criteria to defaults."""
         self.name_filter_var.set('%')
+        self.description_filter_var.set('%')
         self.limit_var.set(self.limit_default)
         if hasattr(self, 'tag_selector'):
             self.tag_selector.load_items([])

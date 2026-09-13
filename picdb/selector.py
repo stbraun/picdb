@@ -111,6 +111,7 @@ class Selector(ttk.LabelFrame, Observable):
         self.right_toggle_button.grid(row=0, column=0, sticky=(tk.E, tk.W))
         self.right = self.tree_factory_right(self.right_frame,
                                              **self.right_tree_options)
+        self.right._lazy_child_loader = None
         self.right.grid(row=1, column=0, sticky=(tk.N, tk.S, tk.E, tk.W))
         self.right_frame.grid(row=0, column=2, sticky=(tk.N, tk.S, tk.E, tk.W))
         if self.allow_exclude:
@@ -126,6 +127,7 @@ class Selector(ttk.LabelFrame, Observable):
                 row=0, column=0, sticky=(tk.E, tk.W))
             self.excluded = self.tree_factory_right(
                 self.excluded_frame, **self.right_tree_options)
+            self.excluded._lazy_child_loader = None
             self.excluded.grid(
                 row=1, column=0, sticky=(tk.N, tk.S, tk.E, tk.W))
             self.excluded_frame.grid(

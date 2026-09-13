@@ -335,7 +335,8 @@ class Persistence:
         records = [self._create_group(*row) for row in result]
         return list(records)
 
-    def _build_group_filter_sql(self, name, tags=None, limit=None):
+    def _build_group_filter_sql(self, name, tags=None, limit=None,
+                                description='%'):
         """Build a de-duplicated group filter query that requires all tags.
 
         The selected filter tags must all be present on the same group. The
@@ -347,6 +348,7 @@ class Persistence:
             'SELECT DISTINCT g.id, g.identifier, g.description, g.parent '
             'FROM groups g '
             'WHERE g."identifier" LIKE $1 '
+            'AND COALESCE(g.description, \'\') LIKE $2 '
         )
         if tag_keys:
             for tag_key in tag_keys:
@@ -358,7 +360,8 @@ class Persistence:
             stmt += ' LIMIT {}'.format(limit)
         return stmt
 
-    def retrieve_groups_by_name_segment(self, name, tags=None, limit=None):
+    def retrieve_groups_by_name_segment(self, name, tags=None, limit=None,
+                                        description='%'):
         """Retrieve groups by name segment using wildcards.
 
         Example: name: 'a%'
@@ -373,9 +376,10 @@ class Persistence:
         :rtype: [Group]
         """
         self.logger.debug("retrieve_groups_by_name_segment(%s)", name)
-        stmt = self._build_group_filter_sql(name, tags or [], limit)
+        stmt = self._build_group_filter_sql(name, tags or [], limit,
+                            description)
         stmt_ = self.conn.prepare(stmt)
-        rows = list(stmt_(name))
+        rows = list(stmt_(name, description))
         group_ids = [row[0] for row in rows]
         tags_by_group = self._batch_tags_for_groups(group_ids)
         pictures_by_group = self._batch_pictures_for_groups(group_ids)
@@ -912,8 +916,8 @@ class Persistence:
             return None
         return self._create_tag(*(list(result[0])))
 
-    def retrieve_tags_by_name_segment(self, name):
-        """Retrieve tags by name segment using wildcards.
+    def retrieve_tags_by_name_segment(self, name, description='%'):
+        """Retrieve tags by name and description segments using wildcards.
 
         Example: name: 'a%'
 
@@ -924,9 +928,10 @@ class Persistence:
         """
         self.logger.debug("retrieve_tags_by_name_segment(%s)", name)
         stmt = 'SELECT id, identifier, description, parent ' \
-               'FROM tags WHERE "identifier"LIKE $1'
+             'FROM tags WHERE "identifier" LIKE $1 ' \
+             'AND COALESCE(description, \'\') LIKE $2'
         stmt_ = self.conn.prepare(stmt)
-        result = stmt_(name)
+        result = stmt_(name, description)
         records = [self._create_tag(*row) for row in result]
         return list(records)
 

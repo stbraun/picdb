@@ -681,6 +681,7 @@ class FilteredTreeView(ttk.Frame, Observable):
         self.filter_frame.grid(row=0, column=0,
                                sticky=(tk.W, tk.N, tk.E, tk.S))
         self.tree = self.tree_factory(self)
+        self.tree._lazy_child_loader = None
         self.tree.grid(row=1, column=0,
                        sticky=(tk.W, tk.N, tk.E, tk.S))
 

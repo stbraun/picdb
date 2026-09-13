@@ -201,23 +201,101 @@ class PictureManagement(ttk.Frame):
 
     def _create_content_frame(self):
         self.content_frame = ttk.Frame(self)
+        self.content_frame.grid_propagate(False)
         self.content_frame.rowconfigure(0, weight=1)
         self.content_frame.columnconfigure(0, weight=1)
-        self.content_frame.columnconfigure(1, weight=1)
-        self.content_frame.columnconfigure(2, weight=4)
+        self.content_frame.columnconfigure(1, weight=0)
+        self.content_frame.columnconfigure(2, weight=1)
         self.filter_tree = PictureFilteredTreeView(self.content_frame)
         self.filter_tree.grid(row=0, column=0,
-                              sticky=(tk.W, tk.N, tk.E, tk.S))
+                      sticky=(tk.W, tk.N, tk.E, tk.S))
         self.filter_tree.bind(self.filter_tree.EVT_ITEM_SELECTED,
                               self.item_selected)
         self.filter_tree.bind(self.filter_tree.EVT_ITEM_DELETED,
                               self._item_deleted)
-        self.editor = PictureMetadataEditor(self.content_frame)
-        self.editor.grid(row=0, column=1,
+        separator = self._create_grid_separator(
+            self.content_frame, 1, self._resize_outer_panes)
+        separator.bind('<ButtonRelease-1>', self._finish_outer_resize)
+        separator.grid(row=0, column=1, sticky=(tk.N, tk.S))
+        self.right_pane = ttk.Frame(self.content_frame)
+        self.right_pane.grid(row=0, column=2,
+                             sticky=(tk.W, tk.N, tk.E, tk.S))
+        self.right_pane.grid_propagate(False)
+        self.right_pane.rowconfigure(0, weight=1)
+        self.right_pane.columnconfigure(0, weight=1)
+        self.right_pane.columnconfigure(1, weight=0)
+        self.right_pane.columnconfigure(2, weight=4)
+        self.right_pane.columnconfigure(0, minsize=160)
+        self.right_pane.columnconfigure(2, minsize=160)
+        self.editor = PictureMetadataEditor(self.right_pane)
+        self.editor.grid_propagate(False)
+        self.editor.grid(row=0, column=0,
                          sticky=(tk.W, tk.N, tk.E, tk.S))
-        self.canvas = tk.Canvas(self.content_frame, width=self._canvas_width,
-                                height=self._canvas_height)
+        separator = self._create_grid_separator(
+            self.right_pane, 1, self._resize_right_panes)
+        separator.bind('<ButtonRelease-1>', self._finish_right_resize)
+        separator.grid(row=0, column=1, sticky=(tk.N, tk.S))
+        self.canvas = tk.Canvas(self.right_pane, width=1, height=1)
         self.canvas.grid(row=0, column=2, sticky=(tk.W, tk.N, tk.E, tk.S))
+
+    @staticmethod
+    def _create_grid_separator(parent, column, callback):
+        separator = tk.Frame(parent, width=6, cursor='sb_h_double_arrow',
+                             background='#5f5f5f')
+        separator.bind('<Button-1>', callback)
+        separator.bind('<B1-Motion>', callback)
+        return separator
+
+    def _resize_outer_panes(self, event):
+        total_width = self.content_frame.winfo_width()
+        if total_width <= 0:
+            return
+        pointer_x = event.x_root - self.content_frame.winfo_rootx()
+        if not getattr(self, '_outer_resize_state', None):
+            event.widget.grab_set()
+            self._outer_resize_state = (pointer_x,
+                                        self.filter_tree.winfo_width(),
+                                        self.right_pane.winfo_width())
+        start_x, left_start, right_start = \
+            self._outer_resize_state
+        delta = pointer_x - start_x
+        left_minimum = 360
+        right_minimum = 326
+        available_width = max(left_minimum + right_minimum, total_width - 6)
+        if total_width - 6 < left_minimum + right_minimum:
+            return
+        left_width = min(max(left_minimum, left_start + delta),
+                 available_width - right_minimum)
+        right_width = available_width - left_width
+        self.content_frame.columnconfigure(0, minsize=int(left_width), weight=0)
+        self.content_frame.columnconfigure(2, minsize=int(right_width), weight=0)
+        self.filter_tree.configure(width=int(left_width))
+        self.right_pane.configure(width=int(right_width))
+
+    def _finish_outer_resize(self, _event=None):
+        self._outer_resize_state = None
+        if _event is not None:
+            _event.widget.grab_release()
+
+    def _resize_right_panes(self, event):
+        total_width = self.right_pane.winfo_width()
+        if total_width <= 0:
+            return
+        pointer_x = event.x_root - self.right_pane.winfo_rootx()
+        if not getattr(self, '_right_resize_state', None):
+            event.widget.grab_set()
+            self._right_resize_state = (pointer_x, self.editor.winfo_width(),
+                                        self.canvas.winfo_width())
+        start_x, editor_start, viewer_start = self._right_resize_state
+        viewer_width = max(160, viewer_start - (pointer_x - start_x))
+        editor_width = max(160, total_width - viewer_width - 6)
+        self.right_pane.columnconfigure(0, minsize=int(editor_width), weight=0)
+        self.right_pane.columnconfigure(2, minsize=int(viewer_width), weight=0)
+
+    def _finish_right_resize(self, event=None):
+        self._right_resize_state = None
+        if event is not None:
+            event.widget.grab_release()
 
     def _create_control_frame(self):
         self.control_frame = ttk.Frame(self, borderwidth=2, relief=tk.GROOVE)
@@ -447,14 +525,23 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.bind("<Visibility>", self._visibility_changed)
 
     def _create_widgets(self):
-        self.rowconfigure(0, weight=0)
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         self.rowconfigure(2, weight=1)
-        self.columnconfigure(0, weight=1)
-        self.columnconfigure(1, weight=1)
-        self._create_filter_frame()
+        self.columnconfigure(1, weight=0)
+        self.columnconfigure(2, weight=1)
+        self.filter_pane = ttk.Frame(self)
+        self.filter_pane.grid(row=0, column=0, rowspan=3,
+                              sticky=(tk.W, tk.N, tk.E, tk.S))
+        self.filter_pane.grid_propagate(False)
+        self.filter_pane.columnconfigure(0, weight=1)
+        self.filter_pane.rowconfigure(0, weight=1)
+        self.filter_pane.rowconfigure(1, weight=1)
+        self.filter_pane.rowconfigure(2, weight=1)
+        self._create_filter_frame(self.filter_pane)
         self.group_selector = GroupSelector(
-            self,
+            self.filter_pane,
             left_tree_options={'open_items': False},
             right_tree_options={'open_items': True},
             allow_exclude=True,
@@ -462,7 +549,7 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.group_selector.grid(row=1, column=0,
                                  sticky=(tk.N, tk.S, tk.W, tk.E))
         self.tag_selector = TagSelector(
-            self,
+            self.filter_pane,
             left_tree_options={'open_items': False},
             right_tree_options={'open_items': True},
             allow_exclude=True,
@@ -471,12 +558,50 @@ class PictureFilteredTreeView(FilteredTreeView):
                                sticky=(tk.N, tk.S, tk.W, tk.E))
         self.filter_frame.grid(row=0, column=0,
                                sticky=(tk.W, tk.N, tk.E, tk.S))
-        self.tree = self.tree_factory(self)
-        self.tree.grid(row=0, column=1, rowspan=3,
+        separator = tk.Frame(self, width=6, cursor='sb_h_double_arrow',
+                             background='#5f5f5f')
+        separator.grid(row=0, column=1, rowspan=3, sticky=(tk.N, tk.S))
+        separator.bind('<Button-1>', self._resize_filter_panes)
+        separator.bind('<B1-Motion>', self._resize_filter_panes)
+        separator.bind('<ButtonRelease-1>', self._finish_filter_resize)
+        self.tree_pane = ttk.Frame(self)
+        self.tree_pane.grid(row=0, column=2, rowspan=3,
+                    sticky=(tk.W, tk.N, tk.E, tk.S))
+        self.tree_pane.grid_propagate(False)
+        self.tree_pane.columnconfigure(0, weight=1)
+        self.tree_pane.rowconfigure(0, weight=1)
+        self.tree = self.tree_factory(self.tree_pane)
+        self.grid_propagate(False)
+        self.tree._lazy_child_loader = None
+        self.tree.grid(row=0, column=0,
                        sticky=(tk.W, tk.N, tk.E, tk.S))
 
-    def _create_filter_frame(self):
-        self.filter_frame = ttk.Frame(self)
+    def _resize_filter_panes(self, event):
+        total_width = self.winfo_width()
+        if total_width <= 0:
+            return
+        pointer_x = event.x_root - self.winfo_rootx()
+        if not getattr(self, '_filter_resize_state', None):
+            event.widget.grab_set()
+            self._filter_resize_state = (pointer_x,
+                                         self.filter_frame.winfo_width(),
+                                         self.tree.winfo_width())
+        start_x, filter_start, list_start = self._filter_resize_state
+        available_width = max(360, total_width - 6)
+        filter_width = min(max(180, filter_start + pointer_x - start_x),
+                           available_width - 180)
+        list_width = available_width - filter_width
+        self.columnconfigure(0, minsize=int(filter_width), weight=0)
+        self.columnconfigure(1, minsize=6, weight=0)
+        self.columnconfigure(2, minsize=int(list_width), weight=0)
+
+    def _finish_filter_resize(self, _event=None):
+        self._filter_resize_state = None
+        if _event is not None:
+            _event.widget.grab_release()
+
+    def _create_filter_frame(self, parent=None):
+        self.filter_frame = ttk.Frame(parent or self)
         self.filter_frame.rowconfigure(0, weight=1)
         self.filter_frame.rowconfigure(1, weight=1)
         self.filter_frame.rowconfigure(2, weight=1)

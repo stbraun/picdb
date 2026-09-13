@@ -108,10 +108,12 @@ def retrieve_groups_by_name(name):
     return retrieve_groups_by_name_segment(name, None, None)
 
 
-def retrieve_groups_by_name_segment(name, limit=None, tags=None):
-    """Retrieve groups matching given name or name segment."""
+def retrieve_groups_by_name_segment(name, limit=None, tags=None,
+                                    description='%'):
+    """Retrieve groups matching identifier and description segments."""
     data_base = get_db()
-    return data_base.retrieve_groups_by_name_segment(name, tags, limit)
+    return data_base.retrieve_groups_by_name_segment(
+        name, tags, limit, description)
 
 
 def retrieve_tags_for_group(group):
