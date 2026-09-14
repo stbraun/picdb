@@ -676,17 +676,31 @@ class Persistence:
         self.logger.debug(
             "retrieve_filtered_pictures(%s, %s, %s, ...)", path,
             description, str(limit))
+        # Excluding a hierarchical group/tag must exclude its whole subtree,
+        # not just pictures assigned to the exact excluded id.
+        descendants_group = ('(WITH RECURSIVE descendants(id) AS (' \
+                             'SELECT id FROM groups WHERE id = {0} ' \
+                             'UNION ALL ' \
+                             'SELECT g.id FROM groups g JOIN descendants d ' \
+                             'ON g.parent = d.id' \
+                             ') SELECT id FROM descendants)')
+        descendants_tag = ('(WITH RECURSIVE descendants(id) AS (' \
+                           'SELECT id FROM tags WHERE id = {0} ' \
+                           'UNION ALL ' \
+                           'SELECT t.id FROM tags t JOIN descendants d ' \
+                           'ON t.parent = d.id' \
+                           ') SELECT id FROM descendants)')
         stmt_p = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures WHERE ' \
                  '"path" LIKE $1 AND "description" LIKE $2'
         for item in excluded_groups or []:
             stmt_p += ' AND NOT EXISTS (SELECT 1 FROM picture2group p2g '
-            stmt_p += 'WHERE p2g.picture = pictures.id AND p2g."group" = {})'.format(
-                str(item.key))
+            stmt_p += 'WHERE p2g.picture = pictures.id AND p2g."group" IN {})'.format(
+                descendants_group.format(str(item.key)))
         for item in excluded_tags or []:
             stmt_p += ' AND NOT EXISTS (SELECT 1 FROM picture2tag p2t '
-            stmt_p += 'WHERE p2t.picture = pictures.id AND p2t.tag = {})'.format(
-                str(item.key))
+            stmt_p += 'WHERE p2t.picture = pictures.id AND p2t.tag IN {})'.format(
+                descendants_tag.format(str(item.key)))
         stmt_s = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures, picture2group WHERE ' \
                  'pictures.id=picture2group.picture AND ' \
