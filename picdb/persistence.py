@@ -878,8 +878,9 @@ class Persistence:
         """Delete given tag and all its assignments."""
         self.logger.debug("delete_tag(%s)", repr(tag_))
         stmt = "DELETE FROM tags WHERE id=$1"
-        self.execute_sql(stmt, tag_.key)
-        _TAG_CACHE.remove(tag_.key)
+        result = self.execute_sql(stmt, tag_.key)
+        if result is not False:
+            _TAG_CACHE.remove(tag_.key)
 
     def number_of_tags(self):
         """Provide number of tags currently in database."""

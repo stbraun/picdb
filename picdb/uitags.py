@@ -41,7 +41,7 @@ from .uimasterdata import HierarchicalTreeView, FilteredTreeView
 from .selector import Selector
 from .uicommon import tag_all_children
 from .persistence import UnknownEntityException
-from .pictureservices import retrieve_pictures_by_tag
+from .pictureservices import retrieve_pictures_by_tag, save_picture
 
 
 class TagManagement(ttk.Frame):
@@ -312,12 +312,28 @@ class TagTree(HierarchicalTreeView):
         :param delete_file: unused, tags have no associated files.
         :type delete_file: bool
         """
+        all_tags = get_all_tags()
+        child_map = {}
+        for tag in all_tags:
+            if tag.parent is not None:
+                child_map.setdefault(tag.parent.key, []).append(tag)
+
+        def collect_tag_chain(tag_):
+            result = [tag_]
+            for child in child_map.get(tag_.key, []):
+                result.extend(collect_tag_chain(child))
+            return result
+
         for tag_ in items:
-            pics = retrieve_pictures_by_tag(tag_)
-            for pic in pics:
-                pic.remove_tag(tag_)
-                pic.save()
-            delete_tag(tag_)
+            # Descendants must be deleted before their ancestors, otherwise
+            # the tags.parent foreign key constraint rejects the delete.
+            tags_to_delete = reversed(collect_tag_chain(tag_))
+            for tag in tags_to_delete:
+                pics = retrieve_pictures_by_tag(tag)
+                for pic in pics:
+                    pic.remove_tag(tag)
+                    save_picture(pic)
+                delete_tag(tag)
 
     def _unlink_from_parent(self):
         """Unlink selected tag from parent tag."""
@@ -421,6 +437,57 @@ class TagSelector(Selector):
                     ordered.append(cur)
                 cur = cur.parent
         return ordered
+
+    def _tag_keys_to_remove(self, tags, all_tags=None):
+        """Return all tag keys affected by removing the selected hierarchy node.
+
+        Removing a parent tag removes its full descendant subtree. Removing a
+        leaf removes its ancestor chain until an ancestor still has another
+        sibling branch, so the remaining hierarchy remains intact.
+        """
+        if all_tags is None:
+            all_tags = get_all_tags()
+        children_by_parent = {}
+        for tag in all_tags:
+            if tag.parent is not None:
+                children_by_parent.setdefault(tag.parent.key, []).append(tag)
+
+        keys_to_remove = set()
+        for tag in tags:
+            stack = [tag]
+            while stack:
+                current = stack.pop()
+                keys_to_remove.add(current.key)
+                stack.extend(children_by_parent.get(current.key, []))
+
+            current_tag = tag
+            while current_tag.parent is not None:
+                parent = current_tag.parent
+                siblings = [
+                    child for child in children_by_parent.get(parent.key, [])
+                    if child.key != current_tag.key
+                    and child.key not in keys_to_remove
+                ]
+                if siblings:
+                    break
+                keys_to_remove.add(parent.key)
+                current_tag = parent
+        return keys_to_remove
+
+    def _remove_item(self):
+        """Remove selected tags with hierarchy-aware cleanup semantics."""
+        items = self.right.selected_items()
+        self.logger.info('remove item: %s', str(items))
+        keys_to_remove = set()
+        for item in items:
+            keys_to_remove.update(self._tag_keys_to_remove([item]))
+        for key in sorted(keys_to_remove, key=int):
+            # Discard unconditionally: ttk's delete() cascades to descendant
+            # tree items, so exists() may already be False for them here.
+            self._selected_keys.discard(key)
+            if self.right.exists(str(key)):
+                self.right.delete(str(key))
+        self._call_listeners(self.EVT_ITEM_UNASSIGNED, items)
 
     def selected_items(self):
         """Return the tags present in the selector's right-hand tree."""

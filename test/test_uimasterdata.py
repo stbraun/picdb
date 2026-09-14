@@ -224,6 +224,111 @@ def test_pic_treeview_delete_dialog_does_not_show_second_confirmation(monkeypatc
         root.destroy()
 
 
+def test_tag_selector_removes_parent_subtree_and_leaf_ancestor_chain():
+    class DummyTag:
+        def __init__(self, key, name, parent=None):
+            self.key = key
+            self.name = name
+            self.parent = parent
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        selector = object.__new__(tag_ui_module.TagSelector)
+
+        root_tag = DummyTag(1, 'root')
+        parent_tag = DummyTag(2, 'parent', root_tag)
+        child_tag = DummyTag(3, 'child', parent_tag)
+        sibling_tag = DummyTag(4, 'sibling', root_tag)
+        all_tags = [root_tag, parent_tag, child_tag, sibling_tag]
+
+        removed = selector._tag_keys_to_remove([parent_tag], all_tags)
+        assert removed == {2, 3}
+
+        removed = selector._tag_keys_to_remove([child_tag], all_tags)
+        assert removed == {3, 2}
+
+        root_only = DummyTag(10, 'root_only')
+        parent_only = DummyTag(11, 'parent_only', root_only)
+        leaf_only = DummyTag(12, 'leaf_only', parent_only)
+        removed = selector._tag_keys_to_remove([leaf_only], [root_only, parent_only, leaf_only])
+        assert removed == {10, 11, 12}
+    finally:
+        root.destroy()
+
+
+def test_tag_tree_deletes_tag_subtree(monkeypatch):
+    class DummyTag:
+        def __init__(self, key, name, parent=None):
+            self.key = key
+            self.name = name
+            self.parent = parent
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        parent = DummyTag(1, 'parent')
+        child = DummyTag(2, 'child', parent)
+        grandchild = DummyTag(3, 'grandchild', child)
+        deleted = []
+
+        monkeypatch.setattr(tag_ui_module, 'get_all_tags',
+                            lambda: [parent, child, grandchild])
+        monkeypatch.setattr(tag_ui_module, 'retrieve_pictures_by_tag',
+                            lambda tag: [])
+        monkeypatch.setattr(tag_ui_module, 'delete_tag',
+                            lambda tag: deleted.append(tag.key))
+
+        tag_ui_module.TagTree._delete_items(object.__new__(tag_ui_module.TagTree),
+                                           [parent])
+        assert deleted == [1, 2, 3]
+    finally:
+        root.destroy()
+
+
+def test_tag_tree_persists_picture_tag_removal_for_deleted_subtree(monkeypatch):
+    class DummyTag:
+        def __init__(self, key, name, parent=None):
+            self.key = key
+            self.name = name
+            self.parent = parent
+
+    class DummyPicture:
+        def __init__(self, key, *tags):
+            self.key = key
+            self.tags = list(tags)
+
+        def remove_tag(self, tag):
+            self.tags = [item for item in self.tags if item.key != tag.key]
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        parent = DummyTag(1, 'parent')
+        child = DummyTag(2, 'child', parent)
+        picture = DummyPicture(10, parent, child)
+        saved = []
+
+        monkeypatch.setattr(tag_ui_module, 'get_all_tags',
+                            lambda: [parent, child])
+        monkeypatch.setattr(tag_ui_module, 'retrieve_pictures_by_tag',
+                            lambda tag: [picture])
+        monkeypatch.setattr(tag_ui_module, 'delete_tag',
+                            lambda tag: None)
+        monkeypatch.setattr(tag_ui_module, 'save_picture',
+                            lambda pic: saved.append(list(pic.tags)))
+
+        tag_ui_module.TagTree._delete_items(object.__new__(tag_ui_module.TagTree),
+                                           [parent])
+
+        assert picture.tags == []
+        assert len(saved) == 2
+        assert saved[0] == [child]
+        assert saved[1] == []
+    finally:
+        root.destroy()
+
+
 def test_pic_treeview_centers_delete_dialog_over_parent_window():
     root = tk.Tk()
     root.withdraw()
