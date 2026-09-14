@@ -383,8 +383,9 @@ class Persistence:
         group_ids = [row[0] for row in rows]
         tags_by_group = self._batch_tags_for_groups(group_ids)
         pictures_by_group = self._batch_pictures_for_groups(group_ids)
-        records = [self._create_group(*row, pictures=pictures_by_group[row[0]],
-                                      tags=tags_by_group[row[0]])
+        row_by_id = {row[0]: row for row in rows}
+        records = [self._create_group_from_rows(row[0], row_by_id,
+                                                tags_by_group, pictures_by_group)
                   for row in rows]
         return list(records)
 
@@ -401,10 +402,38 @@ class Persistence:
         group_ids = [row[0] for row in rows]
         tags_by_group = self._batch_tags_for_groups(group_ids)
         pictures_by_group = self._batch_pictures_for_groups(group_ids)
-        records = [self._create_group(*row, pictures=pictures_by_group[row[0]],
-                                      tags=tags_by_group[row[0]])
+        row_by_id = {row[0]: row for row in rows}
+        records = [self._create_group_from_rows(row[0], row_by_id,
+                                                tags_by_group, pictures_by_group)
                   for row in rows]
         return list(records)
+
+    def _create_group_from_rows(self, key, row_by_id, tags_by_group,
+                                pictures_by_group):
+        """Build a group (and its ancestor chain) from already-fetched rows.
+
+        Resolving a parent via retrieve_group_by_key() per group would issue
+        one DB round-trip per ancestor when hydrating a whole result set
+        (N+1). Since the full batch of rows is already in memory, ancestors
+        are built from there instead, falling back to a DB lookup only if a
+        parent id is missing from the batch (e.g. a filtered result set).
+        """
+        try:
+            return _GROUP_CACHE.get(key)
+        except KeyError:
+            pass
+        row = row_by_id.get(key)
+        if row is None:
+            return self.retrieve_group_by_key(key)
+        _, identifier, description, parent_id = row
+        parent = self._create_group_from_rows(
+            parent_id, row_by_id, tags_by_group, pictures_by_group) \
+            if parent_id is not None else None
+        group = Group(key, identifier, description, parent=parent)
+        group.pictures = pictures_by_group[key]
+        group.tags = tags_by_group[key]
+        _GROUP_CACHE.put(key, group)
+        return group
 
     def retrieve_pictures_for_group(self, group_):
         """Retrieve pictures assigned to given group.

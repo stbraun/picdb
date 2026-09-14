@@ -29,7 +29,7 @@ A simple LRU cache.
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-from collections import deque
+from collections import OrderedDict
 
 
 class LRUCache:
@@ -37,8 +37,7 @@ class LRUCache:
     def __init__(self, max_size):
         self.max_size = max_size
         self.lru_required = self.max_size >= 0
-        self.__cache = {}
-        self.__usage_list = deque()
+        self.__cache = OrderedDict()
         self._misses = 0
         self._hits = 0
 
@@ -46,7 +45,7 @@ class LRUCache:
         """Put item into __cache."""
         self.__cache[key] = item
         if self.lru_required:
-            self.__update_usage(key)
+            self.__cache.move_to_end(key)
             self.__keep_max_size()
 
     def get(self, key):
@@ -55,7 +54,7 @@ class LRUCache:
             item = self.__cache[key]
             self._hits += 1
             if self.lru_required:
-                self.__update_usage(key)
+                self.__cache.move_to_end(key)
             return item
         except KeyError:
             self._misses += 1
@@ -63,10 +62,7 @@ class LRUCache:
 
     def remove(self, key):
         """Remove the given key from cache."""
-        if key in self.__cache.keys():
-            self.__cache.pop(key)
-            if self.lru_required:
-                self.__update_usage(key)
+        self.__cache.pop(key, None)
 
     @property
     def size(self):
@@ -97,26 +93,17 @@ class LRUCache:
 
     def clear(self):
         """Clear cache."""
-        self.__cache = {}
-        self.__usage_list.clear()
+        self.__cache.clear()
         self._misses = 0
         self._hits = 0
 
-    def __update_usage(self, key):
-        """ Push key to top of cache.
-
-        :param key: key of cache item.
-        :type key: any hashable type
-        """
-        if key in self.__usage_list:
-            self.__usage_list.remove(key)
-        self.__usage_list.appendleft(key)
-
     def __keep_max_size(self):
         """ Keep cache size in required range. """
-        while len(self.__usage_list) > self.max_size:
-            key = self.__usage_list.pop()
-            self.__cache.pop(key)
+        while len(self.__cache) > self.max_size:
+            self.__cache.popitem(last=False)
 
     def __iter__(self):
         return iter(self.__cache)
+
+    def __contains__(self, key):
+        return key in self.__cache

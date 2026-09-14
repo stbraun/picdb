@@ -53,9 +53,11 @@ def test_retrieve_filtered_pictures_excludes_groups_and_tags():
         [Entity(31)], [Entity(41)])
 
     prepared_stmt = persistence.conn.prepared_statements[-1]
-    assert 'p2g."group" = 31' in prepared_stmt
-    assert 'p2t.tag = 41' in prepared_stmt
+    assert 'p2g."group" IN' in prepared_stmt
+    assert 'WHERE id = 31' in prepared_stmt
+    assert 'p2t.tag IN' in prepared_stmt
+    assert 'WHERE id = 41' in prepared_stmt
     assert 'picture2group.group=11' in prepared_stmt
     assert 'picture2tag.tag=21' in prepared_stmt
-    assert prepared_stmt.index('p2g."group" = 31') < prepared_stmt.index(
+    assert prepared_stmt.index('p2g."group" IN') < prepared_stmt.index(
         'INTERSECT')

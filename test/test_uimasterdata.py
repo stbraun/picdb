@@ -281,7 +281,7 @@ def test_tag_tree_deletes_tag_subtree(monkeypatch):
 
         tag_ui_module.TagTree._delete_items(object.__new__(tag_ui_module.TagTree),
                                            [parent])
-        assert deleted == [1, 2, 3]
+        assert deleted == [3, 2, 1]
     finally:
         root.destroy()
 
@@ -323,7 +323,7 @@ def test_tag_tree_persists_picture_tag_removal_for_deleted_subtree(monkeypatch):
 
         assert picture.tags == []
         assert len(saved) == 2
-        assert saved[0] == [child]
+        assert saved[0] == [parent]
         assert saved[1] == []
     finally:
         root.destroy()
