@@ -334,7 +334,7 @@ class HierarchicalTreeView(PicTreeView):
         if event is not None and hasattr(event, 'widget'):
             try:
                 opened_node = event.widget.focus()
-            except (AttributeError, TclError):
+            except (AttributeError, tk.TclError):
                 opened_node = None
             if opened_node:
                 node = opened_node
