@@ -60,9 +60,15 @@ def save_picture(picture):
 def _update_tags(picture):
     """Remove and add tags according to changes made during editing."""
     saved_tags = set(retrieve_tags_for_picture(picture))
-    _tags = set(picture.tags)
-    tags_to_add = _tags.difference(saved_tags)
-    tags_to_remove = saved_tags.difference(_tags)
+    tags = set()
+    for tag in picture.tags:
+        current_tag = tag
+        while current_tag is not None and current_tag not in tags:
+            tags.add(current_tag)
+            current_tag = current_tag.parent
+    picture.tags = list(tags)
+    tags_to_add = tags.difference(saved_tags)
+    tags_to_remove = saved_tags.difference(tags)
     add_tags_to_picture(picture, tags_to_add)
     remove_tags_from_picture(picture, tags_to_remove)
 

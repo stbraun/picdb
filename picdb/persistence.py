@@ -215,8 +215,71 @@ class Persistence:
         self.execute_sql(stmt_grp, group_.key)
         _GROUP_CACHE.remove(group_.key)
 
+    @staticmethod
+    def _ancestor_keys(entity):
+        """Return an entity key and its parent keys without duplicates."""
+        keys = []
+        seen_keys = set()
+        current = entity
+        while current is not None and current.key not in seen_keys:
+            keys.append(current.key)
+            seen_keys.add(current.key)
+            current = current.parent
+        return keys
+
+    def _parent_keys(self, table):
+        """Return the parent key for every hierarchical entity."""
+        stmt = 'SELECT id, parent FROM {}'.format(table)
+        return dict(self.conn.prepare(stmt)())
+
+    @staticmethod
+    def _has_ancestor(key, ancestor_key, parent_keys):
+        """Return whether an entity has the specified ancestor."""
+        current_key = key
+        seen_keys = set()
+        while current_key not in seen_keys:
+            seen_keys.add(current_key)
+            current_key = parent_keys.get(current_key)
+            if current_key == ancestor_key:
+                return True
+            if current_key is None:
+                return False
+        return False
+
+    @staticmethod
+    def _hierarchy_keys_to_remove(key, parent_keys, assigned_keys):
+        """Return assigned descendants and no-longer-needed ancestors."""
+        children_by_parent = defaultdict(list)
+        for child_key, parent_key in parent_keys.items():
+            if parent_key is not None:
+                children_by_parent[parent_key].append(child_key)
+
+        keys_to_remove = set()
+        stack = [key]
+        while stack:
+            current_key = stack.pop()
+            if current_key in keys_to_remove:
+                continue
+            keys_to_remove.add(current_key)
+            stack.extend(children_by_parent.get(current_key, []))
+
+        remaining_keys = assigned_keys.difference(keys_to_remove)
+        current_key = key
+        seen_keys = set()
+        while current_key not in seen_keys:
+            seen_keys.add(current_key)
+            parent_key = parent_keys.get(current_key)
+            if parent_key is None:
+                break
+            if any(Persistence._has_ancestor(other_key, parent_key, parent_keys)
+                   for other_key in remaining_keys):
+                break
+            keys_to_remove.add(parent_key)
+            current_key = parent_key
+        return keys_to_remove.intersection(assigned_keys)
+
     def add_picture_to_group(self, picture, group_):
-        """Add picture to a group.
+        """Add a picture to a group and its ancestors.
 
         :param picture: the picture
         :type picture: Picture
@@ -225,11 +288,15 @@ class Persistence:
         """
         self.logger.debug(
             "Adding picture %s to group_ %s.", str(picture), str(group_))
-        stmt = '''INSERT INTO picture2group VALUES($1, $2)'''
-        self.execute_sql(stmt, picture.key, group_.key)
+        stmt = ('INSERT INTO picture2group (picture, "group") '
+                'SELECT $1, $2 WHERE NOT EXISTS '
+                '(SELECT 1 FROM picture2group '
+                'WHERE picture=$1 AND "group"=$2)')
+        for group_key in self._ancestor_keys(group_):
+            self.execute_sql(stmt, picture.key, group_key)
 
     def remove_picture_from_group(self, picture, group):
-        """Remove picture from a series.
+        """Remove a picture from a group, its descendants, and unused parents.
 
         :param picture: the picture
         :type picture: Picture
@@ -238,8 +305,14 @@ class Persistence:
         """
         self.logger.debug(
             "Removing picture %s from series %s.", str(picture), str(group))
-        stmt = '''DELETE FROM picture2group WHERE picture=$1 AND "group"=$2'''
-        self.execute_sql(stmt, picture.key, group.key)
+        assigned_stmt = 'SELECT "group" FROM picture2group WHERE picture=$1'
+        assigned_keys = {row[0] for row in
+                         self.conn.prepare(assigned_stmt)(picture.key)}
+        group_keys = self._hierarchy_keys_to_remove(
+            group.key, self._parent_keys('groups'), assigned_keys)
+        stmt = 'DELETE FROM picture2group WHERE picture=$1 AND "group"=$2'
+        for group_key in group_keys:
+            self.execute_sql(stmt, picture.key, group_key)
 
     def add_tag_to_group(self, group_, tag):
         """Add tag to a group.
@@ -250,8 +323,11 @@ class Persistence:
         :type tag: Tag
         """
         self.logger.debug("Adding tag %s to group %s.", str(tag), str(group_))
-        stmt = '''INSERT INTO group2tag VALUES($1, $2)'''
-        self.execute_sql(stmt, group_.key, tag.key)
+        stmt = ('INSERT INTO group2tag ("group", tag) '
+            'SELECT $1, $2 WHERE NOT EXISTS '
+            '(SELECT 1 FROM group2tag WHERE "group"=$1 AND tag=$2)')
+        for tag_key in self._ancestor_keys(tag):
+            self.execute_sql(stmt, group_.key, tag_key)
 
     def remove_tag_from_group(self, group_, tag):
         """Remove tag from a group.
@@ -262,8 +338,14 @@ class Persistence:
         :type tag: Tag
         """
         self.logger.debug("Removing tag %s from group %s.", str(tag), str(group_))
-        stmt = '''DELETE FROM group2tag WHERE "group"=$1 AND tag=$2'''
-        self.execute_sql(stmt, group_.key, tag.key)
+        assigned_stmt = 'SELECT tag FROM group2tag WHERE "group"=$1'
+        assigned_keys = {row[0] for row in
+                         self.conn.prepare(assigned_stmt)(group_.key)}
+        tag_keys = self._hierarchy_keys_to_remove(
+            tag.key, self._parent_keys('tags'), assigned_keys)
+        stmt = 'DELETE FROM group2tag WHERE "group"=$1 AND tag=$2'
+        for tag_key in tag_keys:
+            self.execute_sql(stmt, group_.key, tag_key)
 
     def retrieve_tags_for_group(self, group_):
         """Retrieve tags assigned to given group.
@@ -601,7 +683,7 @@ class Persistence:
         _PICTURE_CACHE.remove(picture.key)
 
     def add_tag_to_picture(self, picture, tag):
-        """Add tag to a picture.
+        """Add a tag and its ancestors to a picture.
 
         :param picture: the picture
         :type picture: Picture
@@ -610,11 +692,18 @@ class Persistence:
         """
         self.logger.debug(
             "add_tag_to_picture(%s, %s)", repr(picture), repr(tag))
-        stmt = '''INSERT INTO picture2tag VALUES($1, $2)'''
-        self.execute_sql(stmt, picture.key, tag.key)
+        stmt = ('INSERT INTO picture2tag (picture, tag) '
+                'SELECT $1, $2 WHERE NOT EXISTS '
+                '(SELECT 1 FROM picture2tag WHERE picture=$1 AND tag=$2)')
+        tag_keys = set()
+        current_tag = tag
+        while current_tag is not None and current_tag.key not in tag_keys:
+            tag_keys.add(current_tag.key)
+            self.execute_sql(stmt, picture.key, current_tag.key)
+            current_tag = current_tag.parent
 
     def remove_tag_from_picture(self, picture, tag):
-        """Remove tag from given picture.
+        """Remove a tag, its descendants, and unused ancestors from a picture.
 
         :param picture: the picture
         :type picture: Picture
@@ -623,8 +712,14 @@ class Persistence:
         """
         self.logger.debug(
             "remove_tag_from_picture(%s, %s)", repr(picture), repr(tag))
-        stmt = '''DELETE FROM picture2tag WHERE picture=$1 AND tag=$2'''
-        self.execute_sql(stmt, picture.key, tag.key)
+        assigned_stmt = 'SELECT tag FROM picture2tag WHERE picture=$1'
+        assigned_keys = {row[0] for row in
+                         self.conn.prepare(assigned_stmt)(picture.key)}
+        tag_keys = self._hierarchy_keys_to_remove(
+            tag.key, self._parent_keys('tags'), assigned_keys)
+        stmt = 'DELETE FROM picture2tag WHERE picture=$1 AND tag=$2'
+        for tag_key in tag_keys:
+            self.execute_sql(stmt, picture.key, tag_key)
 
     def retrieve_picture_by_key(self, key):
         """Retrieve picture by key.

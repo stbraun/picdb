@@ -37,7 +37,30 @@ Pass pre-fetched batches directly into `_create_picture(..., tags=tags)` or `_cr
 - When mutating or deleting records (`update_picture`, `delete_picture`, etc.), always invalidate/remove the entry from the corresponding LRU cache.
 - Call `.clear()` on caches when the persistence connection is reset or reinitialized.
 
-### 3. Database Schema Reference
+### 3. Tag and Group Assignment Rules
+
+- A tag assigned to a picture implies its complete parent chain. Persist the
+  selected tag and every ancestor through the root in `picture2tag`.
+- Treat ancestor links as implicit selector context. When saving a picture,
+  expand its desired tag set with all ancestors before calculating additions
+  and removals. Otherwise a later save can delete the implicit parent links.
+- Tag assignment must be idempotent: do not create duplicate `picture2tag`
+  rows when a parent is already linked directly or through another child tag.
+- Removing an explicit leaf tag removes its hierarchy-only ancestors only up
+  to the first ancestor that still has another assigned sibling branch.
+  Removing a parent tag removes its selected descendant subtree.
+- Assigning a picture to a group implies its complete parent chain. Persist
+  the selected group and every ancestor through the root in `picture2group`.
+- Removing a picture from a group also removes it from that group's complete
+  descendant subtree. Remove ancestor memberships only while no remaining
+  assigned group has that ancestor in its parent chain.
+- Tags assigned to a group follow the same hierarchy rules as tags assigned
+  to a picture: persist every ancestor in `group2tag`, preserve implicit
+  ancestors across later saves, and remove hierarchy-only ancestors only when
+  no sibling branch still requires them.
+- When dragging a tag or group within the hierarchy, ensure that all affected child and parent relationships are updated consistently in the corresponding join tables (`picture2tag`, `group2tag`, `picture2group`).
+
+### 4. Database Schema Reference
 - `pictures (id, identifier, path, description, hash)` — `hash` is SHA-256 for duplicate detection.
 - `tags (id, identifier, description, parent)`
 - `groups (id, identifier, description, parent)`

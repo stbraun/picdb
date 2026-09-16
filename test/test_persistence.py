@@ -35,6 +35,8 @@ from picdb.persistence import create_db, DBParameters, get_db
 from picdb.tag import Tag
 from picdb.picture import Picture
 from picdb.group import Group
+from picdb.groupservices import save_group
+from picdb.pictureservices import save_picture
 
 
 # Prefixes for test data
@@ -104,7 +106,35 @@ class TestPersistence(object):
         assert pic1.path == pic2.path
 
     def test_add_tag_to_picture(self):
-        pass
+        picture = self._new_pic_p()
+        root_tag = self._new_tag_p()
+        parent_tag = self._new_tag_t(parent=root_tag)
+        get_db().add_tag(parent_tag)
+        child_tag = self._new_tag_t(parent=parent_tag)
+        get_db().add_tag(child_tag)
+
+        picture.tags = [child_tag]
+        save_picture(picture)
+        save_picture(picture)
+
+        tags = get_db().retrieve_tags_for_picture(picture)
+        assert {tag.key for tag in tags} == {
+            root_tag.key, parent_tag.key, child_tag.key}
+
+    def test_remove_tag_from_picture_keeps_shared_ancestor(self):
+        picture = self._new_pic_p()
+        root_tag = self._new_tag_p()
+        first_child = self._new_tag_t(parent=root_tag)
+        get_db().add_tag(first_child)
+        second_child = self._new_tag_t(parent=root_tag)
+        get_db().add_tag(second_child)
+        get_db().add_tag_to_picture(picture, first_child)
+        get_db().add_tag_to_picture(picture, second_child)
+
+        get_db().remove_tag_from_picture(picture, first_child)
+
+        tags = get_db().retrieve_tags_for_picture(picture)
+        assert {tag.key for tag in tags} == {root_tag.key, second_child.key}
 
     def test_add_and_retrieve_group(self):
         group1 = self._new_grp_t()
@@ -125,13 +155,79 @@ class TestPersistence(object):
         group2 = get_db().retrieve_group_by_key(group1.key)
         assert group1.description == group2.description
 
+    def test_add_picture_to_group_adds_ancestor_chain(self):
+        picture = self._new_pic_p()
+        root_group = self._new_grp_p()
+        parent_group = self._new_grp_t(parent=root_group)
+        get_db().add_group(parent_group)
+        child_group = self._new_grp_t(parent=parent_group)
+        get_db().add_group(child_group)
+
+        get_db().add_picture_to_group(picture, child_group)
+
+        groups = get_db().retrieve_groups_for_picture(picture)
+        assert {group.key for group in groups} == {
+            root_group.key, parent_group.key, child_group.key}
+
+    def test_remove_picture_from_group_removes_descendants_and_unused_ancestors(self):
+        picture = self._new_pic_p()
+        root_group = self._new_grp_p()
+        parent_group = self._new_grp_t(parent=root_group)
+        get_db().add_group(parent_group)
+        child_group = self._new_grp_t(parent=parent_group)
+        get_db().add_group(child_group)
+
+        get_db().add_picture_to_group(picture, child_group)
+        get_db().remove_picture_from_group(picture, parent_group)
+
+        assert get_db().retrieve_groups_for_picture(picture) == []
+
+    def test_remove_picture_from_group_keeps_shared_ancestor(self):
+        picture = self._new_pic_p()
+        root_group = self._new_grp_p()
+        first_child = self._new_grp_t(parent=root_group)
+        get_db().add_group(first_child)
+        second_child = self._new_grp_t(parent=root_group)
+        get_db().add_group(second_child)
+        get_db().add_picture_to_group(picture, first_child)
+        get_db().add_picture_to_group(picture, second_child)
+
+        get_db().remove_picture_from_group(picture, first_child)
+
+        groups = get_db().retrieve_groups_for_picture(picture)
+        assert {group.key for group in groups} == {
+            root_group.key, second_child.key}
+
     def test_add_tag_to_group(self):
         group1 = self._new_grp_p()
-        tag1 = self._new_tag_p()
-        get_db().add_tag_to_group(group1, tag1)
+        root_tag = self._new_tag_p()
+        parent_tag = self._new_tag_t(parent=root_tag)
+        get_db().add_tag(parent_tag)
+        child_tag = self._new_tag_t(parent=parent_tag)
+        get_db().add_tag(child_tag)
+
+        get_db().add_tag_to_group(group1, child_tag)
+
         tags = get_db().retrieve_tags_for_group(group1)
-        assert len(tags) == 1
-        assert tag1.name == tags[0].name
+        assert {tag.key for tag in tags} == {
+            root_tag.key, parent_tag.key, child_tag.key}
+
+        get_db().remove_tag_from_group(group1, parent_tag)
+
+        assert get_db().retrieve_tags_for_group(group1) == []
+
+    def test_group_save_preserves_tag_ancestor_chain(self):
+        group1 = self._new_grp_p()
+        root_tag = self._new_tag_p()
+        child_tag = self._new_tag_t(parent=root_tag)
+        get_db().add_tag(child_tag)
+        group1.tags = [child_tag]
+
+        save_group(group1)
+        save_group(group1)
+
+        tags = get_db().retrieve_tags_for_group(group1)
+        assert {tag.key for tag in tags} == {root_tag.key, child_tag.key}
 
     def test_retrieve_groups_by_tag(self):
         group1 = self._new_grp_p()
@@ -176,7 +272,7 @@ class TestPersistence(object):
 
     def _new_grp_t(self, description='', parent=None):
         """Create new transient group."""
-        return Group(None, self._uq_name(P_GRP), description, parent)
+        return Group(None, self._uq_name(P_GRP), description, parent=parent)
 
     def _new_tag_p(self, description='', parent=None):
         """Create new persistent tag."""
@@ -192,7 +288,7 @@ class TestPersistence(object):
 
     def _new_grp_p(self, description='', parent=None):
         """Create new persistent group."""
-        grp = self._new_grp_t()
+        grp = self._new_grp_t(description, parent)
         get_db().add_group(grp)
         groups = get_db().retrieve_groups_by_name(grp.name)
         assert groups is not None
