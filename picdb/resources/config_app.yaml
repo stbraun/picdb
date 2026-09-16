@@ -16,7 +16,7 @@ cache:
   # Maximum size of LRU caches.
   # Zero or negative number gives unlimited cache size.
   tags: 1000
-  pictures: 20000
+  pictures: 50000
   groups: 1000
 
 trace:
