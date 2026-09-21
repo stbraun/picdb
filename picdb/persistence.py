@@ -159,14 +159,13 @@ class Persistence:
         """Execute the given SQL statement with arguments."""
         try:
             stmt = self.conn.prepare(stmt_)
-            try:
-                result = stmt(*args)
-                self.conn.commit()
-                return result
-            except UniqueError as uq_err:
-                self.conn.rollback()
-                self.logger.debug('duplicate: %s', stmt)
-                raise uq_err
+            result = stmt(*args)
+            self.conn.commit()
+            return result
+        except UniqueError as uq_err:
+            self.conn.rollback()
+            self.logger.debug('duplicate: %s', stmt_)
+            raise uq_err
         except Exception as exc:  # noqa
             self.conn.rollback()
             messagebox.showerror(title='Database Error',
