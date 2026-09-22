@@ -65,3 +65,13 @@ Pass pre-fetched batches directly into `_create_picture(..., tags=tags)` or `_cr
 - `tags (id, identifier, description, parent)`
 - `groups (id, identifier, description, parent)`
 - Join tables: `picture2tag (picture, tag)`, `picture2group (picture, "group")`, `group2tag ("group", tag)`.
+
+### 5. Filesystem Discovery
+- Use `retrieve_all_picture_paths()` when comparing a filesystem scan with
+  registered pictures. It must return only the path set and avoid hydrating
+  picture objects or tags.
+- Filesystem discovery is performed in the UI, while persistence remains
+  responsible for authoritative path uniqueness and duplicate handling.
+- New picture candidates must still be persisted through `save_picture()`;
+  never insert discovery results with a separate SQL path that bypasses cache
+  and duplicate behavior.

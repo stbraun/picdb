@@ -20,6 +20,16 @@ Key modules and responsibilities
 - `picdb/cache.py`: caching utilities
 - `picdb/u*` modules: UI screens and widgets (e.g., `uipictures.py`, `uistatus.py`)
 
+Picture discovery/import
+- `PictureManagement.find_new_pictures()` is the UI entry point for importing
+   unregistered media from a selected folder.
+- The workflow asks whether to recurse into subfolders, skips paths returned by
+   `retrieve_all_picture_paths()`, hashes each candidate, and saves it through
+   `save_picture()`.
+- The filter pane's max-records value limits discovered candidates. Supported
+   extensions are `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`, `.tif`, `.tiff`,
+   `.webp`, `.heic`, `.heif`, `.psd`, and `.psb`.
+
 Configuration
 - App config: `picdb/resources/config_app.yaml`
 - Logging config: `picdb/resources/config_log.yaml`
@@ -27,6 +37,11 @@ Configuration
 Database & scripts
 - DB setup script: `scripts/setup_db.sql`
 - Test DB reset: `test/cleardb.sql`
+
+The persistence layer provides `retrieve_all_picture_paths()` for bulk path
+comparison during filesystem discovery. Keep this query path-only; do not
+hydrate complete `Picture` objects or tags when checking whether files are
+already registered.
 
 Running locally (recommended)
 1. Install dependencies with pipenv:

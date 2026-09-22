@@ -2,6 +2,13 @@
 Release Notes
 =============
 
+**Unreleased**
+
+* Replaced the separate picture import action with **find new pictures**.
+  This searches a selected folder, optionally including subfolders, skips
+  already registered paths, and imports supported media files up to the
+  picture-list record limit.
+
 **Release 1.10.0**
 
 * Picture preview now corrects orientation using the image's EXIF tag.

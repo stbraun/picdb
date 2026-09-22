@@ -49,3 +49,14 @@ user-invocable: true
 - The image tab uses draggable `tk.Frame` grid separators rather than nested `PanedWindow` widgets because nested classic Tk paned windows rendered unreliably on macOS.
 - The four visible areas are grouped as two independently resizable pairs: Filter/Image list and Editor/Viewer.
 - Resize handlers must use captured mouse deltas, explicit integer grid sizes, minimum pane widths, and mouse capture/release so dragging remains stable after the pointer leaves the separator.
+
+### 8. Discovering New Pictures
+- The picture management toolbar uses `find_new_pictures()` as the import
+  workflow; do not add a separate file-by-file import button.
+- Prompt for a folder with `filedialog.askdirectory()` and ask whether the
+  search should recurse into subfolders before scanning.
+- Use `MEDIA_FILE_EXTENSIONS` for supported media types and
+  `_scan_folder_for_new_media()` to apply the existing-path and max-records
+  filters.
+- Import candidates through `hash_picture()` and `save_picture()` so duplicate
+  handling remains consistent with the rest of the application.
