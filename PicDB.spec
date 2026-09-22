@@ -59,5 +59,5 @@ app = BUNDLE(
     name="PicDB.app",
     icon="resrc/Icon.icns",
     bundle_identifier="com.stbraun.picdb",
-    info_plist={"CFBundleShortVersionString": "1.10.1"},
+    info_plist={"CFBundleShortVersionString": "1.11.0"},
 )
