@@ -313,29 +313,26 @@ class PictureManagement(ttk.Frame):
         add_button = ttk.Button(self.control_frame, text='add picture',
                                 command=self.add_picture)
         add_button.grid(row=0, column=1, sticky=(tk.W, tk.N))
-        import_button = ttk.Button(self.control_frame, text='import pictures',
-                                   command=self.import_pictures)
-        import_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
         missing_button = ttk.Button(self.control_frame,
                                     text='find missing pictures',
                                     command=self.find_missing_pictures)
-        missing_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
+        missing_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
         new_button = ttk.Button(self.control_frame,
                                 text='find new pictures',
                                 command=self.find_new_pictures)
-        new_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
+        new_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
         duplicate_button = ttk.Button(
             self.control_frame, text='find duplicate pictures',
             command=self.find_duplicate_pictures)
-        duplicate_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
+        duplicate_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
         self.untagged_button = ttk.Button(
             self.control_frame, text='find pictures without tags',
             command=self.find_pictures_without_tags)
-        self.untagged_button.grid(row=0, column=6, sticky=(tk.W, tk.N))
+        self.untagged_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
         rst_text = 'reset selection [CMD-R]'
         clear_button = ttk.Button(self.control_frame, text=rst_text,
                                   command=self._reset)
-        clear_button.grid(row=0, column=7, sticky=(tk.W, tk.N))
+        clear_button.grid(row=0, column=6, sticky=(tk.W, tk.N))
 
     def load_pictures(self):
         """Load a bunch of pictures from database."""
@@ -348,36 +345,6 @@ class PictureManagement(ttk.Frame):
         self.clear()
         item_ = Picture(None, '', '', '')
         self.editor.load_picture(item_)
-
-    def import_pictures(self):
-        """Let user select pictures and import them into database."""
-        files = filedialog.askopenfilenames()
-        self.logger.info('Files selected for import: %s', str(files))
-        pictures = []
-        for path in files:
-            picture = Picture(None, os.path.basename(path), path, "",
-                              hash_value=hash_picture(path))
-            pictures.append(picture)
-        import_counter = 0
-        duplicate_counter = 0
-        for pic in pictures:
-            try:
-                save_picture(pic)
-            except DuplicateException:
-                duplicate_counter += 1
-                self.logger.warning(
-                    'Duplicate picture not imported: %s', str(pic))
-            else:
-                # save_picture() already populated pic.key via RETURNING id,
-                # so re-fetching the same row from the database is redundant.
-                self.filter_tree.add_item_to_tree(pic)
-                import_counter += 1
-        msg_tmpl = '{} pictures added.\n{} duplicates.'
-        messagebox.showinfo(title='Picture Import',
-                            message=msg_tmpl.format(
-                                import_counter if import_counter > 0 else 'No',
-                                duplicate_counter if duplicate_counter > 0
-                                else 'No'))
 
     def find_missing_pictures(self):
         """Show and select all pictures whose files are no longer present."""
