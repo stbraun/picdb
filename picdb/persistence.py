@@ -771,6 +771,13 @@ class Persistence:
         records.sort()
         return list(records)
 
+    def retrieve_all_picture_paths(self):
+        """Retrieve the set of paths of all registered pictures."""
+        self.logger.debug('retrieve_all_picture_paths()')
+        stmt = 'SELECT path FROM pictures'
+        stmt_ = self.conn.prepare(stmt)
+        return {row[0] for row in stmt_()}
+
     def retrieve_filtered_pictures(self, path, description, limit, groups,
                                    tags, excluded_groups=None,
                                    excluded_tags=None):

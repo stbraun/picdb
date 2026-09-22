@@ -61,11 +61,18 @@ from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
     retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \
     retrieve_missing_pictures, retrieve_duplicate_pictures, \
-    retrieve_pictures_without_tags, hash_picture
+    retrieve_pictures_without_tags, retrieve_all_picture_paths, hash_picture
 from .uicommon import tag_all_children, Observable
 from .uigroups import GroupSelector
 from .uimasterdata import PicTreeView, FilteredTreeView
 from .uitags import TagSelector
+
+# Extensions recognized as importable media files when scanning folders.
+MEDIA_FILE_EXTENSIONS = {
+    '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp',
+    '.heic', '.heif', '.psd', '.psb', '.mp4', '.mov', '.mpg',
+}
+
 
 
 def _apply_color_profile(img):
@@ -313,18 +320,22 @@ class PictureManagement(ttk.Frame):
                                     text='find missing pictures',
                                     command=self.find_missing_pictures)
         missing_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
+        new_button = ttk.Button(self.control_frame,
+                                text='find new pictures',
+                                command=self.find_new_pictures)
+        new_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
         duplicate_button = ttk.Button(
             self.control_frame, text='find duplicate pictures',
             command=self.find_duplicate_pictures)
-        duplicate_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
+        duplicate_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
         self.untagged_button = ttk.Button(
             self.control_frame, text='find pictures without tags',
             command=self.find_pictures_without_tags)
-        self.untagged_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
+        self.untagged_button.grid(row=0, column=6, sticky=(tk.W, tk.N))
         rst_text = 'reset selection [CMD-R]'
         clear_button = ttk.Button(self.control_frame, text=rst_text,
                                   command=self._reset)
-        clear_button.grid(row=0, column=6, sticky=(tk.W, tk.N))
+        clear_button.grid(row=0, column=7, sticky=(tk.W, tk.N))
 
     def load_pictures(self):
         """Load a bunch of pictures from database."""
@@ -385,6 +396,97 @@ class PictureManagement(ttk.Frame):
         messagebox.showinfo(title='Missing pictures',
                             message='{} pictures with missing files were '
                                     'selected for review.'.format(len(missing)))
+
+    def find_new_pictures(self):
+        """Search a folder for media files not yet registered and import
+        them.
+
+        The number of imports is capped by the "Max. number of records"
+        filter field.
+        """
+        folder = filedialog.askdirectory(title='Select folder to search')
+        if not folder:
+            return
+        recursive = messagebox.askyesno(
+            title='Search mode',
+            message='Search subfolders recursively?')
+        limit = self.filter_tree.limit_var.get()
+        self.logger.info(
+            'Searching for new pictures in %s (recursive=%s, limit=%s)',
+            folder, recursive, limit)
+        existing_paths = retrieve_all_picture_paths()
+        new_paths = self._scan_folder_for_new_media(
+            folder, recursive, existing_paths, limit)
+        if not new_paths:
+            messagebox.showinfo(title='Find new pictures',
+                                message='No new pictures found.')
+            return
+        import_counter = 0
+        duplicate_counter = 0
+        for path in new_paths:
+            picture = Picture(None, os.path.basename(path), path, "",
+                              hash_value=hash_picture(path))
+            try:
+                save_picture(picture)
+            except DuplicateException:
+                duplicate_counter += 1
+                self.logger.warning(
+                    'Duplicate picture not imported: %s', str(picture))
+            else:
+                self.filter_tree.add_item_to_tree(picture)
+                import_counter += 1
+        msg_tmpl = '{} new pictures imported.\n{} duplicates skipped.'
+        message = msg_tmpl.format(
+            import_counter if import_counter > 0 else 'No',
+            duplicate_counter if duplicate_counter > 0 else 'No')
+        if len(new_paths) >= limit:
+            message += '\nLimit of {} reached; more files may exist.'.format(
+                limit)
+        messagebox.showinfo(title='Find new pictures', message=message)
+
+    @staticmethod
+    def _scan_folder_for_new_media(folder, recursive, existing_paths, limit):
+        """Return up to limit file paths under folder not yet registered.
+
+        :param folder: folder to search.
+        :type folder: str
+        :param recursive: search subfolders too if True.
+        :type recursive: bool
+        :param existing_paths: paths already registered in the database.
+        :type existing_paths: set[str]
+        :param limit: maximum number of paths to return.
+        :type limit: int
+        :return: paths of media files not in existing_paths.
+        :rtype: [str]
+        """
+        new_paths = []
+        if limit <= 0:
+            return new_paths
+        if recursive:
+            for root, _dirs, files in os.walk(folder):
+                for name in sorted(files):
+                    if os.path.splitext(name)[1].lower() \
+                            not in MEDIA_FILE_EXTENSIONS:
+                        continue
+                    path = os.path.join(root, name)
+                    if path not in existing_paths:
+                        new_paths.append(path)
+                        if len(new_paths) >= limit:
+                            return new_paths
+        else:
+            with os.scandir(folder) as entries:
+                names = sorted(entry.name for entry in entries
+                              if entry.is_file())
+            for name in names:
+                if os.path.splitext(name)[1].lower() \
+                        not in MEDIA_FILE_EXTENSIONS:
+                    continue
+                path = os.path.join(folder, name)
+                if path not in existing_paths:
+                    new_paths.append(path)
+                    if len(new_paths) >= limit:
+                        return new_paths
+        return new_paths
 
     def find_duplicate_pictures(self):
         """Show and select all pictures sharing a content hash."""

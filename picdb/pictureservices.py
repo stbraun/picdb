@@ -181,6 +181,12 @@ def retrieve_missing_pictures(pictures=None):
     return missing_pictures
 
 
+def retrieve_all_picture_paths():
+    """Return the set of paths of all pictures currently registered."""
+    database = get_db()
+    return database.retrieve_all_picture_paths()
+
+
 def retrieve_duplicate_pictures():
     """Return pictures sharing a non-null hash, sorted by path."""
     database = get_db()
