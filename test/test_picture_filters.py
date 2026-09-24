@@ -34,6 +34,7 @@ def test_retrieve_filtered_pictures_applies_path_and_description_filters():
     prepared_stmt = persistence.conn.prepared_statements[-1]
     assert '"path" LIKE' in prepared_stmt
     assert '"description" LIKE' in prepared_stmt
+    assert prepared_stmt.index('ORDER BY path') < prepared_stmt.index('LIMIT 5')
     assert persistence.conn.args == ('%', '%')
 
 
