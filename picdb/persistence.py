@@ -843,7 +843,8 @@ class Persistence:
             stmt += ' INTERSECT ' + stmt_s.format(str(item.key))
         for item in tags:
             stmt += ' INTERSECT ' + stmt_t.format(str(item.key))
-        stmt += ' ORDER BY path'
+        stmt = 'SELECT * FROM ({}) AS filtered_pictures ORDER BY path'.format(
+            stmt)
         if limit is not None:
             stmt += ' LIMIT {}'.format(limit)
         self.logger.debug(stmt)

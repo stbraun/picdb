@@ -65,3 +65,11 @@ user-invocable: true
 - Displayed picture list records must be ordered by `path` ascending.
 - Apply the ordering before any record limit so the limit selects the earliest
   paths consistently.
+
+### 10. Hierarchical Assignments
+- Selector results represent explicit assignments; before calculating changes,
+  expand selected tags and groups through their ancestor chains.
+- Apply the same ancestor expansion when assigning tags or groups to multiple
+  pictures; never calculate removals from explicit selections alone.
+- Keep the persistence rules for ancestor, descendant, and shared-ancestor
+  handling in `picdb-persistence` as the authoritative source.

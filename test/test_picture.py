@@ -227,6 +227,71 @@ class TestPicture(object):
         assert picture.hash == expected_hash
         assert saved == [picture]
 
+    def test_picture_group_assignment_preserves_ancestors(self, monkeypatch):
+        """Repeated saves retain ancestors added for a selected child group."""
+        picture = Picture(7, 'pic7', '/tmp/pic7.jpg', 'desc')
+        root = Group(1, 'root', '')
+        child = Group(2, 'child', '', parent=root)
+        added = []
+        removed = []
+
+        monkeypatch.setattr(uipictures_module, 'retrieve_groups_for_picture',
+                            lambda _picture: added_groups())
+        monkeypatch.setattr(uipictures_module, 'add_picture_to_group',
+                            lambda group, _picture: added.append(group.key))
+        monkeypatch.setattr(uipictures_module, 'remove_picture_from_group',
+                            lambda group, _picture: removed.append(group.key))
+
+        def added_groups():
+            return [root, child] if added else []
+
+        editor = object.__new__(uipictures_module.PictureMetadataEditor)
+        editor.picture = picture
+        editor.grp_selector = type('Selector', (), {
+            'selected_items': lambda _self: [child]
+        })()
+
+        editor._update_groups()
+        editor._update_groups()
+
+        assert set(added) == {1, 2}
+        assert removed == []
+
+    def test_mass_picture_group_assignment_preserves_ancestors(self, monkeypatch):
+        """Mass assignment does not remove implicit group ancestors."""
+        pictures = [Picture(7, 'pic7', '/tmp/pic7.jpg', 'desc'),
+                    Picture(8, 'pic8', '/tmp/pic8.jpg', 'desc')]
+        root = Group(1, 'root', '')
+        child = Group(2, 'child', '', parent=root)
+        added = []
+        removed = []
+
+        monkeypatch.setattr(uipictures_module, 'add_picture_to_group',
+                            lambda group, picture: added.append(
+                                (group.key, picture.key)))
+        monkeypatch.setattr(uipictures_module, 'remove_picture_from_group',
+                            lambda group, picture: removed.append(
+                                (group.key, picture.key)))
+        monkeypatch.setattr(uipictures_module, 'save_picture',
+                            lambda _picture: None)
+
+        editor = object.__new__(uipictures_module.PictureMetadataEditor)
+        editor.picture = None
+        editor.picture_set = pictures
+        editor._original_common_tags = []
+        editor._original_common_groups = []
+        editor.tag_selector = type('Selector', (), {
+            'selected_items': lambda _self: []
+        })()
+        editor.grp_selector = type('Selector', (), {
+            'selected_items': lambda _self: [child]
+        })()
+
+        editor._save()
+
+        assert set(added) == {(2, 7), (1, 7), (2, 8), (1, 8)}
+        assert removed == []
+
     def test_recalculate_hash_context_menu_entry(self):
         """PictureReferenceTree context menu should include recalculate hash."""
         import tkinter as tk

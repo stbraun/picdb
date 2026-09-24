@@ -55,7 +55,8 @@ except ImportError:
     PSDImage = None
 
 from .commons import get_resource_path
-from .groupservices import retrieve_groups_for_picture, save_group
+from .groupservices import retrieve_groups_for_picture, \
+    add_picture_to_group, remove_picture_from_group, save_group
 from .persistence import DuplicateException, DBParameters, Persistence
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
@@ -1057,11 +1058,23 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         self._save()
         return "break"
 
+    @staticmethod
+    def _expand_group_ancestors(groups):
+        """Return selected groups together with their ancestor chains."""
+        expanded = set()
+        for group in groups:
+            current_group = group
+            while current_group is not None:
+                expanded.add(current_group)
+                current_group = current_group.parent
+        return expanded
+
     def _save(self):
         """Save current picture or picture set."""
         if self.is_mass_assignment():
             selected_tags = self.tag_selector.selected_items()
-            selected_groups = self.grp_selector.selected_items()
+            selected_groups = self._expand_group_ancestors(
+                self.grp_selector.selected_items())
             tags_to_add = [tag for tag in selected_tags
                            if tag not in self._original_common_tags]
             tags_to_remove = [tag for tag in self._original_common_tags
@@ -1079,13 +1092,11 @@ class PictureMetadataEditor(ttk.Frame, Observable):
                 for tag in tags_to_remove:
                     pic.remove_tag(tag)
                 for group_ in groups_to_add:
-                    group_.assign_picture(pic)
+                    add_picture_to_group(group_, pic)
                 save_picture(pic)
             for group_ in groups_to_remove:
                 for pic in self.picture_set:
-                    group_.remove_picture(pic)
-            for group_ in groups_to_add + groups_to_remove:
-                save_group(group_)
+                    remove_picture_from_group(group_, pic)
         else:
             self.picture = self.editor.picture
             if self.picture.key is None:
@@ -1103,15 +1114,14 @@ class PictureMetadataEditor(ttk.Frame, Observable):
         """Remove or add picture from groups according to changes made
         during editing."""
         saved_groups = set(retrieve_groups_for_picture(self.picture))
-        edt_groups = set(self.grp_selector.selected_items())
+        edt_groups = self._expand_group_ancestors(
+            self.grp_selector.selected_items())
         groups_to_add = edt_groups.difference(saved_groups)
         groups_to_remove = saved_groups.difference(edt_groups)
         for grp in groups_to_add:
-            grp.assign_picture(self.picture)
-            save_group(grp)
+            add_picture_to_group(grp, self.picture)
         for grp in groups_to_remove:
-            grp.remove_picture(self.picture)
-            save_group(grp)
+            remove_picture_from_group(grp, self.picture)
 
     def load_picture(self, picture_):
         """Load picture into editor.

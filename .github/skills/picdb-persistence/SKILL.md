@@ -48,8 +48,8 @@ Pass pre-fetched batches directly into `_create_picture(..., tags=tags)` or `_cr
   rows when a parent is already linked directly or through another child tag.
 - Removing an explicit leaf tag removes its hierarchy-only ancestors only up
   to the first ancestor that still has another assigned sibling branch.
-  Removing a parent tag removes its selected descendant subtree.
-- Assigning a picture to a group implies its complete parent chain. Persist
+  Removing a ancestor tag removes its selected descendant subtree.
+- Assigning a picture to a group implies its complete ancestor chain. Persist
   the selected group and every ancestor through the root in `picture2group`.
 - Removing a picture from a group also removes it from that group's complete
   descendant subtree. Remove ancestor memberships only while no remaining
