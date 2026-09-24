@@ -181,6 +181,7 @@ class PictureManagement(ttk.Frame):
         self._canvas_height = 1000
         # Currently edited picture
         self.current_picture = None
+        self._last_find_new_pictures_folder = None
         # Currently displayed image. Only required to hold a reference to
         # the object.
         self.image = None
@@ -371,9 +372,14 @@ class PictureManagement(ttk.Frame):
         The number of imports is capped by the "Max. number of records"
         filter field.
         """
-        folder = filedialog.askdirectory(title='Select folder to search')
+        dialog_options = {'title': 'Select folder to search'}
+        if self._last_find_new_pictures_folder and os.path.isdir(
+                self._last_find_new_pictures_folder):
+            dialog_options['initialdir'] = self._last_find_new_pictures_folder
+        folder = filedialog.askdirectory(**dialog_options)
         if not folder:
             return
+        self._last_find_new_pictures_folder = folder
         recursive = messagebox.askyesno(
             title='Search mode',
             message='Search subfolders recursively?')

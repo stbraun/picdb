@@ -60,3 +60,8 @@ user-invocable: true
   filters.
 - Import candidates through `hash_picture()` and `save_picture()` so duplicate
   handling remains consistent with the rest of the application.
+
+### 9. Picture List Ordering
+- Displayed picture list records must be ordered by `path` ascending.
+- Apply the ordering before any record limit so the limit selects the earliest
+  paths consistently.
