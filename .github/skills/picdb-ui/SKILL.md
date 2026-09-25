@@ -58,6 +58,10 @@ user-invocable: true
 - Use `MEDIA_FILE_EXTENSIONS` for supported media types and
   `_scan_folder_for_new_media()` to apply the existing-path and max-records
   filters.
+- `_scan_folder_for_new_media()` collects candidates across the whole scan
+  (all subfolders when recursive) and sorts them by path before applying the
+  max-records limit; never cut off during the directory walk itself, since
+  walk order across subdirectories is not guaranteed to be sorted.
 - Import candidates through `hash_picture()` and `save_picture()` so duplicate
   handling remains consistent with the rest of the application.
 

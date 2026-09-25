@@ -422,6 +422,11 @@ class PictureManagement(ttk.Frame):
     def _scan_folder_for_new_media(folder, recursive, existing_paths, limit):
         """Return up to limit file paths under folder not yet registered.
 
+        Candidates are collected across the whole (sub-)tree first and then
+        sorted by path before the limit is applied, so the limit always
+        selects the earliest paths rather than an arbitrary directory-walk
+        order.
+
         :param folder: folder to search.
         :type folder: str
         :param recursive: search subfolders too if True.
@@ -438,19 +443,16 @@ class PictureManagement(ttk.Frame):
             return new_paths
         if recursive:
             for root, _dirs, files in os.walk(folder):
-                for name in sorted(files):
+                for name in files:
                     if os.path.splitext(name)[1].lower() \
                             not in MEDIA_FILE_EXTENSIONS:
                         continue
                     path = os.path.join(root, name)
                     if path not in existing_paths:
                         new_paths.append(path)
-                        if len(new_paths) >= limit:
-                            return new_paths
         else:
             with os.scandir(folder) as entries:
-                names = sorted(entry.name for entry in entries
-                              if entry.is_file())
+                names = [entry.name for entry in entries if entry.is_file()]
             for name in names:
                 if os.path.splitext(name)[1].lower() \
                         not in MEDIA_FILE_EXTENSIONS:
@@ -458,9 +460,8 @@ class PictureManagement(ttk.Frame):
                 path = os.path.join(folder, name)
                 if path not in existing_paths:
                     new_paths.append(path)
-                    if len(new_paths) >= limit:
-                        return new_paths
-        return new_paths
+        new_paths.sort()
+        return new_paths[:limit]
 
     def find_duplicate_pictures(self):
         """Show and select all pictures sharing a content hash."""

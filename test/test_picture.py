@@ -27,6 +27,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
+import os
 from collections.abc import Iterable
 
 import picdb.uipictures as uipictures_module
@@ -49,6 +50,20 @@ class TestPicture(object):
 
         assert hash_picture(str(picture_path)) == \
             '48551902ce9f7df17880c3ed98a8e6ab3f91675aa0c8c079ba62c68fd5a219a7'
+
+    def test_scan_folder_for_new_media_sorts_across_directories_before_limit(
+            self, monkeypatch):
+        """Limit must select the earliest paths by full path, not walk order."""
+        def fake_walk(_folder):
+            yield ('/root/z_dir', [], ['b.jpg'])
+            yield ('/root/a_dir', [], ['a.jpg'])
+
+        monkeypatch.setattr(uipictures_module.os, 'walk', fake_walk)
+
+        result = uipictures_module.PictureManagement._scan_folder_for_new_media(
+            '/root', True, set(), 1)
+
+        assert result == [os.path.join('/root/a_dir', 'a.jpg')]
 
     def setUp(self):
         """Setup test data."""
