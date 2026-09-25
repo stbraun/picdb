@@ -766,7 +766,7 @@ class PictureFilteredTreeView(FilteredTreeView):
         self.limit_var.set(self.limit_default)
         self.tag_selector.load_items([])
         self.group_selector.load_items([])
-        self.tree.clear()
+        self.load_items()
 
     def refresh_item_in_tree(self, pic):
         """Refresh representation of given picture in tree view."""

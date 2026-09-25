@@ -69,6 +69,10 @@ user-invocable: true
 - Displayed picture list records must be ordered by `path` ascending.
 - Apply the ordering before any record limit so the limit selects the earliest
   paths consistently.
+- `clear_selection()` (reset selection) resets filters and selectors to
+  defaults; it must reload the list (`load_items()`) rather than only
+  clearing the tree, otherwise the picture list appears empty even though
+  the underlying data is unaffected.
 
 ### 10. Hierarchical Assignments
 - Selector results represent explicit assignments; before calculating changes,

@@ -28,6 +28,7 @@
 # THE SOFTWARE.
 
 import os
+import tkinter as tk
 from collections.abc import Iterable
 
 import picdb.uipictures as uipictures_module
@@ -64,6 +65,37 @@ class TestPicture(object):
             '/root', True, set(), 1)
 
         assert result == [os.path.join('/root/a_dir', 'a.jpg')]
+
+    def test_clear_selection_reloads_the_picture_list(self, monkeypatch):
+        """Resetting selection must repopulate the tree, not leave it empty."""
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            view = object.__new__(uipictures_module.PictureFilteredTreeView)
+            view.path_filter_var = tk.StringVar(root)
+            view.description_filter_var = tk.StringVar(root)
+            view.limit_var = tk.IntVar(root)
+            view.limit_default = 500
+            picture = Picture(1, 'pic1', '/tmp/pic1.jpg', '')
+            view.tag_selector = type('Selector', (), {
+                'load_items': lambda self, *_a, **_kw: None
+            })()
+            view.group_selector = type('Selector', (), {
+                'load_items': lambda self, *_a, **_kw: None
+            })()
+            added = []
+            view.tree = type('Tree', (), {
+                'clear': lambda self: added.clear(),
+                'add_item': lambda self, item, sort=True: added.append(item)
+            })()
+            monkeypatch.setattr(view, '_retrieve_items',
+                                lambda: [picture])
+
+            view.clear_selection()
+
+            assert added == [picture]
+        finally:
+            root.destroy()
 
     def setUp(self):
         """Setup test data."""
