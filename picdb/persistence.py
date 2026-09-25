@@ -293,6 +293,7 @@ class Persistence:
                 'WHERE picture=$1 AND "group"=$2)')
         for group_key in self._ancestor_keys(group_):
             self.execute_sql(stmt, picture.key, group_key)
+            _GROUP_CACHE.remove(group_key)
 
     def remove_picture_from_group(self, picture, group):
         """Remove a picture from a group, its descendants, and unused parents.
@@ -312,6 +313,7 @@ class Persistence:
         stmt = 'DELETE FROM picture2group WHERE picture=$1 AND "group"=$2'
         for group_key in group_keys:
             self.execute_sql(stmt, picture.key, group_key)
+            _GROUP_CACHE.remove(group_key)
 
     def add_tag_to_group(self, group_, tag):
         """Add tag to a group.
@@ -327,6 +329,7 @@ class Persistence:
             '(SELECT 1 FROM group2tag WHERE "group"=$1 AND tag=$2)')
         for tag_key in self._ancestor_keys(tag):
             self.execute_sql(stmt, group_.key, tag_key)
+        _GROUP_CACHE.remove(group_.key)
 
     def remove_tag_from_group(self, group_, tag):
         """Remove tag from a group.
@@ -345,6 +348,7 @@ class Persistence:
         stmt = 'DELETE FROM group2tag WHERE "group"=$1 AND tag=$2'
         for tag_key in tag_keys:
             self.execute_sql(stmt, group_.key, tag_key)
+        _GROUP_CACHE.remove(group_.key)
 
     def retrieve_tags_for_group(self, group_):
         """Retrieve tags assigned to given group.
@@ -700,6 +704,7 @@ class Persistence:
             tag_keys.add(current_tag.key)
             self.execute_sql(stmt, picture.key, current_tag.key)
             current_tag = current_tag.parent
+        _PICTURE_CACHE.remove(picture.key)
 
     def remove_tag_from_picture(self, picture, tag):
         """Remove a tag, its descendants, and unused ancestors from a picture.
@@ -719,6 +724,7 @@ class Persistence:
         stmt = 'DELETE FROM picture2tag WHERE picture=$1 AND tag=$2'
         for tag_key in tag_keys:
             self.execute_sql(stmt, picture.key, tag_key)
+        _PICTURE_CACHE.remove(picture.key)
 
     def retrieve_picture_by_key(self, key):
         """Retrieve picture by key.

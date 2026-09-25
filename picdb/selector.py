@@ -280,6 +280,7 @@ class Selector(ttk.LabelFrame, Observable):
     def clear(self):
         """Clear selector."""
         self._selected_keys.clear()
+        self._excluded_keys.clear()
         self.left.clear()
         self.right.clear()
         if self.allow_exclude:

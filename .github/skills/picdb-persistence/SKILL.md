@@ -35,6 +35,15 @@ Pass pre-fetched batches directly into `_create_picture(..., tags=tags)` or `_cr
 ### 2. Cache Synchronization
 - `_PICTURE_CACHE`, `_GROUP_CACHE`, `_TAG_CACHE` (`picdb/cache.py` LRUCache instances).
 - When mutating or deleting records (`update_picture`, `delete_picture`, etc.), always invalidate/remove the entry from the corresponding LRU cache.
+- This also applies to relationship-mutating methods that change a cached
+  entity's assigned tags/pictures/groups without a full row update:
+  `add_tag_to_picture`/`remove_tag_from_picture` must invalidate
+  `_PICTURE_CACHE` for the picture; `add_picture_to_group`/
+  `remove_picture_from_group` must invalidate `_GROUP_CACHE` for every
+  affected group key (the group and its ancestors); `add_tag_to_group`/
+  `remove_tag_from_group` must invalidate `_GROUP_CACHE` for the group.
+  Skipping this leaves stale cached tags/pictures on an entity until the
+  cache is cleared or evicted, even though the join tables are correct.
 - Call `.clear()` on caches when the persistence connection is reset or reinitialized.
 
 ### 3. Tag and Group Assignment Rules

@@ -216,6 +216,73 @@ class TestPersistence(object):
 
         assert get_db().retrieve_tags_for_group(group1) == []
 
+    def test_add_tag_to_picture_invalidates_picture_cache(self):
+        picture = self._new_pic_p()
+        tag = self._new_tag_p()
+        # Prime the cache with the picture before it has any tags.
+        get_db().retrieve_picture_by_key(picture.key)
+
+        get_db().add_tag_to_picture(picture, tag)
+
+        cached = get_db().retrieve_picture_by_key(picture.key)
+        assert tag.key in {t.key for t in cached.tags}
+
+    def test_remove_tag_from_picture_invalidates_picture_cache(self):
+        picture = self._new_pic_p()
+        tag = self._new_tag_p()
+        get_db().add_tag_to_picture(picture, tag)
+        # Prime the cache with the picture while it still has the tag.
+        get_db().retrieve_picture_by_key(picture.key)
+
+        get_db().remove_tag_from_picture(picture, tag)
+
+        cached = get_db().retrieve_picture_by_key(picture.key)
+        assert tag.key not in {t.key for t in cached.tags}
+
+    def test_add_picture_to_group_invalidates_group_cache(self):
+        group = self._new_grp_p()
+        picture = self._new_pic_p()
+        # Prime the cache with the group before the picture is assigned.
+        get_db().retrieve_group_by_key(group.key)
+
+        get_db().add_picture_to_group(picture, group)
+
+        cached = get_db().retrieve_group_by_key(group.key)
+        assert picture.key in {p.key for p in cached.pictures}
+
+    def test_remove_picture_from_group_invalidates_group_cache(self):
+        group = self._new_grp_p()
+        picture = self._new_pic_p()
+        get_db().add_picture_to_group(picture, group)
+        # Prime the cache with the group while the picture is still assigned.
+        get_db().retrieve_group_by_key(group.key)
+
+        get_db().remove_picture_from_group(picture, group)
+
+        cached = get_db().retrieve_group_by_key(group.key)
+        assert picture.key not in {p.key for p in cached.pictures}
+
+    def test_add_tag_to_group_invalidates_group_cache(self):
+        group = self._new_grp_p()
+        tag = self._new_tag_p()
+        get_db().retrieve_group_by_key(group.key)
+
+        get_db().add_tag_to_group(group, tag)
+
+        cached = get_db().retrieve_group_by_key(group.key)
+        assert tag.key in {t.key for t in cached.tags}
+
+    def test_remove_tag_from_group_invalidates_group_cache(self):
+        group = self._new_grp_p()
+        tag = self._new_tag_p()
+        get_db().add_tag_to_group(group, tag)
+        get_db().retrieve_group_by_key(group.key)
+
+        get_db().remove_tag_from_group(group, tag)
+
+        cached = get_db().retrieve_group_by_key(group.key)
+        assert tag.key not in {t.key for t in cached.tags}
+
     def test_group_save_preserves_tag_ancestor_chain(self):
         group1 = self._new_grp_p()
         root_tag = self._new_tag_p()
