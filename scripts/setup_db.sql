@@ -127,7 +127,13 @@ CREATE TABLE public.picture2group
 (
   picture integer NOT NULL,
   "group" integer NOT NULL,
-  CONSTRAINT p2g_primary_key PRIMARY KEY (picture, "group")
+  CONSTRAINT p2g_primary_key PRIMARY KEY (picture, "group"),
+  CONSTRAINT p2g_picture_fk FOREIGN KEY (picture)
+  REFERENCES public.pictures (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE,
+  CONSTRAINT p2g_group_fk FOREIGN KEY ("group")
+  REFERENCES public.groups (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
 )
   WITH (
   OIDS=FALSE
@@ -167,7 +173,13 @@ CREATE TABLE public.picture2tag
 (
   picture integer NOT NULL,
   tag integer NOT NULL,
-  CONSTRAINT p2t_primary_key PRIMARY KEY (picture, tag)
+  CONSTRAINT p2t_primary_key PRIMARY KEY (picture, tag),
+  CONSTRAINT p2t_picture_fk FOREIGN KEY (picture)
+  REFERENCES public.pictures (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE,
+  CONSTRAINT p2t_tag_fk FOREIGN KEY (tag)
+  REFERENCES public.tags (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
 )
   WITH (
   OIDS=FALSE

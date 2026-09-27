@@ -4,6 +4,7 @@ This document describes the PicDB database model and provides a Mermaid ER diagr
 
 Background
 - The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, and the association tables `picture2tag`, `picture2group`, `group2tag`.
+- All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
 ER diagram (Mermaid)
 
