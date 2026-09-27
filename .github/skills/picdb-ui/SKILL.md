@@ -70,9 +70,10 @@ user-invocable: true
 - Apply the ordering before any record limit so the limit selects the earliest
   paths consistently.
 - `clear_selection()` (reset selection) resets filters and selectors to
-  defaults; it must reload the list (`load_items()`) rather than only
-  clearing the tree, otherwise the picture list appears empty even though
-  the underlying data is unaffected.
+  defaults and empties the picture list; it must not reload it. The list is
+  only filled by an explicit action ("load pictures", "find ..." functions).
+- "load pictures" (`load_items()`) always replaces the current list with the
+  result of the current selection criteria.
 
 ### 10. Hierarchical Assignments
 - Selector results represent explicit assignments; before calculating changes,

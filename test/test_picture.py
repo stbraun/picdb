@@ -104,34 +104,62 @@ class TestPicture(object):
         assert added == ['/pics/a.jpg', '/pics/z.jpg']
         assert '1 unreadable files skipped' in messages[0]
 
-    def test_clear_selection_reloads_the_picture_list(self, monkeypatch):
-        """Resetting selection must repopulate the tree, not leave it empty."""
+    @staticmethod
+    def _filtered_view(root, shown):
+        """Build a PictureFilteredTreeView with a fake tree backed by shown."""
+        view = object.__new__(uipictures_module.PictureFilteredTreeView)
+        view.path_filter_var = tk.StringVar(root)
+        view.description_filter_var = tk.StringVar(root)
+        view.limit_var = tk.IntVar(root)
+        view.limit_default = 500
+        view.tag_selector = type('Selector', (), {
+            'load_items': lambda self, *_a, **_kw: None
+        })()
+        view.group_selector = type('Selector', (), {
+            'load_items': lambda self, *_a, **_kw: None
+        })()
+        view.tree = type('Tree', (), {
+            'clear': lambda self: shown.clear(),
+            'add_item': lambda self, item, sort=True: shown.append(item)
+        })()
+        return view
+
+    def test_clear_selection_empties_the_picture_list(self, monkeypatch):
+        """Resetting selection must leave the list empty, not reload it."""
         root = tk.Tk()
         root.withdraw()
         try:
-            view = object.__new__(uipictures_module.PictureFilteredTreeView)
-            view.path_filter_var = tk.StringVar(root)
-            view.description_filter_var = tk.StringVar(root)
-            view.limit_var = tk.IntVar(root)
-            view.limit_default = 500
-            picture = Picture(1, 'pic1', '/tmp/pic1.jpg', '')
-            view.tag_selector = type('Selector', (), {
-                'load_items': lambda self, *_a, **_kw: None
-            })()
-            view.group_selector = type('Selector', (), {
-                'load_items': lambda self, *_a, **_kw: None
-            })()
-            added = []
-            view.tree = type('Tree', (), {
-                'clear': lambda self: added.clear(),
-                'add_item': lambda self, item, sort=True: added.append(item)
-            })()
-            monkeypatch.setattr(view, '_retrieve_items',
-                                lambda: [picture])
+            shown = [Picture(1, 'pic1', '/tmp/pic1.jpg', '')]
+            view = self._filtered_view(root, shown)
+            view.path_filter_var.set('/tmp/other%')
+
+            def unexpected_retrieve():
+                raise AssertionError('reset must not query pictures')
+
+            monkeypatch.setattr(view, '_retrieve_items', unexpected_retrieve)
 
             view.clear_selection()
 
-            assert added == [picture]
+            assert shown == []
+            assert view.path_filter_var.get() == '%'
+            assert view.limit_var.get() == 500
+        finally:
+            root.destroy()
+
+    def test_load_items_replaces_current_list(self, monkeypatch):
+        """Loading with changed criteria replaces the pictures shown."""
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            old = Picture(1, 'old', '/tmp/old.jpg', '')
+            new = Picture(2, 'new', '/tmp/new.jpg', '')
+            shown = [old]
+            view = self._filtered_view(root, shown)
+            monkeypatch.setattr(view, '_retrieve_items', lambda: [new])
+
+            view.load_items()
+
+            assert shown == [new]
         finally:
             root.destroy()
 

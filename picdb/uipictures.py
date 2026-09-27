@@ -772,12 +772,17 @@ class PictureFilteredTreeView(FilteredTreeView):
                                        self.group_selector.excluded_items())
 
     def clear_selection(self):
-        """Clear current selection and reset filters to default."""
+        """Clear current selection, reset filters to default and empty the
+        picture list.
+
+        The list is only filled again by an explicit action such as
+        "load pictures".
+        """
         self._set_default_filters()
         self.limit_var.set(self.limit_default)
         self.tag_selector.load_items([])
         self.group_selector.load_items([])
-        self.load_items()
+        self.tree.clear()
 
     def refresh_item_in_tree(self, pic):
         """Refresh representation of given picture in tree view."""
