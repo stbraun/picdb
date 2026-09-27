@@ -56,7 +56,7 @@ except ImportError:
 
 from .commons import get_resource_path
 from .groupservices import retrieve_groups_for_picture, \
-    add_picture_to_group, remove_picture_from_group, save_group
+    add_picture_to_group, remove_picture_from_group
 from .persistence import DuplicateException, DBParameters, Persistence
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
@@ -397,9 +397,17 @@ class PictureManagement(ttk.Frame):
             return
         import_counter = 0
         duplicate_counter = 0
+        unreadable_counter = 0
         for path in new_paths:
+            try:
+                hash_value = hash_picture(path)
+            except OSError as exc:
+                unreadable_counter += 1
+                self.logger.warning('Unreadable file not imported: %s (%s)',
+                                    path, exc)
+                continue
             picture = Picture(None, os.path.basename(path), path, "",
-                              hash_value=hash_picture(path))
+                              hash_value=hash_value)
             try:
                 save_picture(picture)
             except DuplicateException:
@@ -413,6 +421,9 @@ class PictureManagement(ttk.Frame):
         message = msg_tmpl.format(
             import_counter if import_counter > 0 else 'No',
             duplicate_counter if duplicate_counter > 0 else 'No')
+        if unreadable_counter > 0:
+            message += '\n{} unreadable files skipped (see log).'.format(
+                unreadable_counter)
         if len(new_paths) >= limit:
             message += '\nLimit of {} reached; more files may exist.'.format(
                 limit)
@@ -833,10 +844,6 @@ class PictureReferenceTree(PicTreeView):
         :type delete_file: bool
         """
         for pic in items:
-            groups = retrieve_groups_for_picture(pic)
-            for group_ in groups:
-                group_.remove_picture(pic)
-                save_group(group_)
             delete_picture(pic, delete_file=delete_file)
 
     def _show_selected_pic_in_external_viewer(self):

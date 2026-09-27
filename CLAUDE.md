@@ -28,7 +28,7 @@ Picture discovery/import
    `save_picture()`.
 - The filter pane's max-records value limits discovered candidates. Supported
    extensions are `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`, `.tif`, `.tiff`,
-   `.webp`, `.heic`, `.heif`, `.psd`, and `.psb`.
+   `.webp`, `.heic`, `.heif`, `.psd`, `.psb`, `.mp4`, `.mpg`, and `.mov`.
 
 Configuration
 - App config: `picdb/resources/config_app.yaml`
@@ -56,10 +56,10 @@ Tests
 - Use Pipenv to install dependencies and run tests:
 
    pipenv install --dev
-   pipenv run pytest -q && psql -U sb -d npix -p 5432 -f test/cleardb.sql
+   pipenv run pytest -q && psql -U sb -d pictest -p 5432 -f test/cleardb.sql
 - When a test run touches the database, always follow it with:
 
-   psql -U sb -d npix -p 5432 -f test/cleardb.sql
+   psql -U sb -d pictest -p 5432 -f test/cleardb.sql
 
   The cleanup script removes `UT_*` fixtures from the join tables and then removes the generated `tags`, `pictures`, and `groups` rows so database-backed tests stay hermetic.
 - Tests live under `test/`. Run an individual test file with:

@@ -66,6 +66,44 @@ class TestPicture(object):
 
         assert result == [os.path.join('/root/a_dir', 'a.jpg')]
 
+    def test_find_new_pictures_skips_unreadable_files(self, monkeypatch):
+        """An unreadable file must not abort the import of the others."""
+        management = object.__new__(uipictures_module.PictureManagement)
+        management._last_find_new_pictures_folder = None
+        management.logger = uipictures_module.logging.getLogger('test')
+        added = []
+        management.filter_tree = type('FilterTree', (), {
+            'limit_var': type('Var', (), {'get': lambda self: 10})(),
+            'add_item_to_tree': lambda self, pic: added.append(pic.path),
+        })()
+
+        def fake_hash(path):
+            if path == '/pics/locked.jpg':
+                raise PermissionError('denied')
+            return 'hash-' + path
+
+        messages = []
+        monkeypatch.setattr(uipictures_module.filedialog, 'askdirectory',
+                            lambda **_kw: '/pics')
+        monkeypatch.setattr(uipictures_module.messagebox, 'askyesno',
+                            lambda **_kw: False)
+        monkeypatch.setattr(uipictures_module.messagebox, 'showinfo',
+                            lambda **kw: messages.append(kw['message']))
+        monkeypatch.setattr(uipictures_module, 'retrieve_all_picture_paths',
+                            set)
+        monkeypatch.setattr(
+            uipictures_module.PictureManagement, '_scan_folder_for_new_media',
+            staticmethod(lambda *_a: ['/pics/a.jpg', '/pics/locked.jpg',
+                                      '/pics/z.jpg']))
+        monkeypatch.setattr(uipictures_module, 'hash_picture', fake_hash)
+        monkeypatch.setattr(uipictures_module, 'save_picture',
+                            lambda pic: None)
+
+        management.find_new_pictures()
+
+        assert added == ['/pics/a.jpg', '/pics/z.jpg']
+        assert '1 unreadable files skipped' in messages[0]
+
     def test_clear_selection_reloads_the_picture_list(self, monkeypatch):
         """Resetting selection must repopulate the tree, not leave it empty."""
         root = tk.Tk()
@@ -103,6 +141,12 @@ class TestPicture(object):
         pic2 = Picture(2, 'pic2', '/com/stbraun/pic2.jpg', 'Picture 2')
         tag1 = Tag(1, 'tag1', 'Tag 1', None)
         tag2 = Tag(2, 'tag2', 'Tag 2', None)
+
+    def test_compare_with_none(self):
+        """Comparing a picture with None or another type must not crash."""
+        pic1 = Picture(1, 'pic1', '/com/stbraun/pic1.jpg', 'Picture 1')
+        assert (pic1 == None) is False
+        assert pic1 != 'pic1'
 
     def test_is_iterable(self):
         """Instances of Picture shall be iterable."""
@@ -199,22 +243,12 @@ class TestPicture(object):
         assert [pic2] == retrieve_missing_pictures([pic1, pic2])
 
     def test_delete_items_without_groups_deletes_picture(self, monkeypatch):
-        """Pictures should be deleted even when not assigned to groups."""
+        """Deleting from the tree delegates to delete_picture."""
         deleted = []
-
-        def fake_retrieve_groups_for_picture(_picture):
-            return []
-
-        def fake_save_group(_group):
-            raise AssertionError('save_group should not be called')
 
         def fake_delete_picture(picture, delete_file=False):
             deleted.append((picture, delete_file))
 
-        monkeypatch.setattr(uipictures_module,
-                            'retrieve_groups_for_picture',
-                            fake_retrieve_groups_for_picture)
-        monkeypatch.setattr(uipictures_module, 'save_group', fake_save_group)
         monkeypatch.setattr(uipictures_module, 'delete_picture',
                             fake_delete_picture)
 
@@ -229,19 +263,9 @@ class TestPicture(object):
         """Picture-tree deletion can request an optional filesystem delete."""
         deleted = []
 
-        def fake_retrieve_groups_for_picture(_picture):
-            return []
-
-        def fake_save_group(_group):
-            raise AssertionError('save_group should not be called')
-
         def fake_delete_picture(picture, delete_file=False):
             deleted.append((picture, delete_file))
 
-        monkeypatch.setattr(uipictures_module,
-                            'retrieve_groups_for_picture',
-                            fake_retrieve_groups_for_picture)
-        monkeypatch.setattr(uipictures_module, 'save_group', fake_save_group)
         monkeypatch.setattr(uipictures_module, 'delete_picture',
                             fake_delete_picture)
 

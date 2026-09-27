@@ -31,7 +31,6 @@ Persistence.
 
 import logging
 from collections import defaultdict
-from tkinter import messagebox
 
 import postgresql.driver.dbapi20 as dbapi
 from postgresql.exceptions import UniqueError
@@ -52,6 +51,10 @@ _DB = None
 
 class UnknownEntityException(Exception):
     """Raised if requested entity does not exist."""
+
+
+class HasChildrenException(Exception):
+    """Raised if an entity with children shall be deleted."""
 
 
 class DuplicateException(Exception):
@@ -156,21 +159,35 @@ class Persistence:
         self.logger.debug('database connection closed.')
 
     def execute_sql(self, stmt_, *args):
-        """Execute the given SQL statement with arguments."""
+        """Execute the given SQL statement with arguments in its own
+        transaction.
+
+        Errors are rolled back and re-raised; reporting them is up to the
+        caller (the UI installs a global Tk error handler).
+        """
+        return self.execute_in_transaction([(stmt_, args)])[0]
+
+    def execute_in_transaction(self, statements):
+        """Execute several SQL statements atomically.
+
+        :param statements: pairs of SQL statement and argument tuple.
+        :type statements: [(str, tuple)]
+        :return: results of the statements in given order.
+        :rtype: list
+        """
         try:
-            stmt = self.conn.prepare(stmt_)
-            result = stmt(*args)
+            results = [self.conn.prepare(stmt)(*args)
+                       for stmt, args in statements]
             self.conn.commit()
-            return result
-        except UniqueError as uq_err:
+            return results
+        except UniqueError:
             self.conn.rollback()
-            self.logger.debug('duplicate: %s', stmt_)
-            raise uq_err
-        except Exception as exc:  # noqa
+            self.logger.debug('duplicate: %s', statements)
+            raise
+        except Exception:
             self.conn.rollback()
-            messagebox.showerror(title='Database Error',
-                                 message='{}'.format(exc))
-            return False
+            self.logger.exception('database error: %s', statements)
+            raise
 
     # -------- group related
 
@@ -186,7 +203,7 @@ class Persistence:
         parent = group.parent.key if group.parent is not None else None
         try:
             result = self.execute_sql(stmt, group.name, group.description, parent)
-            if result is not False and len(result) > 0:
+            if result:
                 group.key = result[0][0]
         except UniqueError as uq_err:
             raise DuplicateException(group, uq_err)
@@ -205,13 +222,21 @@ class Persistence:
         _GROUP_CACHE.remove(series.key)
 
     def delete_group(self, group_):
-        """Delete group and picture and tag assignments."""
+        """Delete group and picture and tag assignments.
+
+        :raises HasChildrenException: if the group still has child groups.
+        """
+        stmt_children = 'SELECT count(*) FROM groups WHERE parent=$1'
+        if self.conn.prepare(stmt_children).first(group_.key):
+            raise HasChildrenException(
+                'Group "{}" has child groups. Delete or unlink them '
+                'first.'.format(group_.name))
         stmt_pics = """DELETE FROM picture2group WHERE "group"=$1"""
         stmt_tags = """DELETE FROM group2tag WHERE "group"=$1"""
         stmt_grp = "DELETE FROM groups WHERE id=$1"
-        self.execute_sql(stmt_pics, group_.key)
-        self.execute_sql(stmt_tags, group_.key)
-        self.execute_sql(stmt_grp, group_.key)
+        self.execute_in_transaction([(stmt_pics, (group_.key,)),
+                                     (stmt_tags, (group_.key,)),
+                                     (stmt_grp, (group_.key,))])
         _GROUP_CACHE.remove(group_.key)
 
     @staticmethod
@@ -399,7 +424,7 @@ class Persistence:
                'FROM groups WHERE "id"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(key)
-        if result is None:
+        if not result:
             return None
         row = result[0]
         return self._create_group(*(list(row)))
@@ -659,7 +684,7 @@ class Persistence:
             result = self.execute_sql(stmt, picture.name,
                                      picture.path, picture.description,
                                      picture.hash)
-            if result is not False and len(result) > 0:
+            if result:
                 picture.key = result[0][0]
         except UniqueError as uq_err:
             raise DuplicateException(picture, uq_err)
@@ -677,13 +702,21 @@ class Persistence:
         _PICTURE_CACHE.remove(picture.key)
 
     def delete_picture(self, picture):
-        """Delete given picture. Does also remove tag assignments."""
+        """Delete given picture together with its tag and group
+        assignments."""
         self.logger.debug("delete_picture(%s)", str(picture))
         stmt_tags = "DELETE FROM picture2tag WHERE picture=$1"
+        stmt_groups = 'DELETE FROM picture2group WHERE picture=$1 ' \
+                      'RETURNING "group"'
         stmt_pic = "DELETE FROM pictures WHERE id=$1"
-        self.execute_sql(stmt_tags, picture.key)
-        self.execute_sql(stmt_pic, picture.key)
+        _, group_rows, _ = self.execute_in_transaction(
+            [(stmt_tags, (picture.key,)),
+             (stmt_groups, (picture.key,)),
+             (stmt_pic, (picture.key,))])
         _PICTURE_CACHE.remove(picture.key)
+        # Cached groups hold the deleted picture in their picture list.
+        for (group_key,) in group_rows:
+            _GROUP_CACHE.remove(group_key)
 
     def add_tag_to_picture(self, picture, tag):
         """Add a tag and its ancestors to a picture.
@@ -741,7 +774,7 @@ class Persistence:
                'FROM pictures WHERE "id"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(key)
-        if result is None:
+        if not result:
             return None
         row = result[0]
         return self._create_picture(*(list(row)))
@@ -759,7 +792,7 @@ class Persistence:
                'FROM pictures WHERE "path"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(path)
-        if result is None:
+        if not result:
             return None
         row = result[0]
         return self._create_picture(*(list(row)))
@@ -1009,7 +1042,7 @@ class Persistence:
         parent = tag.parent.key if tag.parent is not None else None
         try:
             result = self.execute_sql(stmt, tag.name, tag.description, parent)
-            if result is not False and len(result) > 0:
+            if result:
                 tag.key = result[0][0]
         except UniqueError as uq_err:
             raise DuplicateException(tag, uq_err)
@@ -1030,9 +1063,8 @@ class Persistence:
         """Delete given tag and all its assignments."""
         self.logger.debug("delete_tag(%s)", repr(tag_))
         stmt = "DELETE FROM tags WHERE id=$1"
-        result = self.execute_sql(stmt, tag_.key)
-        if result is not False:
-            _TAG_CACHE.remove(tag_.key)
+        self.execute_sql(stmt, tag_.key)
+        _TAG_CACHE.remove(tag_.key)
 
     def number_of_tags(self):
         """Provide number of tags currently in database."""
@@ -1065,7 +1097,7 @@ class Persistence:
                'FROM tags WHERE "identifier"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(name)
-        if result is None:
+        if not result:
             return None
         return self._create_tag(*(list(result[0])))
 
@@ -1103,7 +1135,7 @@ class Persistence:
                '"id"=$1'
         stmt_ = self.conn.prepare(stmt)
         result = stmt_(key)
-        if result is None:
+        if not result:
             return None
         row = result[0]
         return self._create_tag(*(list(row)))

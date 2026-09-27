@@ -6,7 +6,7 @@
 
 ## Testing & Database
 - Run tests via `pipenv run pytest -q`.
-- Follow database tests with cleanup: `psql -U sb -d npix -p 5432 -f test/cleardb.sql`.
+- Follow database tests with cleanup: `psql -U sb -d pictest -p 5432 -f test/cleardb.sql`.
 - Prefix test fixtures with `UT_`.
 - See skill `picdb-testing` for testing details.
 

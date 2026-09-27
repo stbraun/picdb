@@ -47,14 +47,19 @@ class Entity:
         return self.__str__()
 
     def __eq__(self, other):
-        if other is None:
+        # Identity is the database key: identifiers are only unique among
+        # siblings, so two tags/groups may share a name under different
+        # parents. Unsaved entities (key None) are only equal to themselves.
+        if not isinstance(other, Entity) or type(self) is not type(other):
             return False
-        if not hasattr(other, 'name'):
-            return False
-        return self.name == other.name
+        if self.key is None or other.key is None:
+            return self is other
+        return self.key == other.key
 
     def __lt__(self, other):
         return self.name < other.name
 
     def __hash__(self):
-        return hash(self.name)
+        if self.key is None:
+            return id(self)
+        return hash((type(self).__name__, self.key))

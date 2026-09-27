@@ -84,25 +84,28 @@ def _update_picture(picture):
 
 
 def delete_picture(picture, delete_file=False):
-    """Delete picture and tag assignments.
+    """Delete picture and its tag and group assignments.
 
     :param picture: picture to delete
     :type picture: Picture
     :param delete_file: remove the referenced file from the filesystem.
     :type delete_file: bool
     """
+    path = picture.path
     if delete_file:
-        path = picture.path
         if path.startswith('file://'):
             parsed = urlparse(path)
             path = unquote(parsed.path)
         if path.startswith(('http://', 'https://', 'ftp://')):
             raise ValueError('Cannot delete a remote file reference.')
-        if os.path.exists(path):
-            os.remove(path)
 
     database = get_db()
     database.delete_picture(picture)
+
+    # Remove the file only once the record is gone, so a failed database
+    # delete never leaves a reference to a missing file.
+    if delete_file and os.path.exists(path):
+        os.remove(path)
 
 
 def retrieve_picture_by_key(key):

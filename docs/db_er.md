@@ -102,7 +102,7 @@ Notes
 - Database-backed tests should always be followed by:
 
   ```bash
-  psql -U sb -d npix -p 5432 -f test/cleardb.sql
+  psql -U sb -d pictest -p 5432 -f test/cleardb.sql
   ```
 
   The cleanup script removes `UT_*` fixture rows from the `picture2tag`, `picture2group`, and `group2tag` association tables before deleting the generated `tags`, `pictures`, and `groups` rows so the test database remains hermetic.

@@ -118,7 +118,7 @@ Options supported by `assign_pictures.py`:
 - Database-backed tests must be followed by:
 
   ```bash
-  psql -U sb -d npix -p 5432 -f test/cleardb.sql
+  psql -U sb -d pictest -p 5432 -f test/cleardb.sql
   ```
 
   The cleanup script removes `UT_*` fixtures from the join tables first, then deletes the generated `tags`, `pictures`, and `groups` rows so the schema stays hermetic after database tests.

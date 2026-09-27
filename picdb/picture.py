@@ -85,6 +85,8 @@ class Picture(Entity):
         return self.__str__()
 
     def __eq__(self, other):
+        if not isinstance(other, Picture):
+            return False
         return self.path == other.path
 
     def __lt__(self, other):

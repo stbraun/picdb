@@ -31,7 +31,10 @@ import datetime
 import subprocess
 from pathlib import Path
 
-from picdb.persistence import create_db, DBParameters, get_db
+import pytest
+
+from picdb.persistence import create_db, DBParameters, get_db, \
+    HasChildrenException
 from picdb.tag import Tag
 from picdb.picture import Picture
 from picdb.group import Group
@@ -44,7 +47,7 @@ P_TAG = 'UT_T_'
 P_PIC = 'UT_P_'
 P_GRP = 'UT_G_'
 
-create_db(DBParameters('npix', 'sb', 'sb', '5432'))
+create_db(DBParameters('pictest', 'sb', 'sb', '5432'))
 
 
 class TestPersistence(object):
@@ -55,7 +58,7 @@ class TestPersistence(object):
         repo_root = Path(__file__).resolve().parents[1]
         cleanup_script = repo_root / 'test' / 'cleardb.sql'
         subprocess.run(
-            ['psql', '-U', 'sb', '-d', 'npix', '-p', '5432', '-f',
+            ['psql', '-U', 'sb', '-d', 'pictest', '-p', '5432', '-f',
              str(cleanup_script)],
             cwd=str(repo_root),
             check=False,
@@ -63,6 +66,31 @@ class TestPersistence(object):
             stderr=subprocess.PIPE,
             text=True,
         )
+
+    def test_delete_picture_removes_group_assignments(self):
+        parent = self._new_grp_p()
+        child = self._new_grp_p(parent=parent)
+        picture = self._new_pic_p()
+        picture_key = picture.key
+        get_db().add_picture_to_group(picture, child)
+        # Prime the group cache while the picture is still assigned.
+        get_db().retrieve_group_by_key(child.key)
+
+        get_db().delete_picture(picture)
+
+        stmt = 'SELECT count(*) FROM picture2group WHERE picture=$1'
+        assert get_db().conn.prepare(stmt).first(picture_key) == 0
+        for group in (parent, child):
+            cached = get_db().retrieve_group_by_key(group.key)
+            assert picture_key not in {p.key for p in cached.pictures}
+
+    def test_lookups_return_none_for_unknown_entities(self):
+        unknown_key = 2 ** 31 - 1
+        assert get_db().retrieve_picture_by_key(unknown_key) is None
+        assert get_db().retrieve_picture_by_path('/no/such/UT_path') is None
+        assert get_db().retrieve_group_by_key(unknown_key) is None
+        assert get_db().retrieve_tag_by_key(unknown_key) is None
+        assert get_db().retrieve_tag_by_name('UT_no_such_tag') is None
 
     def test_add_and_retrieve_by_name_tag(self):
         tag1 = self._new_tag_t()
@@ -282,6 +310,58 @@ class TestPersistence(object):
 
         cached = get_db().retrieve_group_by_key(group.key)
         assert tag.key not in {t.key for t in cached.tags}
+
+    def test_save_picture_switches_between_same_named_sibling_tags(self):
+        """Tags sharing an identifier under different parents are distinct."""
+        parent1 = self._new_tag_p()
+        parent2 = self._new_tag_p()
+        name = self._uq_name(P_TAG)
+        child1 = Tag(None, name, '', parent1)
+        get_db().add_tag(child1)
+        child2 = Tag(None, name, '', parent2)
+        get_db().add_tag(child2)
+        picture = self._new_pic_p()
+
+        picture.tags = [child1]
+        save_picture(picture)
+        picture.tags = [child2]
+        save_picture(picture)
+
+        tags = get_db().retrieve_tags_for_picture(picture)
+        assert {tag.key for tag in tags} == {parent2.key, child2.key}
+
+    def test_delete_group_with_children_keeps_assignments(self):
+        parent = self._new_grp_p()
+        self._new_grp_p(parent=parent)
+        picture = self._new_pic_p()
+        tag = self._new_tag_p()
+        get_db().add_picture_to_group(picture, parent)
+        get_db().add_tag_to_group(parent, tag)
+
+        with pytest.raises(HasChildrenException):
+            get_db().delete_group(parent)
+
+        groups = get_db().retrieve_groups_for_picture(picture)
+        assert parent.key in {group.key for group in groups}
+        tags = get_db().retrieve_tags_for_group(parent)
+        assert tag.key in {tag_.key for tag_ in tags}
+
+    def test_execute_in_transaction_rolls_back_on_error(self):
+        parent = self._new_grp_p()
+        self._new_grp_p(parent=parent)
+        picture = self._new_pic_p()
+        get_db().add_picture_to_group(picture, parent)
+
+        # The second statement violates groups_parent, so the first must
+        # be rolled back as well.
+        with pytest.raises(Exception):
+            get_db().execute_in_transaction([
+                ('DELETE FROM picture2group WHERE "group"=$1', (parent.key,)),
+                ('DELETE FROM groups WHERE id=$1', (parent.key,)),
+            ])
+
+        groups = get_db().retrieve_groups_for_picture(picture)
+        assert parent.key in {group.key for group in groups}
 
     def test_group_save_preserves_tag_ancestor_chain(self):
         group1 = self._new_grp_p()

@@ -373,7 +373,16 @@ class GroupTree(HierarchicalTreeView):
         :param delete_file: unused, groups have no associated files.
         :type delete_file: bool
         """
-        for group_ in items:
+        def depth(group_):
+            level = 0
+            while group_.parent is not None:
+                level += 1
+                group_ = group_.parent
+            return level
+
+        # Delete descendants first so a parent selected together with its
+        # children is childless by the time it is deleted.
+        for group_ in sorted(items, key=depth, reverse=True):
             delete_group(group_)
 
     def _unlink_from_parent(self):

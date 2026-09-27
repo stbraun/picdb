@@ -35,7 +35,7 @@ import functools
 import argparse
 import logging
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 import os
 
 from .log import initialize_logger
@@ -43,7 +43,8 @@ from .uistatus import StatusPanel
 from .uipictures import PictureManagement
 from .uigroups import GroupManagement
 from .uitags import TagManagement
-from .persistence import create_db, DBParameters, clear_caches
+from .persistence import create_db, DBParameters, clear_caches, \
+    DuplicateException
 from .config import get_configuration
 
 
@@ -168,8 +169,26 @@ def traceit(output_file, frame, event, arg):
     return functools.partial(traceit, output_file)
 
 
+def report_callback_exception(exc_type, exc_value, exc_traceback):
+    """Show errors raised in Tk callbacks instead of only printing them.
+
+    The persistence layer rolls back and re-raises database errors; this
+    is where they surface to the user.
+    """
+    logging.getLogger('picdb.ui').error(
+        'Unhandled error in UI callback',
+        exc_info=(exc_type, exc_value, exc_traceback))
+    if isinstance(exc_value, DuplicateException):
+        message = 'An entry with the same identifier already exists: ' \
+                  '{}'.format(exc_value.duplicate)
+    else:
+        message = str(exc_value) or exc_type.__name__
+    messagebox.showerror(title='Error', message=message)
+
+
 def main(args, root):
     """Start application. """
+    root.report_callback_exception = report_callback_exception
     create_db_by_arguments(args)
     root.geometry(args.geometry)
     app = Application(root)

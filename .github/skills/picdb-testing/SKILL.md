@@ -32,7 +32,7 @@ When tests interact with the local PostgreSQL database (e.g. `test_persistence.p
 2. **Database Reset**: Always execute `test/cleardb.sql` after running database-backed tests to prevent dirty state:
 
 ```bash
-pipenv run pytest -q && psql -U sb -d npix -p 5432 -f test/cleardb.sql
+pipenv run pytest -q && psql -U sb -d pictest -p 5432 -f test/cleardb.sql
 ```
 
 The cleanup script removes `UT_*` references from join tables (`picture2tag`, `picture2group`, `group2tag`) first, then deletes `tags`, `pictures`, and `groups` rows.

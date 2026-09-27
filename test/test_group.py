@@ -43,6 +43,23 @@ class TestGroup(object):
         group = Group(1, 'a', 'A')
         assert (group == None) is False
 
+    def test_same_named_siblings_are_distinct(self):
+        """Identifiers are only unique among siblings; equality uses keys."""
+        first = Tag(3, '2020', '', parent=Tag(1, 'vacation', ''))
+        second = Tag(4, '2020', '', parent=Tag(2, 'work', ''))
+        assert first != second
+        assert len({first, second}) == 2
+        assert {second} - {first} == {second}
+
+    def test_equality_uses_key_not_object_identity(self):
+        assert Group(5, 'old', '') == Group(5, 'renamed', '')
+        assert Tag(5, 'x', '') != Group(5, 'x', '')
+
+    def test_unsaved_entities_equal_only_themselves(self):
+        tag = Tag(None, 'x', '')
+        assert tag == tag
+        assert tag != Tag(None, 'x', '')
+
     def setUp(self):
         """Setup test data."""
         self.g = Group(1, 'a', 'A')
