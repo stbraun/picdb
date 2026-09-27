@@ -104,6 +104,21 @@ class TestPicture(object):
         assert added == ['/pics/a.jpg', '/pics/z.jpg']
         assert '1 unreadable files skipped' in messages[0]
 
+    def test_editor_round_trip_keeps_description_unchanged(self):
+        """Reading the editor must not append Tk's trailing newline."""
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            editor = uipictures_module.PictureReferenceEditor(root)
+            for description in ('Sunset', 'line 1\nline 2', ''):
+                picture = Picture(1, 'pic1', '/tmp/pic1.jpg', description)
+                for _ in range(3):
+                    editor.picture = picture
+                    picture = editor.picture
+                assert picture.description == description
+        finally:
+            root.destroy()
+
     @staticmethod
     def _filtered_view(root, shown):
         """Build a PictureFilteredTreeView with a fake tree backed by shown."""

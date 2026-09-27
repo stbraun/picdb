@@ -963,7 +963,8 @@ class PictureReferenceEditor(ttk.LabelFrame):
                 self.picture_.id = None
             self.picture_.name = self.name_var.get()
             self.picture_.path = self.path_var.get()
-            self.picture_.description = self.descr_text.get(1.0, 'end')
+            # 'end' includes the newline Tk always keeps after the text.
+            self.picture_.description = self.descr_text.get(1.0, 'end-1c')
         return self.picture_
 
     @picture.setter
