@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 from picdb.persistence import create_db, DBParameters, get_db, \
-    HasChildrenException
+    HasChildrenException, HierarchyException
 from picdb.tag import Tag
 from picdb.picture import Picture
 from picdb.group import Group
@@ -66,6 +66,89 @@ class TestPersistence(object):
             stderr=subprocess.PIPE,
             text=True,
         )
+
+    def _tag_keys(self, picture):
+        return {tag.key for tag in get_db().retrieve_tags_for_picture(picture)}
+
+    def test_move_tag_updates_picture_and_group_assignments(self):
+        old_parent = self._new_tag_p()
+        new_parent = self._new_tag_p()
+        child = self._new_tag_p(parent=old_parent)
+        grandchild = self._new_tag_p(parent=child)
+        sibling = self._new_tag_p(parent=old_parent)
+        only_child = self._new_pic_p()
+        with_sibling = self._new_pic_p()
+        group = self._new_grp_p()
+        get_db().add_tag_to_picture(only_child, grandchild)
+        get_db().add_tag_to_picture(with_sibling, child)
+        get_db().add_tag_to_picture(with_sibling, sibling)
+        get_db().add_tag_to_group(group, child)
+        # Prime caches so stale tag lists would show up.
+        get_db().retrieve_picture_by_key(only_child.key)
+        get_db().retrieve_group_by_key(group.key)
+
+        child.parent = new_parent
+        get_db().update_tag(child)
+
+        assert self._tag_keys(only_child) == {
+            grandchild.key, child.key, new_parent.key}
+        # old_parent is still required by the sibling branch.
+        assert self._tag_keys(with_sibling) == {
+            child.key, sibling.key, old_parent.key, new_parent.key}
+        assert {t.key for t in get_db().retrieve_tags_for_group(group)} == {
+            child.key, new_parent.key}
+        cached = get_db().retrieve_picture_by_key(only_child.key)
+        assert {t.key for t in cached.tags} == {
+            grandchild.key, child.key, new_parent.key}
+        cached_group = get_db().retrieve_group_by_key(group.key)
+        assert {t.key for t in cached_group.tags} == {
+            child.key, new_parent.key}
+
+    def test_unlink_tag_removes_old_ancestors(self):
+        parent = self._new_tag_p()
+        child = self._new_tag_p(parent=parent)
+        picture = self._new_pic_p()
+        get_db().add_tag_to_picture(picture, child)
+
+        child.parent = None
+        get_db().update_tag(child)
+
+        assert self._tag_keys(picture) == {child.key}
+
+    def test_move_tag_below_own_descendant_is_refused(self):
+        parent = self._new_tag_p()
+        child = self._new_tag_p(parent=parent)
+        picture = self._new_pic_p()
+        get_db().add_tag_to_picture(picture, child)
+
+        parent.parent = child
+        try:
+            with pytest.raises(HierarchyException):
+                get_db().update_tag(parent)
+        finally:
+            parent.parent = None
+
+        stmt = 'SELECT parent FROM tags WHERE id=$1'
+        assert get_db().conn.prepare(stmt).first(parent.key) is None
+        assert self._tag_keys(picture) == {child.key, parent.key}
+
+    def test_move_group_updates_picture_assignments(self):
+        old_parent = self._new_grp_p()
+        new_parent = self._new_grp_p()
+        child = self._new_grp_p(parent=old_parent)
+        picture = self._new_pic_p()
+        get_db().add_picture_to_group(picture, child)
+        get_db().retrieve_group_by_key(old_parent.key)
+
+        child.parent = new_parent
+        get_db().update_group(child)
+
+        groups = get_db().retrieve_groups_for_picture(picture)
+        assert {g.key for g in groups} == {child.key, new_parent.key}
+        cached_old = get_db().retrieve_group_by_key(old_parent.key)
+        assert picture.key not in {p.key for p in cached_old.pictures}
+        cached_new = get_db().retrieve_group_by_key(new_parent.key)
+        assert picture.key in {p.key for p in cached_new.pictures}
 
     def test_delete_picture_removes_group_assignments(self):
         parent = self._new_grp_p()
@@ -433,7 +516,7 @@ class TestPersistence(object):
 
     def _new_tag_p(self, description='', parent=None):
         """Create new persistent tag."""
-        tag = self._new_tag_t()
+        tag = self._new_tag_t(description, parent)
         get_db().add_tag(tag)
         return get_db().retrieve_tag_by_name(tag.name)
 

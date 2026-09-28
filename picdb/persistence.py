@@ -58,6 +58,10 @@ class HasChildrenException(Exception):
     """Raised if an entity with children shall be deleted."""
 
 
+class HierarchyException(Exception):
+    """Raised if a parent change would create a cycle in a hierarchy."""
+
+
 class DuplicateException(Exception):
     """Raised if duplicate objects shall be persisted."""
 
@@ -228,12 +232,17 @@ class Persistence:
         stmt = "UPDATE groups SET identifier=$1, description=$2, " \
                "parent=$3 " \
                "WHERE id=$4"
-        self.execute_sql(stmt, series.name,
-                         series.description,
-                         series.parent.key if series.parent is not None else
-                         None,
-                         series.key)
+        parent = series.parent.key if series.parent is not None else None
+        reparent_stmts, _, ancestor_keys = self._reparent_assignments(
+            series.key, parent, 'groups', 'picture2group', 'picture',
+            '"group"')
+        self.execute_in_transaction(
+            [(stmt, (series.name, series.description, parent, series.key))]
+            + reparent_stmts)
         _GROUP_CACHE.remove(series.key)
+        # Old and new ancestors gained or lost pictures.
+        for group_key in ancestor_keys:
+            _GROUP_CACHE.remove(group_key)
 
     def delete_group(self, group_):
         """Delete group and picture and tag assignments.
@@ -315,6 +324,90 @@ class Persistence:
             keys_to_remove.add(parent_key)
             current_key = parent_key
         return keys_to_remove.intersection(assigned_keys)
+
+    @staticmethod
+    def _ancestor_chain(key, parent_keys):
+        """Return key and its ancestors, nearest first, without cycles."""
+        chain = []
+        while key is not None and key not in chain:
+            chain.append(key)
+            key = parent_keys.get(key)
+        return chain
+
+    def _reparent_assignments(self, key, new_parent_key, table, join_table,
+                              owner_col, member_col):
+        """Build statements keeping join_table consistent with a parent change.
+
+        Assignments imply the complete ancestor chain, so when the entity
+        ``key`` of the hierarchical ``table`` moves to ``new_parent_key``,
+        every owner assigned to it gains the new ancestors, and old ancestors
+        are removed unless another assignment of that owner still requires
+        them (same rule as removing an assignment).
+
+        :return: statements to execute together with the parent update, the
+            affected owner keys, and the old and new ancestor keys.
+        :rtype: ([(str, tuple)], set, set)
+        :raises HierarchyException: if new_parent_key is key or one of its
+            descendants.
+        """
+        parent_keys = self._parent_keys(table)
+        old_parent_key = parent_keys.get(key)
+        if old_parent_key == new_parent_key:
+            return [], set(), set()
+        if new_parent_key is not None and (
+                new_parent_key == key or
+                self._has_ancestor(new_parent_key, key, parent_keys)):
+            raise HierarchyException(
+                'Cannot move an entry below itself or one of its '
+                'descendants.')
+        old_ancestors = self._ancestor_chain(old_parent_key, parent_keys)
+        moved_parent_keys = dict(parent_keys)
+        moved_parent_keys[key] = new_parent_key
+        new_ancestors = self._ancestor_chain(new_parent_key,
+                                             moved_parent_keys)
+
+        stmt = ('SELECT {owner}, {member} FROM {join} WHERE {owner} IN '
+                '(SELECT {owner} FROM {join} WHERE {member}=$1)').format(
+                    owner=owner_col, member=member_col, join=join_table)
+        assigned = defaultdict(set)
+        for owner_key, member_key in self.conn.prepare(stmt)(key):
+            assigned[owner_key].add(member_key)
+
+        to_add, to_remove = [], []
+        for owner_key, member_keys in assigned.items():
+            for ancestor_key in new_ancestors:
+                if ancestor_key not in member_keys:
+                    to_add.append((owner_key, ancestor_key))
+                    member_keys.add(ancestor_key)
+            for ancestor_key in old_ancestors:
+                if ancestor_key in new_ancestors:
+                    break  # shared ancestors are still required
+                if ancestor_key not in member_keys:
+                    continue
+                if any(self._has_ancestor(other_key, ancestor_key,
+                                          moved_parent_keys)
+                       for other_key in member_keys
+                       if other_key != ancestor_key):
+                    break  # still required, and so are its ancestors
+                to_remove.append((owner_key, ancestor_key))
+                member_keys.discard(ancestor_key)
+
+        statements = []
+        if to_add:
+            statements.append((
+                'INSERT INTO {join} ({owner}, {member}) '
+                'SELECT * FROM unnest($1::int[], $2::int[]) '
+                'ON CONFLICT DO NOTHING'.format(
+                    join=join_table, owner=owner_col, member=member_col),
+                ([o for o, _ in to_add], [m for _, m in to_add])))
+        if to_remove:
+            statements.append((
+                'DELETE FROM {join} WHERE ({owner}, {member}) IN '
+                '(SELECT * FROM unnest($1::int[], $2::int[]))'.format(
+                    join=join_table, owner=owner_col, member=member_col),
+                ([o for o, _ in to_remove], [m for _, m in to_remove])))
+        return (statements, set(assigned),
+                set(old_ancestors) | set(new_ancestors))
 
     def add_picture_to_group(self, picture, group_):
         """Add a picture to a group and its ancestors.
@@ -1066,12 +1159,19 @@ class Persistence:
         self.logger.debug("update_tag(%s)", repr(tag))
         stmt = "UPDATE tags SET identifier=$1, description=$2, parent=$3 " \
                "WHERE id=$4"
-        self.execute_sql(stmt, tag.name,
-                         tag.description,
-                         tag.parent.key if tag.parent is not None
-                         else None,
-                         tag.key)
+        parent = tag.parent.key if tag.parent is not None else None
+        pic_stmts, picture_keys, _ = self._reparent_assignments(
+            tag.key, parent, 'tags', 'picture2tag', 'picture', 'tag')
+        grp_stmts, group_keys, _ = self._reparent_assignments(
+            tag.key, parent, 'tags', 'group2tag', '"group"', 'tag')
+        self.execute_in_transaction(
+            [(stmt, (tag.name, tag.description, parent, tag.key))]
+            + pic_stmts + grp_stmts)
         _TAG_CACHE.remove(tag.key)
+        for picture_key in picture_keys:
+            _PICTURE_CACHE.remove(picture_key)
+        for group_key in group_keys:
+            _GROUP_CACHE.remove(group_key)
 
     def delete_tag(self, tag_):
         """Delete given tag and all its assignments."""

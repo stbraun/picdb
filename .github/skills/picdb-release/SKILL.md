@@ -13,11 +13,11 @@ user-invocable: true
 
 ## Version Management with `bumpversion`
 
-PicDB tracks version metadata across several synchronized files:
-1. `.bumpversion.cfg` (`current_version` source of truth)
-2. `setup.py`
-3. `docs/source/conf.py`
-4. `PicDB.spec`
+`.bumpversion.cfg` holds the source of truth (`current_version`) and lists
+the files bumpversion rewrites:
+1. `setup.py`
+2. `docs/source/conf.py`
+3. `PicDB.spec`
 
 ### Workflow
 Always use `pipenv run bumpversion`:
@@ -38,6 +38,24 @@ After bumping, update `docs/source/release-notes.rst` with the release notes and
 ```bash
 git push --tags
 ```
+
+## Packaging Metadata (`setup.py`)
+
+- `install_requires` must match the `[packages]` section of the `Pipfile`
+  (runtime dependencies only; build and test tools stay in `[dev-packages]`).
+- `scripts=` may only list files that exist; update it when a script is
+  added or removed.
+- Do not use the deprecated `requires=` field: it only accepts module names,
+  rejects distributions like `psd-tools`, and makes `setup.py` unusable.
+- Verify before releasing:
+
+```bash
+pipenv run python setup.py --version
+pipenv run pytest -q && psql -U sb -d pictest -p 5432 -f test/cleardb.sql
+```
+
+- If the release includes schema changes, list the `scripts/migrate_*.sql`
+  files to run in the release notes.
 
 ## macOS Application Bundling
 

@@ -1,6 +1,6 @@
 ---
 name: picdb-ui
-description: 'Develop, debug, and enhance PicDB UI components with Tkinter and ttk. Use when modifying HierarchicalTreeView, FilteredTreeView, Selectors, dialog placement near mouse, lazy-loading tree nodes, or handling Observable events.'
+description: 'Develop, debug, and enhance PicDB UI components with Tkinter and ttk. Use when modifying HierarchicalTreeView, FilteredTreeView, Selectors, dialog placement near mouse, lazy-loading tree nodes, drag and drop, delete actions, error reporting, editors, or handling Observable events.'
 user-invocable: true
 ---
 
@@ -64,6 +64,9 @@ user-invocable: true
   walk order across subdirectories is not guaranteed to be sorted.
 - Import candidates through `hash_picture()` and `save_picture()` so duplicate
   handling remains consistent with the rest of the application.
+- A file that cannot be read (`OSError` from `hash_picture()`) is skipped and
+  logged; the import continues and the summary dialog reports duplicates and
+  unreadable files separately.
 
 ### 9. Picture List Ordering
 - Displayed picture list records must be ordered by `path` ascending.
@@ -80,5 +83,36 @@ user-invocable: true
   expand selected tags and groups through their ancestor chains.
 - Apply the same ancestor expansion when assigning tags or groups to multiple
   pictures; never calculate removals from explicit selections alone.
+- Compare selections and assignments by `key` (entity equality is key-based;
+  identifiers repeat across hierarchy branches).
 - Keep the persistence rules for ancestor, descendant, and shared-ancestor
   handling in `picdb-persistence` as the authoritative source.
+
+### 11. Error Reporting
+- Persistence raises on database errors (after rolling back). Do not wrap
+  callbacks in broad `try/except` blocks that show their own dialogs; let
+  unexpected errors reach `report_callback_exception` in `picdb/app.py`, which
+  logs them and shows an error dialog (with a readable message for
+  `DuplicateException`, `HasChildrenException`, `HierarchyException`).
+- Catch only expected, per-item failures inside loops (e.g. duplicates or
+  unreadable files during import) and summarize them at the end.
+- For `messagebox.showwarning`/`showerror`/`showinfo`, always pass `title=`
+  and `message=` as keywords; a single positional argument becomes the title.
+
+### 12. Editors and Text Input
+- Read multi-line `tk.Text` widgets with `get('1.0', 'end-1c')`. Tk always
+  keeps a newline after the text, so `'end'` appends a line break on every
+  save.
+
+### 13. Hierarchy Edits and Deletes
+- Drag and drop and "unlink from parent" use
+  `HierarchicalTreeView._save_with_parent(item, parent, save)`: persist first,
+  restore the cached item's old parent if saving fails, and move the tree row
+  only after the save succeeded.
+- Join-table consistency after a parent change is handled by persistence
+  (`update_tag`/`update_group`); UI code must not patch assignments itself.
+- Delete groups deepest-first so a parent selected together with its
+  children is childless when it is deleted.
+- Delete pictures only through `pictureservices.delete_picture()`; it removes
+  tag and group assignments and deletes the file (if requested) only after
+  the database delete succeeded.

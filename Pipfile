@@ -19,7 +19,6 @@ py-postgresql = ">=1.1.0"
 psutil = "*"
 Pillow = "*"
 PyYAML = "*"
-xutilities = '*'
 psd-tools = "*"
 
 [requires]

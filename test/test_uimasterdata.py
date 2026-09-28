@@ -1,6 +1,7 @@
 # coding=utf-8
 """Test context menu support for UI tree views."""
 
+import pytest
 import tkinter as tk
 from tkinter import ttk
 
@@ -8,6 +9,7 @@ import picdb.uigroups as group_ui_module
 import picdb.uitags as tag_ui_module
 from picdb.persistence import Persistence
 from picdb.selector import Selector
+from picdb.tag import Tag
 from picdb.uimasterdata import PicTreeView, HierarchicalTreeView, FilteredTreeView
 
 
@@ -349,3 +351,21 @@ def test_pic_treeview_centers_delete_dialog_over_parent_window():
             dialog.destroy()
     finally:
         root.destroy()
+
+
+def test_save_with_parent_restores_parent_when_save_fails():
+    """A failed reparent must not leave the cached item modified."""
+    old_parent, new_parent = Tag(1, 'old', ''), Tag(2, 'new', '')
+    item = Tag(3, 'item', '', parent=old_parent)
+
+    def failing_save(_item):
+        raise RuntimeError('refused')
+
+    with pytest.raises(RuntimeError):
+        HierarchicalTreeView._save_with_parent(item, new_parent,
+                                               failing_save)
+
+    assert item.parent is old_parent
+    saved = []
+    HierarchicalTreeView._save_with_parent(item, new_parent, saved.append)
+    assert item.parent is new_parent and saved == [item]

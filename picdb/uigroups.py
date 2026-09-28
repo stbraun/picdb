@@ -354,16 +354,16 @@ class GroupTree(HierarchicalTreeView):
         except UnknownEntityException:
             msg_tmpl = "Invalid items for drag 'n' drop: {} --> {}"
             messagebox.showwarning(
-                msg_tmpl.format(start_item, target_item))
+                title='Drag and drop',
+                message=msg_tmpl.format(start_item, target_item))
         except ValueError:
             # This will be raised if an item was dropped outside the tree view.
             # We tolerate this as cancel dragging.
             pass
         else:
-            start_item_.parent = target_item_
+            self._save_with_parent(start_item_, target_item_, save_group_)
             index = self._determine_index_for_insert(start_item_)
             self.move(start_item, target_item, index)
-            save_group_(start_item_)
 
     def _delete_items(self, items, delete_file=False):
         """Delete given groups.
@@ -389,8 +389,7 @@ class GroupTree(HierarchicalTreeView):
         """Unlink selected groups from parent group."""
         groups = self.selected_items()
         for group_ in groups:
-            group_.parent = None
-            save_group_(group_)
+            self._save_with_parent(group_, None, save_group_)
             index = self._determine_index_for_insert(group_)
             self.move(group_.key, '', index)
 

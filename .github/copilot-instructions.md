@@ -7,6 +7,7 @@
 ## Testing & Database
 - Run tests via `pipenv run pytest -q`.
 - Follow database tests with cleanup: `psql -U sb -d pictest -p 5432 -f test/cleardb.sql`.
+- Tests use the `pictest` database only; never run tests or cleanup against `npix` (the real library).
 - Prefix test fixtures with `UT_`.
 - See skill `picdb-testing` for testing details.
 
@@ -21,6 +22,9 @@
 - Database queries live in `picdb/persistence.py`.
 - Always avoid N+1 queries when loading bulk items by using batch helpers (`_batch_tags_for_pictures`, `_batch_tags_for_groups`, `_batch_pictures_for_groups`).
 - Maintain LRU cache consistency on entity mutations.
+- Entity equality is key-based; `identifier` is only unique among siblings, so never compare or diff entities by name.
+- Persistence rolls back and re-raises database errors; never show dialogs from `persistence.py`. Use `execute_in_transaction()` for multi-statement writes.
+- Schema changes need both `scripts/setup_db.sql` and an idempotent `scripts/migrate_*.sql`.
 - See skill `picdb-persistence` for persistence rules.
 
 ## Releases & Packaging

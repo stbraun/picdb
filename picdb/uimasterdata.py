@@ -437,6 +437,22 @@ class HierarchicalTreeView(PicTreeView):
         dialog.wait_window(dialog)
         return result['confirmed']
 
+    @staticmethod
+    def _save_with_parent(item, parent, save):
+        """Set a new parent on item and persist it.
+
+        The cached item is restored to its old parent if saving fails
+        (e.g. the move would create a cycle), so memory and database stay
+        consistent.
+        """
+        old_parent = item.parent
+        item.parent = parent
+        try:
+            save(item)
+        except Exception:
+            item.parent = old_parent
+            raise
+
     def _dnd_action(self, start_item, target_item):
         """Item start was dragged to item target.
 
