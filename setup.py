@@ -7,7 +7,7 @@ Licensed under MIT.
 """
 from setuptools import setup
 
-VERSION = '1.11.2'
+VERSION = '1.12.0'
 
 setup(
     name='picdb',
