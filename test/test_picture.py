@@ -185,6 +185,11 @@ class TestPicture(object):
         tag1 = Tag(1, 'tag1', 'Tag 1', None)
         tag2 = Tag(2, 'tag2', 'Tag 2', None)
 
+    def test_untagged_picture_is_truthy(self):
+        """Truthiness must not depend on the number of assigned tags."""
+        assert Picture(1, 'pic1', '/com/stbraun/pic1.jpg')
+        assert Group(1, 'empty', '')
+
     def test_compare_with_none(self):
         """Comparing a picture with None or another type must not crash."""
         pic1 = Picture(1, 'pic1', '/com/stbraun/pic1.jpg', 'Picture 1')

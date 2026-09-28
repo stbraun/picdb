@@ -151,3 +151,12 @@ def test_multiple():
     assert cache.size == 0
     assert cache.misses == 0
     assert cache.hits == 0
+
+
+def test_zero_or_negative_size_is_unlimited():
+    """Zero or a negative max_size must not evict anything."""
+    for max_size in (0, -1):
+        cache = LRUCache(max_size)
+        for i in range(10):
+            cache.put(i, str(i))
+        assert cache.size == 10

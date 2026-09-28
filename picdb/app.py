@@ -119,9 +119,15 @@ def _parse_arguments(args):
                         help='Database user. Overrides '
                              'configuration file.')
     parser.add_argument('--passwd', action='store', dest='passwd',
-                        default=get_configuration('db.passwd'),
+                        default=get_configuration('db.passwd', '') or None,
                         help='Password of database user. Overrides '
-                             'configuration file.')
+                             'configuration file. Prefer PGPASSWORD or '
+                             'the user configuration file, since '
+                             'command line arguments are visible to '
+                             'other processes.')
+    parser.add_argument('--host', action='store', dest='host',
+                        default=get_configuration('db.host', '') or None,
+                        help='Database host. Overrides configuration file.')
     parser.add_argument('--port', action='store', dest='port',
                         default=get_configuration('db.port'),
                         help='Port of database to use. Overrides '
@@ -139,10 +145,11 @@ def _parse_arguments(args):
 def create_db_by_arguments(args):
     """ Create a database instance based on the given arguments.
 
-    :param args: args.db, args.user, args.passwd, args.port
+    :param args: args.db, args.user, args.passwd, args.port, args.host
     :type args: argParse.Namespace
     """
-    create_db(DBParameters(args.db, args.user, args.passwd, args.port))
+    create_db(DBParameters(args.db, args.user, args.passwd, args.port,
+                           args.host))
 
 
 def setup():

@@ -30,6 +30,7 @@ Persistence.
 # THE SOFTWARE.
 
 import logging
+import os
 from collections import defaultdict
 
 import postgresql.driver.dbapi20 as dbapi
@@ -74,20 +75,28 @@ class DuplicateException(Exception):
 class DBParameters:
     """Parameters describing database."""
 
-    def __init__(self, db_name, db_user, db_passwd, db_port):
+    def __init__(self, db_name, db_user, db_passwd, db_port, db_host=None):
+        """Initialize parameters.
+
+        A password of None falls back to the PGPASSWORD environment
+        variable, or connects without one (e.g. trust authentication).
+        A host of None uses the driver default (localhost).
+        """
         self.name = db_name
         self.user = db_user
         self.passwd = db_passwd
         self.port = db_port
+        self.host = db_host
 
     @classmethod
     def from_configuration(cls):
         """Create parameter instance based on configuration."""
-        name = get_configuration('db_name')
-        user = get_configuration('db_user')
-        passwd = get_configuration('db_passwd')
-        port = get_configuration('db_port')
-        return DBParameters(name, user, passwd, port)
+        name = get_configuration('db.name')
+        user = get_configuration('db.user')
+        passwd = get_configuration('db.passwd', '') or None
+        port = get_configuration('db.port')
+        host = get_configuration('db.host', '') or None
+        return DBParameters(name, user, passwd, port, host)
 
 
 def db_params():
@@ -148,10 +157,15 @@ class Persistence:
     def connect(self):
         """Connect to database."""
         self.logger.debug('connecting to database ...')
-        self.conn = dbapi.connect(user=self.db_params.user,
-                                  database=self.db_params.name,
-                                  port=self.db_params.port,
-                                  password=self.db_params.passwd)
+        options = {'user': self.db_params.user,
+                   'database': self.db_params.name,
+                   'port': self.db_params.port}
+        password = self.db_params.passwd or os.environ.get('PGPASSWORD')
+        if password:
+            options['password'] = password
+        if self.db_params.host:
+            options['host'] = self.db_params.host
+        self.conn = dbapi.connect(**options)
 
     def close(self):
         """Close database."""
@@ -861,7 +875,7 @@ class Persistence:
                            ') SELECT id FROM descendants)')
         stmt_p = 'SELECT DISTINCT id, identifier, path, description, hash ' \
                  'FROM pictures WHERE ' \
-                 '"path" LIKE $1 AND "description" LIKE $2'
+                 '"path" LIKE $1 AND COALESCE("description", \'\') LIKE $2'
         for item in excluded_groups or []:
             stmt_p += ' AND NOT EXISTS (SELECT 1 FROM picture2group p2g '
             stmt_p += 'WHERE p2g.picture = pictures.id AND p2g."group" IN {})'.format(

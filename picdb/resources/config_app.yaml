@@ -1,7 +1,9 @@
 version: 1
 db:
   user: sb
-  passwd: sb
+  # passwd: optional. Keep it out of this committed file. If the server
+  # requires one, set PGPASSWORD or put a complete copy of this file with
+  # the password at ~/.picdb/picdb_app.yaml (used instead of this one).
   # name: libraries
   name: pictest
   # name: npix

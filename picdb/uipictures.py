@@ -31,9 +31,7 @@ Manage pictures via UI.
 
 import logging
 import os
-import queue
 import subprocess
-import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, TclError
 import webbrowser
@@ -57,7 +55,7 @@ except ImportError:
 from .commons import get_resource_path
 from .groupservices import retrieve_groups_for_picture, \
     add_picture_to_group, remove_picture_from_group
-from .persistence import DuplicateException, DBParameters, Persistence
+from .persistence import DuplicateException
 from .picture import Picture
 from .pictureservices import save_picture, retrieve_picture_by_path, \
     retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \

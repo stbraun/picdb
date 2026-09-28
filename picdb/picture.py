@@ -100,3 +100,7 @@ class Picture(Entity):
 
     def __len__(self):
         return len(self._tags)
+
+    def __bool__(self):
+        # Without this, __len__ would make untagged pictures falsy.
+        return True

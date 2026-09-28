@@ -20,8 +20,12 @@ def parse_arguments(arguments):
         '--user', default=get_configuration('db.user'),
         help='database user (default: configured user)')
     parser.add_argument(
-        '--passwd', default=get_configuration('db.passwd'),
-        help='database password (default: configured password)')
+        '--passwd', default=get_configuration('db.passwd', '') or None,
+        help='database password (default: configured password, then '
+             'PGPASSWORD)')
+    parser.add_argument(
+        '--host', default=get_configuration('db.host', '') or None,
+        help='database host (default: configured host)')
     parser.add_argument(
         '--port', default=get_configuration('db.port'),
         help='database port (default: configured port)')
@@ -54,7 +58,7 @@ def main(arguments=None):
     """Run the hash backfill."""
     args = parse_arguments(arguments or sys.argv[1:])
     database = Persistence(DBParameters(
-        args.database, args.user, args.passwd, args.port))
+        args.database, args.user, args.passwd, args.port, args.host))
     try:
         updated, missing = update_hashes(database)
     finally:

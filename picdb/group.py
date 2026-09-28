@@ -73,6 +73,10 @@ class Group(Entity):
         """Determine number of pictures assigned to group."""
         return len(self._pictures)
 
+    def __bool__(self):
+        """A group is truthy even without pictures (despite __len__)."""
+        return True
+
     @property
     def parent(self):
         """Get parent."""

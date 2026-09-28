@@ -35,8 +35,12 @@ from collections import OrderedDict
 class LRUCache:
     """LRU cache."""
     def __init__(self, max_size):
+        """Create cache holding at most max_size items.
+
+        Zero or a negative max_size gives an unlimited cache.
+        """
         self.max_size = max_size
-        self.lru_required = self.max_size >= 0
+        self.lru_required = self.max_size > 0
         self.__cache = OrderedDict()
         self._misses = 0
         self._hits = 0

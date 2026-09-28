@@ -32,7 +32,6 @@ The UI for master data management of groups and tags.
 import logging
 import time
 import tkinter as tk
-from tkinter import messagebox
 from tkinter import ttk
 
 from .uicommon import Observable

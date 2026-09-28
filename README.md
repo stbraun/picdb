@@ -81,16 +81,10 @@ python start_picdb.py
 To import unregistered pictures, open the picture management view and choose
 **find new pictures**. Select a folder and choose whether subfolders should be
 searched. The search recognizes `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`,
-`.tif`, `.tiff`, `.webp`, `.heic`, `.heif`, `.psd`, and `.psb` files. Existing
+`.tif`, `.tiff`, `.webp`, `.heic`, `.heif`, `.psd`, `.psb`, `.mp4`, `.mov`, and `mpg` files. Existing
 database paths are skipped, and the **Max. number of records** filter limits
 the number of candidates imported in one search. Files with duplicate paths or
 content hashes are skipped by the normal picture persistence rules.
-
-Assign pictures to groups and tags using the helper script:
-
-```bash
-python scripts/assign_pictures.py '<path-pattern>' --group 'Series Name' --tag 'Tag Name'
-```
 
 A separate helper script is also provided for launching the NPix environment:
 
@@ -98,16 +92,6 @@ A separate helper script is also provided for launching the NPix environment:
 ./scripts/start_npix.sh
 ```
 
-Options supported by `assign_pictures.py`:
-
-- `--db` — database name
-- `--user` — database user
-- `--passwd` — database password
-- `--port` — database port
-- `-g/--group` — group/series name (repeatable)
-- `-t/--tag` — tag name (repeatable)
-- `-d/--dry_run` — list selected pictures without writing to the database
-- `-v/--verbose` — verbose output
 
 ## Development
 

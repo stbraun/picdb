@@ -139,8 +139,9 @@ class StatusPanel(ttk.Frame):
         if params is None:
             self.after(500, self.show_db)
         else:
-            info = "database: {} ({}) at port {}".format(
-                params.name, params.user, params.port
+            info = "database: {} ({}) at {}:{}".format(
+                params.name, params.user, params.host or 'localhost',
+                params.port
             )
             self.database_var.set(info)
 

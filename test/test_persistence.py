@@ -84,6 +84,16 @@ class TestPersistence(object):
             cached = get_db().retrieve_group_by_key(group.key)
             assert picture_key not in {p.key for p in cached.pictures}
 
+    def test_filtered_pictures_include_null_description(self):
+        picture = Picture(None, self._uq_name(P_PIC), '/path/UT_null_descr',
+                          None)
+        get_db().add_picture(picture)
+
+        pictures = get_db().retrieve_filtered_pictures(
+            '/path/UT_null_descr', '%', None, [], [])
+
+        assert [p.key for p in pictures] == [picture.key]
+
     def test_lookups_return_none_for_unknown_entities(self):
         unknown_key = 2 ** 31 - 1
         assert get_db().retrieve_picture_by_key(unknown_key) is None
