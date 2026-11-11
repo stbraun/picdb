@@ -369,3 +369,44 @@ def test_save_with_parent_restores_parent_when_save_fails():
     saved = []
     HierarchicalTreeView._save_with_parent(item, new_parent, saved.append)
     assert item.parent is new_parent and saved == [item]
+
+
+def test_group_selector_deselect_ancestor_clears_selected_descendants(
+        monkeypatch):
+    """Removing a group row must drop every selected group below it."""
+    class DummyGroup:
+        def __init__(self, key, name, parent=None):
+            self.key = key
+            self.name = name
+            self.parent = parent
+            self.description = ''
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        selector = group_ui_module.GroupSelector(root, allow_exclude=True)
+        top = DummyGroup(1, 'top')
+        child = DummyGroup(2, 'child', top)
+        other = DummyGroup(3, 'other')
+        groups = {g.key: g for g in (top, child, other)}
+        monkeypatch.setattr(group_ui_module, 'retrieve_group_by_key',
+                            lambda key: groups[int(key)])
+        selector.init_trees([top, child, other], [top, child], [], [child])
+        assert selector.selected_keys() == {2}
+
+        # De-select via the ancestor row shown for context.
+        selector.right.selection_set('1')
+        selector.right.selected_items = lambda: [top]
+        selector._remove_item()
+        assert selector.selected_keys() == set()
+        assert not selector.right.exists('1')
+        assert not selector.right.exists('2')
+
+        # De-select the selected leaf: its context-only ancestor goes too.
+        selector.init_trees([top, child, other], [top, child], [], [child])
+        selector.right.selected_items = lambda: [child]
+        selector._remove_item()
+        assert selector.selected_keys() == set()
+        assert not selector.right.exists('1')
+    finally:
+        root.destroy()

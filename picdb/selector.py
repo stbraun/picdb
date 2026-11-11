@@ -211,9 +211,38 @@ class Selector(ttk.LabelFrame, Observable):
         items = self.right.selected_items()
         self.logger.info('remove item: %s', str(items))
         for item in items:
-            self._selected_keys.discard(item.key)
-            self.right.delete(item.key)
+            if self.right.exists(item.key):
+                self._remove_selected_branch(item.key)
+            else:
+                self._selected_keys.discard(item.key)
         self._call_listeners(self.EVT_ITEM_UNASSIGNED, items)
+
+    def _remove_selected_branch(self, key):
+        """Remove a selected branch and unused hierarchy-only ancestors.
+
+        The right tree shows selected items together with their ancestor
+        chain. Deleting a node cascades to its descendants in the tree, so
+        their keys must be dropped from the selection as well; otherwise
+        they would still be applied as filter although no longer visible.
+        """
+        descendants = list(self._iter_tree_items(self.right, key))
+        for branch_key in [key] + descendants:
+            self._selected_keys.discard(int(branch_key))
+        parent = self.right.parent(key)
+        self.right.delete(key)
+
+        while parent:
+            try:
+                parent_key = int(parent)
+            except (TypeError, ValueError):
+                break
+            if parent_key in self._selected_keys:
+                break
+            if self.right.get_children(parent):
+                break
+            next_parent = self.right.parent(parent)
+            self.right.delete(parent)
+            parent = next_parent
 
     def _exclude_item(self):
         """Move selected available items to the excluded tree."""

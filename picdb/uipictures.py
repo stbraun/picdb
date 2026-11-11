@@ -57,7 +57,7 @@ from .groupservices import retrieve_groups_for_picture, \
     add_picture_to_group, remove_picture_from_group
 from .persistence import DuplicateException
 from .picture import Picture
-from .pictureservices import save_picture, retrieve_picture_by_path, \
+from .pictureservices import save_picture, \
     retrieve_filtered_pictures, retrieve_picture_by_key, delete_picture, \
     retrieve_missing_pictures, retrieve_duplicate_pictures, \
     retrieve_pictures_without_tags, retrieve_all_picture_paths, hash_picture
@@ -310,41 +310,32 @@ class PictureManagement(ttk.Frame):
         load_button = ttk.Button(self.control_frame, text='load pictures',
                                  command=self.load_pictures)
         load_button.grid(row=0, column=0, sticky=(tk.W, tk.N))
-        add_button = ttk.Button(self.control_frame, text='add picture',
-                                command=self.add_picture)
-        add_button.grid(row=0, column=1, sticky=(tk.W, tk.N))
         missing_button = ttk.Button(self.control_frame,
                                     text='find missing pictures',
                                     command=self.find_missing_pictures)
-        missing_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
+        missing_button.grid(row=0, column=1, sticky=(tk.W, tk.N))
         new_button = ttk.Button(self.control_frame,
                                 text='find new pictures',
                                 command=self.find_new_pictures)
-        new_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
+        new_button.grid(row=0, column=2, sticky=(tk.W, tk.N))
         duplicate_button = ttk.Button(
             self.control_frame, text='find duplicate pictures',
             command=self.find_duplicate_pictures)
-        duplicate_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
+        duplicate_button.grid(row=0, column=3, sticky=(tk.W, tk.N))
         self.untagged_button = ttk.Button(
             self.control_frame, text='find pictures without tags',
             command=self.find_pictures_without_tags)
-        self.untagged_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
+        self.untagged_button.grid(row=0, column=4, sticky=(tk.W, tk.N))
         rst_text = 'reset selection [CMD-R]'
         clear_button = ttk.Button(self.control_frame, text=rst_text,
                                   command=self._reset)
-        clear_button.grid(row=0, column=6, sticky=(tk.W, tk.N))
+        clear_button.grid(row=0, column=5, sticky=(tk.W, tk.N))
 
     def load_pictures(self):
         """Load a bunch of pictures from database."""
         self.clear()
         self.filter_tree.tree.sort_by_hash = False
         self.filter_tree.load_items()
-
-    def add_picture(self):
-        """Push empty picture to editor."""
-        self.clear()
-        item_ = Picture(None, '', '', '')
-        self.editor.load_picture(item_)
 
     def find_missing_pictures(self):
         """Show and select all pictures whose files are no longer present."""
@@ -1111,10 +1102,6 @@ class PictureMetadataEditor(ttk.Frame, Observable):
                     remove_picture_from_group(group_, pic)
         else:
             self.picture = self.editor.picture
-            if self.picture.key is None:
-                path = self.picture.path
-                save_picture(self.picture)
-                self.picture = retrieve_picture_by_path(path)
             tags = self.tag_selector.selected_items()
             self.picture.tags = tags
             save_picture(self.picture)
