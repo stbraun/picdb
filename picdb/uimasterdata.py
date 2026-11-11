@@ -524,20 +524,6 @@ class HierarchicalTreeView(PicTreeView):
                 break
         return index
 
-    def get_all_items(self):
-        """Provide all items currently in the tree.
-
-        :return: list of all items (keys) in the tree.
-        :rtype: [int]
-        """
-        all_items = []
-        items = list(self.get_children())
-        while items:
-            item = items.pop()
-            all_items.append(int(item))
-            items.extend(self.get_children(item))
-        return all_items
-
     def _unlink_from_parent(self):
         """Unlink item from parent."""
         raise NotImplementedError
@@ -636,14 +622,6 @@ class FilteredTreeView(ttk.Frame, Observable):
             return
         for item in self._iter_tree_items(tree):
             tree.item(item, open=open_state)
-
-    def _toggle_tree_for_filtered_view(self, open_state):
-        """Expose a generic fold/unfold operation for the filtered tree."""
-        if self.tree is None:
-            return
-        self._set_tree_state(self.tree, open_state)
-        if hasattr(self, 'toggle_button'):
-            self._update_toggle_button(self.tree, self.toggle_button)
 
     def _create_widgets(self):
         self.rowconfigure(0, weight=0)

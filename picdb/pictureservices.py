@@ -121,19 +121,6 @@ def retrieve_picture_by_key(key):
     return picture
 
 
-def retrieve_picture_by_path(path):
-    """Retrieve picture.
-
-    :param path: path to picture
-    :type path: str
-    :return: picture object
-    :rtype: Picture
-    """
-    database = get_db()
-    picture = database.retrieve_picture_by_path(path)
-    return picture
-
-
 def retrieve_filtered_pictures(path, description, limit, groups, tags,
                                excluded_groups=None, excluded_tags=None):
     """Retrieve pictures applying filter.

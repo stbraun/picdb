@@ -128,12 +128,6 @@ def retrieve_tags_for_group(group):
     return data_base.retrieve_tags_for_group(group)
 
 
-def retrieve_groups_for_tag(tag_):
-    """Retrieve groups for given tag."""
-    data_base = get_db()
-    return data_base.retrieve_groups_by_tag(tag_)
-
-
 def add_tag_to_group(group_, tag):
     """Add tag to group."""
     data_base = get_db()
@@ -212,12 +206,6 @@ def add_pictures_to_group(group_, pictures_):
         add_picture_to_group(group_, pic)
 
 
-def add_picture_to_set_of_groups(picture, groups):
-    """Add given picture to groups."""
-    for item in groups:
-        add_picture_to_group(item, picture)
-
-
 def remove_picture_from_group(group_, picture):
     """Remove given picture from group."""
     data_base = get_db()
@@ -234,12 +222,6 @@ def remove_pictures_from_group(group_, pictures_):
     """
     for pic in pictures_:
         remove_picture_from_group(group_, pic)
-
-
-def remove_picture_from_set_of_groups(picture, groups):
-    """Remove given picture from groups."""
-    for item in groups:
-        remove_picture_from_group(item, picture)
 
 
 def create_group(key=None, name='', description=''):

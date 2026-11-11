@@ -115,10 +115,6 @@ class Configuration:
                 raise err
             return default
 
-    def set_value(self, key, value):
-        """Set the value of a configuration item. """
-        self._conf[key] = value
-
 
 # The configuration dictionary.
 __CONFIG = Configuration(__initialize_configuration())

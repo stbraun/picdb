@@ -66,14 +66,6 @@ class Observable:
         self.listeners = {}
         self.super_bind = super_bind
 
-    def _add_event_identifier(self, event_identifier):
-        """Add another event identifier.
-
-        :param event_identifier: event identifier.
-        :type event_identifier: str
-        """
-        self.supported_events.add(event_identifier)
-
     def bind(self, sequence=None, func=None, add=None):
         """Bind to this widget at event SEQUENCE a call to function FUNC."""
         if sequence in self.supported_events:
