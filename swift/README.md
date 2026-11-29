@@ -59,6 +59,33 @@ make swift-bump       # 1.2.3 -> 1.2.4; PART=minor|major or VERSION=x.y.z
   (the Python app reads it, too), or start it with
   `open -a PicDB --args --db npix`.
 
+## Maintenance and logging
+
+```bash
+make swift-hash-all DB=npix              # hash every picture file and store it
+make swift-hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
+make swift-open DB=npix                  # open the installed app on npix
+```
+
+- **`picdb-tool hash-all`** replaces `scripts/update_picture_hashes.py`.
+  It hashes files in parallel (`--jobs`, default 4), stores the hashes in
+  batches, and lists skipped files with the reason.
+- **`swift/Scripts/open_picdb.sh [DATABASE]`** replaces
+  `scripts/start_npix.sh`.
+- **Logging:** the app and `picdb-tool` log to `~/.picdb/picdb_swift.log`
+  (10 MB, three backups), and warnings and errors also go to stderr. The
+  line format is the Python app's:
+  `time label LEVEL file function:line - message`.
+  - The app logs its start, imports, deletions and every error shown in an
+    alert.
+  - Change the defaults in `~/.picdb/picdb_app.yaml`:
+
+    ```yaml
+    log:
+      file: ~/.picdb/picdb_swift.log
+      level: info        # trace, debug, info, notice, warning, error, critical
+    ```
+
 ## The app
 
 ```bash
@@ -96,8 +123,10 @@ What the app covers:
   - The preview uses ImageIO, with EXIF orientation and color profiles
     applied. MP4 and MOV play inline; for MPG there is a button to open it
     in the default app.
-- **Groups / Tags:** a searchable outline with an editor for identifier and
-  description. You can create new entries at the top level or below the
+- **Groups / Tags:** an outline with identifier and description, a quick
+  search, and a Filter section, as in Python: identifier and description
+  as LIKE patterns and max. records; for groups also the tags a group must
+  have. There is an editor for identifier and description. You can create new entries at the top level or below the
   selection, and delete them (refused while an entry has children).
   - To move an entry, drag it onto another one, or choose "Move to Top
     Level" from the context menu. Moves ask for confirmation, as in Python.

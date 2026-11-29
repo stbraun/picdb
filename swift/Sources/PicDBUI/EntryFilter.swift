@@ -1,0 +1,76 @@
+// Filter of the tags and groups tabs (Python: TagFilteredTreeView and
+// GroupFilteredTreeView): identifier and description as SQL LIKE patterns,
+// max. records, and for groups the tags they must all have. Runs as a
+// database query, like Python; the outline then shows the matches with
+// their ancestors.
+
+import Observation
+import PicDBCore
+
+/// Criteria of a tag or group filter.
+public struct EntryQuery: Equatable, Sendable {
+    public var identifier = "%"
+    public var description = "%"
+    /// Maximum number of matches; nil means all.
+    public var limit: Int?
+    /// Groups only: tags a group must all have.
+    public var tagIDs: Set<Int> = []
+
+    public init(identifier: String = "%", description: String = "%", limit: Int? = nil,
+                tagIDs: Set<Int> = []) {
+        self.identifier = identifier
+        self.description = description
+        self.limit = limit
+        self.tagIDs = tagIDs
+    }
+
+    /// Empty patterns mean "any", as in the picture filter.
+    var normalized: EntryQuery {
+        var query = self
+        if query.identifier.isEmpty { query.identifier = "%" }
+        if query.description.isEmpty { query.description = "%" }
+        return query
+    }
+
+    /// Whether the query restricts anything at all.
+    public var isActive: Bool { normalized != EntryQuery() }
+}
+
+@MainActor @Observable
+public final class EntryFilter<Entry: HierarchyEntry> {
+    /// The criteria being edited.
+    public var query = EntryQuery()
+    /// Ids of the entries matching the applied query; nil while no filter
+    /// is applied.
+    public private(set) var matches: Set<Int>?
+    @ObservationIgnored private let find: (EntryQuery) async throws -> [Entry]
+
+    public init(find: @escaping (EntryQuery) async throws -> [Entry]) {
+        self.find = find
+    }
+
+    /// Run the query (or clear the filter if it restricts nothing).
+    public func apply(app: AppModel) async {
+        let query = query.normalized
+        guard query.isActive else {
+            matches = nil
+            return
+        }
+        await app.perform {
+            matches = Set(try await find(query).map(\.id))
+        }
+    }
+
+    /// Default criteria, no filter.
+    public func reset() {
+        query = EntryQuery()
+        matches = nil
+    }
+
+    /// `tree` reduced to the matches and their ancestors, or `tree` itself
+    /// while no filter is applied.
+    public func filtered(_ tree: [TreeNode<Entry>]) -> [TreeNode<Entry>] {
+        guard let matches else { return tree }
+        return TreeNode.filter(tree, keeping: matches)
+    }
+}

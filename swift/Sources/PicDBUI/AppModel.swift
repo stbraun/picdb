@@ -2,6 +2,7 @@
 // data (all tags and groups) and the status bar figures.
 
 import Foundation
+import Logging
 import Observation
 import PicDBCore
 
@@ -28,6 +29,7 @@ public final class AppModel {
     public var errorMessage: String?
 
     @ObservationIgnored private var pool: Task<Void, Never>?
+    @ObservationIgnored let logger = Logger(label: "picdb.ui")
 
     public init(parameters: DatabaseParameters) {
         repository = Repository(parameters: parameters)
@@ -89,6 +91,7 @@ public final class AppModel {
             return false  // a newer request replaced this one
         } catch {
             errorMessage = String(describing: error)
+            logger.error("\(errorMessage ?? "")")
             return false
         }
     }

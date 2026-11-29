@@ -47,6 +47,18 @@ public enum MediaFiles {
         return URL(fileURLWithPath: path)
     }
 
+    /// A short reason for a failed file access, e.g. "file not found",
+    /// instead of the full Cocoa error description.
+    public static func reason(_ error: Error) -> String {
+        switch (error as? CocoaError)?.code {
+        case .fileReadNoSuchFile?, .fileNoSuchFile?: return "file not found"
+        case .fileReadNoPermission?: return "permission denied"
+        default: break
+        }
+        if let picdb = error as? PicDBError { return picdb.description }
+        return (error as NSError).localizedDescription
+    }
+
     /// Pictures whose files are missing (retrieve_missing_pictures).
     public static func missing(_ pictures: [PictureRecord]) -> [PictureRecord] {
         pictures.filter { !exists($0.path) }

@@ -18,7 +18,7 @@ PART    ?= patch
 
 .PHONY: help deps run test cleardb lint build install uninstall docs bump clean \
         swift-build swift-test swift-run swift-app swift-install swift-uninstall \
-        swift-bump
+        swift-bump swift-open swift-hash-all
 
 help:
 	@echo "make deps       install dependencies with pipenv (including dev)"
@@ -42,6 +42,8 @@ help:
 	@echo "make swift-uninstall  remove $(APPDIR)/$(APP).app"
 	@echo "make swift-bump   raise the Swift app version: PART=major|minor|patch"
 	@echo "                  (default patch) or VERSION=1.2.3; commits and tags"
+	@echo "make swift-open   open the installed app on DB=name (default npix)"
+	@echo "make swift-hash-all  hash all picture files of DB=name (default: configured)"
 
 deps:
 	pipenv install --dev
@@ -74,6 +76,13 @@ swift-install: swift-app
 
 swift-uninstall:
 	rm -rf $(APPDIR)/$(APP).app
+
+swift-open:
+	swift/Scripts/open_picdb.sh $(DB)
+
+# Replaces scripts/update_picture_hashes.py; PATH_PATTERN limits it (LIKE).
+swift-hash-all:
+	cd swift && swift run -c release picdb-tool hash-all $(DB) $(if $(PATH_PATTERN),--path '$(PATH_PATTERN)')
 
 swift-bump:
 	swift/Scripts/bump_version.sh $(if $(VERSION),$(VERSION),$(PART))

@@ -4,6 +4,7 @@
 //              [--snapshot-steps tab:groups,load,select]
 
 import AppKit
+import Logging
 import PicDBCore
 import PicDBUI
 import SwiftUI
@@ -24,9 +25,16 @@ struct PicDBApp: App {
             NSApplication.shared.appearance = NSAppearance(named: .aqua)
         }
         do {
-            let parameters = options.databaseParameters(from: try AppConfiguration.load())
+            let configuration = try AppConfiguration.load()
+            // Before any Logger is created (AppModel's repository has one).
+            PicDBLogging.bootstrap(configuration.log)
+            let parameters = options.databaseParameters(from: configuration)
+            Logger(label: "picdb").info(
+                "PicDB \(PicDBVersion.current) started: database \(parameters.name) on \(parameters.host):\(parameters.port)")
             _app = State(initialValue: AppModel(parameters: parameters))
         } catch {
+            PicDBLogging.bootstrap(LogSettings())
+            Logger(label: "picdb").error("Cannot read the configuration: \(error)")
             _startupError = State(initialValue: String(describing: error))
         }
     }

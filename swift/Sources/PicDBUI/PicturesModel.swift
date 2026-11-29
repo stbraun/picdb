@@ -244,6 +244,7 @@ public final class PicturesModel {
         }
         pictures.removeAll { deleted.contains($0.id) }
         selection.subtract(deleted)
+        app.logger.info("Deleted \(deleted.count) pictures (files to Trash: \(moveFilesToTrash))")
         await app.reloadCounts()
     }
 
@@ -279,6 +280,13 @@ public final class PicturesModel {
                 await MainActor.run { self?.importProgress = (done, total) }
             }
             importReport = report
+            app.logger.info("""
+                Imported \(report.imported.count) pictures from \(folder) \
+                (\(report.duplicates.count) duplicates, \(report.unreadable.count) unreadable skipped)
+                """)
+            for (path, reason) in report.unreadable {
+                app.logger.warning("Unreadable file not imported: \(path) (\(reason))")
+            }
             if !report.imported.isEmpty {
                 pictures = report.imported.sortedByPath()
                 listing = .imported

@@ -615,6 +615,35 @@ import PicDBTestSupport
         #expect(try await repo.pictures(ids: []).isEmpty)
     }
 
+    @Test func tagSearchHonoursLimit() async throws {
+        for _ in 0..<3 { _ = try await newTag() }
+        #expect(try await repo.tags(matching: db.prefix + "%").count == 3)
+        #expect(try await repo.tags(matching: db.prefix + "%", limit: 2).count == 2)
+    }
+
+    @Test func rehashPicturesUpdatesReadableFilesOnly() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(db.prefix + "a.jpg")
+        try Data("picture contents".utf8).write(to: file)
+        let plain = try await repo.addPicture(NewPicture(identifier: name("P"), path: file.path,
+                                                         hash: "stale"))
+        // A file:// reference to the same file is resolved like the
+        // missing-files check does, and hashed as well.
+        let asURL = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                         path: file.absoluteString + "?x"))
+        let missing = try await repo.addPicture(NewPicture(
+            identifier: name("P"), path: folder.appendingPathComponent("gone.jpg").path))
+
+        let report = try await repo.rehashPictures(pathPattern: "%" + folder.lastPathComponent + "%")
+
+        let expected = "48551902ce9f7df17880c3ed98a8e6ab3f91675aa0c8c079ba62c68fd5a219a7"
+        #expect(try await repo.picture(id: plain.id)?.hash == expected)
+        #expect(try await repo.picture(id: asURL.id)?.hash == expected)
+        #expect(report.updated == 2)
+        #expect(Array(report.skipped.keys) == [missing.path])
+    }
+
     @Test func recalculateHashOfLocalFile() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

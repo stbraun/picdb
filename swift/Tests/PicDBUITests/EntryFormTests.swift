@@ -161,7 +161,8 @@ private struct OwnTagsBrowser: View {
         HierarchyBrowser(
             title: "Tags",
             tree: TreeNode.filter(app.tagTree) { $0.identifier.hasPrefix(prefix) },
-            app: app, operations: TagsView(app: app).operations, selectFirst: true
+            app: app, operations: TagsView(app: app).operations,
+            filter: EntryFilter { _ in [] }, selectFirst: true
         ) { tag in
             TagDetail(tag: tag, app: app)
         }

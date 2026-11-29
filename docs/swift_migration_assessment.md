@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: spike (§9), P0–P2 (§10–12) done; P3 packaging done, Python retirement prepared (§13). Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike (§9), P0–P3 (§10–13) done; retirement gaps closed (§14). Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -493,6 +493,23 @@ Done:
   - a Swift replacement for `update_picture_hashes.py`
   - a replacement for `start_npix.sh`
   - a manual check of drag and drop and of create, move and delete
+
+## 14. Retirement gaps closed (2026-11-29)
+
+All ❌ items of `docs/python_retirement.md` are done:
+
+- **Tag and group filters:** identifier and description patterns and max.
+  records, plus the tags a group must have. They run as database queries
+  through a small testable `EntryFilter`.
+- **Log file:** `~/.picdb/picdb_swift.log` with rotation, using Python's
+  line format and local time.
+- **`picdb-tool hash-all`:** replaces the Python hash script.
+- **`open_picdb.sh`:** replaces `start_npix.sh`.
+
+There are 108 Swift tests now. The new ones cover the log file and handler,
+the configuration's `log:` section, the tag limit, rehashing, and the
+filter model. Not automated: drag and drop and the create/move/delete
+buttons of the tags and groups tabs.
 
 ## Sources
 

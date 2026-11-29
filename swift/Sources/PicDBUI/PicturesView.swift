@@ -209,15 +209,27 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
     let tree: [TreeNode<Entry>]
     let state: (Int) -> CheckState
     let toggle: (Int) -> Void
+    var onlyLabel = "Assigned only"
     @State private var query = ""
-    @State private var onlyAssigned = true
+    @State private var onlyAssigned: Bool
+
+    init(title: String, tree: [TreeNode<Entry>], state: @escaping (Int) -> CheckState,
+         toggle: @escaping (Int) -> Void, onlyLabel: String = "Assigned only",
+         showOnlyAssigned: Bool = true) {
+        self.title = title
+        self.tree = tree
+        self.state = state
+        self.toggle = toggle
+        self.onlyLabel = onlyLabel
+        _onlyAssigned = State(initialValue: showOnlyAssigned)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title).font(.headline)
                 Spacer()
-                Toggle("Assigned only", isOn: $onlyAssigned)
+                Toggle(onlyLabel, isOn: $onlyAssigned)
                     .toggleStyle(.checkbox).controlSize(.small)
                     .help("Show only assigned entries (and their parents)")
             }

@@ -70,6 +70,18 @@ public struct TreeNode<Entry: HierarchyEntry>: Identifiable, Hashable, Sendable 
         return filter(forest) { $0.identifier.localizedCaseInsensitiveContains(needle) }
     }
 
+    /// The forest reduced to the entries in `ids` and their ancestors.
+    /// Unlike `filter(_:where:)`, children of a kept entry stay only if they
+    /// are in `ids` themselves (or lead to one).
+    public static func filter(_ forest: [TreeNode], keeping ids: Set<Int>) -> [TreeNode] {
+        func prune(_ node: TreeNode) -> TreeNode? {
+            let children = (node.children ?? []).compactMap(prune)
+            guard ids.contains(node.id) || !children.isEmpty else { return nil }
+            return TreeNode(entry: node.entry, children: children.isEmpty ? nil : children)
+        }
+        return forest.compactMap(prune)
+    }
+
     /// The forest reduced to entries satisfying `include`, their subtrees
     /// and their ancestors.
     public static func filter(_ forest: [TreeNode], where include: (Entry) -> Bool)

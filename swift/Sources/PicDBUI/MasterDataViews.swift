@@ -32,6 +32,9 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     let tree: [TreeNode<Entry>]
     let app: AppModel
     let operations: EntryOperations<Entry>
+    let filter: EntryFilter<Entry>
+    /// Groups only: tags for the "required tags" filter.
+    var tagTree: [TreeNode<Tag>]?
     var selectFirst = false
     @ViewBuilder let detail: (Entry) -> Detail
 
@@ -50,9 +53,10 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 6) {
+                FilterSection(filter: filter, app: app, tagTree: tagTree)
                 TextField("Search \(title.lowercased())", text: $query)
                     .textFieldStyle(.roundedBorder)
-                List(TreeNode.filter(tree, matching: query), children: \.children,
+                List(TreeNode.filter(filter.filtered(tree), matching: query), children: \.children,
                      selection: $selection) { node in
                     row(node.entry)
                 }
@@ -61,7 +65,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                     contextMenu(for: ids.first.flatMap(entry))
                 }
                 HStack {
-                    Text("\(count(tree)) \(title.lowercased())")
+                    Text(countText)
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Menu("New", systemImage: "plus") {
@@ -112,6 +116,10 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
             if selectFirst, selection == nil { selection = tree.first?.id }
         }
         .onChange(of: selection) { if selection != nil { creatingBelow = nil } }
+        .onChange(of: tree) {
+            // Edits change what matches; keep an applied filter current.
+            if filter.matches != nil { Task { await filter.apply(app: app) } }
+        }
         .confirmationDialog(moveTitle, isPresented: isPresent($pendingMove)) {
             Button("Move") { if let move = pendingMove { perform(move) } }
         } message: {
@@ -125,6 +133,12 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
             Text("Its assignments are removed. A \(operations.noun) with children cannot "
                  + "be deleted.")
         }
+    }
+
+    private var countText: String {
+        let total = "\(count(tree)) \(title.lowercased())"
+        guard let matches = filter.matches else { return total }
+        return "\(matches.count) of \(total) match the filter"
     }
 
     /// Identifier and description, like the Python tree's two columns.
@@ -317,15 +331,22 @@ extension String {
 public struct TagsView: View {
     let app: AppModel
     let selectFirst: Bool
+    @State private var filter: EntryFilter<Tag>
 
     public init(app: AppModel, selectFirst: Bool = false) {
         self.app = app
         self.selectFirst = selectFirst
+        let repository = app.repository
+        _filter = State(initialValue: EntryFilter { query in
+            try await repository.tags(matching: query.identifier, description: query.description,
+                                      limit: query.limit)
+        })
     }
 
     public var body: some View {
         HierarchyBrowser(title: "Tags", tree: app.tagTree, app: app,
-                         operations: operations, selectFirst: selectFirst) { tag in
+                         operations: operations, filter: filter,
+                         selectFirst: selectFirst) { tag in
             TagDetail(tag: tag, app: app)
         }
     }
@@ -353,15 +374,23 @@ public struct TagsView: View {
 public struct GroupsView: View {
     let app: AppModel
     let selectFirst: Bool
+    @State private var filter: EntryFilter<PictureGroup>
 
     public init(app: AppModel, selectFirst: Bool = false) {
         self.app = app
         self.selectFirst = selectFirst
+        let repository = app.repository
+        _filter = State(initialValue: EntryFilter { query in
+            try await repository.groups(matching: query.identifier,
+                                        description: query.description,
+                                        allTags: query.tagIDs.sorted(), limit: query.limit)
+        })
     }
 
     public var body: some View {
         HierarchyBrowser(title: "Groups", tree: app.groupTree, app: app,
-                         operations: operations, selectFirst: selectFirst) { group in
+                         operations: operations, filter: filter, tagTree: app.tagTree,
+                         selectFirst: selectFirst) { group in
             GroupDetail(group: group, app: app)
         }
     }
@@ -509,5 +538,67 @@ struct NameList: View {
                 .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
         }
+    }
+}
+
+/// The filter fields above the outline (collapsed by default).
+struct FilterSection<Entry: HierarchyEntry>: View {
+    @Bindable var filter: EntryFilter<Entry>
+    let app: AppModel
+    let tagTree: [TreeNode<Tag>]?
+    @State private var expanded = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 6) {
+                Form {
+                    TextField("Identifier", text: $filter.query.identifier, prompt: Text("%"))
+                        .help("SQL LIKE pattern, e.g. 2024%")
+                    TextField("Description", text: $filter.query.description, prompt: Text("%"))
+                        .help("SQL LIKE pattern on the description")
+                    TextField("Max. records", text: limitText, prompt: Text("all"))
+                        .frame(maxWidth: 180)
+                }
+                .onSubmit(apply)
+                if let tagTree {
+                    AssignmentOutline(title: "Required tags", tree: tagTree,
+                                      state: { filter.query.tagIDs.contains($0) ? .on : .off },
+                                      toggle: toggleTag, onlyLabel: "Selected only",
+                                      showOnlyAssigned: false)
+                        .frame(height: 170)
+                }
+                HStack {
+                    Spacer()
+                    Button("Reset") { filter.reset() }
+                        .disabled(!filter.query.isActive && filter.matches == nil)
+                    Button("Apply", action: apply)
+                }
+            }
+            .padding(.top, 4)
+        } label: {
+            HStack {
+                Text("Filter")
+                if filter.matches != nil {
+                    Text("active").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var limitText: Binding<String> {
+        Binding(get: { filter.query.limit.map(String.init) ?? "" },
+                set: { filter.query.limit = Int($0.trimmingCharacters(in: .whitespaces)) })
+    }
+
+    private func toggleTag(_ id: Int) {
+        if filter.query.tagIDs.contains(id) {
+            filter.query.tagIDs.remove(id)
+        } else {
+            filter.query.tagIDs.insert(id)
+        }
+    }
+
+    private func apply() {
+        Task { await filter.apply(app: app) }
     }
 }

@@ -2,6 +2,7 @@
 // DBParameters.from_configuration in picdb/persistence.py.
 
 import Foundation
+import Logging
 import Yams
 
 /// Database connection parameters.
@@ -36,6 +37,8 @@ public struct DatabaseParameters: Sendable, Equatable {
 public struct AppConfiguration: Sendable, Equatable {
     public var database: DatabaseParameters
     public var cacheSizes: CacheSizes
+    /// Optional `log:` section (`file`, `level`); see LogFile.swift.
+    public var log = LogSettings()
 
     public struct CacheSizes: Sendable, Equatable {
         public var tags = 1000
@@ -53,11 +56,13 @@ public struct AppConfiguration: Sendable, Equatable {
     public enum Error: Swift.Error, CustomStringConvertible {
         case missingKey(String)
         case invalidDocument(URL?)
+        case invalidValue(String, String)
 
         public var description: String {
             switch self {
             case .missingKey(let key): "Missing configuration key: \(key)"
             case .invalidDocument(let url): "Invalid configuration file: \(url?.path ?? "<bundled>")"
+            case .invalidValue(let key, let value): "Invalid value for \(key): \(value)"
             }
         }
     }
@@ -99,9 +104,21 @@ public struct AppConfiguration: Sendable, Equatable {
             sizes.pictures = cache["pictures"] as? Int ?? sizes.pictures
             sizes.groups = cache["groups"] as? Int ?? sizes.groups
         }
-        return AppConfiguration(
+        var configuration = AppConfiguration(
             database: DatabaseParameters(name: name, user: user, password: password,
                                          host: host, port: port),
             cacheSizes: sizes)
+        if let log = root["log"] as? [String: Any] {
+            if let file = log["file"] as? String, !file.isEmpty {
+                configuration.log.file = (file as NSString).expandingTildeInPath
+            }
+            if let name = log["level"] as? String {
+                guard let level = Logger.Level(rawValue: name.lowercased()) else {
+                    throw Error.invalidValue("log.level", name)
+                }
+                configuration.log.level = level
+            }
+        }
+        return configuration
     }
 }

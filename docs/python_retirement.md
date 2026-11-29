@@ -1,6 +1,6 @@
 # Retiring the Python app
 
-*Status: prepared, not started. Written 2026-11-29 for PicDB 1.12.1.*
+*Status: prepared, not started; all gaps closed (2026-11-29). Written for PicDB 1.12.1.*
 
 The Swift app (`swift/`) replaces the Python/Tkinter app. Both use the same
 PostgreSQL schema, so they can run side by side until the switch. This
@@ -8,8 +8,8 @@ document lists what the Swift app covers, what is still open, and how the
 Python code is removed once you decide to.
 
 **Decision so far:** prepare, don't remove. The Python code stays until the
-Swift app has been used on `npix` for a while, and the gaps below are closed
-or accepted.
+Swift app has been used on `npix` for a while. The functional gaps are
+closed; what remains is checking things by hand (below).
 
 ## 1. Parity checklist
 
@@ -42,9 +42,9 @@ or accepted.
 
 | Python feature | Swift | Notes |
 |---|:-:|---|
-| List as hierarchy | ✅ | Searchable outline (substring) |
-| Filter on name pattern, description, max. records | ❌ | Only search by identifier |
-| Groups: filter by tags | ❌ | |
+| List as hierarchy, with description column | ✅ | Plus a quick substring search |
+| Filter on name pattern, description, max. records | ✅ | "Filter" section: LIKE patterns, as in Python; shows matches with their ancestors |
+| Groups: filter by tags | ✅ | "Required tags" in the group filter: a group must have all of them |
 | Add, edit, save, delete | ✅ 🧪 | Delete refuses entries with children (tags too now) |
 | Move by drag and drop, with confirmation | ✅ 🧪 | Plus "Move to Top Level" |
 | Tags of a group (saved at once) | ✅ | |
@@ -58,7 +58,7 @@ or accepted.
 | `--passwd` | ⚠️ | Dropped on purpose: password from the config file or `PGPASSWORD` |
 | `--title`, `--geometry`, `ui.geometry` | ⚠️ | macOS restores window size and position |
 | Config search path (`./picdb_app.yaml`, `~/.picdb/…`, bundled) | ✅ | |
-| Logging config (`config_log.yaml`, log file) | ❌ | Swift logs to stderr; no log file yet |
+| Logging config (`config_log.yaml`, log file) | ✅ | `~/.picdb/picdb_swift.log`, rotated at 10 MB with 3 backups, same line format; warnings to stderr. Level and file in the `log:` section of `picdb_app.yaml` |
 | Method tracing (`trace.*`) | ⚠️ | Dropped; use Instruments |
 | Clear caches, cache statistics | ⚠️ | No entity caches (§10) |
 | Status: version, database, counts, memory | ✅ | |
@@ -71,8 +71,8 @@ or accepted.
 |---|:-:|---|
 | `scripts/*.sql` (setup, migrations, repair) | ✅ | Plain SQL; they stay |
 | `test/cleardb.sql` | ✅ | Used by the Swift tests; stays |
-| `scripts/update_picture_hashes.py` | ❌ | Needs a Swift command (e.g. `picdb-tool hash-all`) or is dropped |
-| `scripts/start_npix.sh` | ❌ | Replace with `open -a PicDB --args --db npix`, or set `db.name: npix` in `~/.picdb/picdb_app.yaml` |
+| `scripts/update_picture_hashes.py` | ✅ | `picdb-tool hash-all [DATABASE] [--path PATTERN] [--jobs N]` (`make swift-hash-all DB=…`), hashing in parallel |
+| `scripts/start_npix.sh` | ✅ | `swift/Scripts/open_picdb.sh [DATABASE]` (`make swift-open DB=…`), default `npix`; the default database is in `~/.picdb/picdb_app.yaml` (now `mypics`) |
 
 ### Still to verify by hand
 
@@ -86,7 +86,8 @@ or accepted.
 Do these in order, each step on its own commit:
 
 1. **Merge `swift-port` into `master`.** Both apps then live on `master`.
-2. **Close or accept the gaps** marked ❌ above.
+2. **Gaps:** none left (all ❌ closed on 2026-11-29). Re-check the
+   checklist if the Python app gains features before removal.
 3. **Switch:** use the Swift app only. `make swift-install` already installs
    it as `~/Applications/PicDB.app`; `make install` would put the Python
    app back.
@@ -101,7 +102,10 @@ Do these in order, each step on its own commit:
    - Docs and resources: `docs/source/` and `docs/Makefile` (Sphinx API
      docs), `README.rst`, `resrc/pylintrc`
    - Scripts: `scripts/update_picture_hashes.py`, `scripts/set_pypath.sh`,
-     `scripts/start_npix.sh` (after its replacement)
+     `scripts/start_npix.sh`
+   - Logging: once the Python app is gone, the Swift app may take over
+     `~/.picdb/picdb.log` (set `log.file`); `picdb_log.yaml` and the old
+     `config_app.yaml` in `~/.picdb` are no longer read by anything
    - Makefile: the Python targets (`deps run test lint build install
      uninstall docs bump`); rename the `swift-*` targets to the plain names
 6. **Rewrite the docs:** `README.md`, `CLAUDE.md`, and

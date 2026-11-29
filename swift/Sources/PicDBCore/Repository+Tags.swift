@@ -32,14 +32,16 @@ extension Repository {
         }
     }
 
-    /// Tags whose identifier and description match the LIKE patterns.
-    public func tags(matching identifier: String, description: String = "%") async throws -> [Tag] {
+    /// Tags whose identifier and description match the LIKE patterns, at
+    /// most `limit` (nil: all), ordered by id.
+    public func tags(matching identifier: String, description: String = "%",
+                     limit: Int? = nil) async throws -> [Tag] {
         try await read { db in
             try await db.query("""
                 SELECT \(unescaped: Self.tagColumns) FROM tags
                 WHERE identifier LIKE \(identifier)
                   AND COALESCE(description, '') LIKE \(description)
-                ORDER BY id
+                ORDER BY id LIMIT \(limit)
                 """, logger: logger).tags()
         }
     }
