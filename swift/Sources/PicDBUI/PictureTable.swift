@@ -40,11 +40,6 @@ public struct PictureTable: NSViewRepresentable {
         Column(id: "identifier", title: "Identifier", width: 180) { $0.identifier },
         Column(id: "path", title: "Path", width: 420) { $0.path },
         Column(id: "description", title: "Description", width: 220) { $0.description ?? "" },
-        Column(id: "tags", title: "Tags", width: 240) {
-            $0.tags.map(\.identifier).sorted().joined(separator: ", ")
-        },
-        // Short form; duplicates (same hash) stand out when sorted by it.
-        Column(id: "hash", title: "Hash", width: 110) { String(($0.hash ?? "").prefix(12)) },
     ]
 
     public func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
