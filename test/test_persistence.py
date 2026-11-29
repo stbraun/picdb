@@ -38,7 +38,8 @@ from picdb.persistence import create_db, DBParameters, get_db, \
 from picdb.tag import Tag
 from picdb.picture import Picture
 from picdb.group import Group
-from picdb.groupservices import save_group
+from picdb.groupservices import save_group, set_groups_for_picture, \
+    change_groups_for_picture
 from picdb.pictureservices import save_picture
 
 
@@ -453,6 +454,80 @@ class TestPersistence(object):
 
         tags = get_db().retrieve_tags_for_picture(picture)
         assert {tag.key for tag in tags} == {parent2.key, child2.key}
+
+    def test_save_picture_keeps_selected_parent_when_child_is_deselected(self):
+        """Deselecting a child tag must not drop its still-selected parent."""
+        parent = self._new_tag_p()
+        child = self._new_tag_p(parent=parent)
+        picture = self._new_pic_p()
+        picture.tags = [child]
+        save_picture(picture)
+
+        picture.tags = [parent]
+        save_picture(picture)
+
+        assert self._tag_keys(picture) == {parent.key}
+        assert {tag.key for tag in picture.tags} == {parent.key}
+
+    def test_save_group_keeps_selected_parent_when_child_is_deselected(self):
+        parent = self._new_tag_p()
+        child = self._new_tag_p(parent=parent)
+        group = self._new_grp_p()
+        group.tags = [child]
+        save_group(group)
+
+        group.tags = [parent]
+        save_group(group)
+
+        tags = get_db().retrieve_tags_for_group(group)
+        assert {tag.key for tag in tags} == {parent.key}
+
+    def test_set_groups_for_picture_keeps_selected_parent(self):
+        parent = self._new_grp_p()
+        child = self._new_grp_p(parent=parent)
+        other = self._new_grp_p()
+        picture = self._new_pic_p()
+        set_groups_for_picture(picture, [child, other])
+        assert self._group_keys(picture) == {parent.key, child.key, other.key}
+
+        set_groups_for_picture(picture, [parent])
+
+        assert self._group_keys(picture) == {parent.key}
+
+    def test_change_groups_for_picture_keeps_remaining_ancestors(self):
+        """Mass assignment: removing a child keeps the assigned parent;
+        removing a parent takes its subgroups along."""
+        parent = self._new_grp_p()
+        child = self._new_grp_p(parent=parent)
+        sub_child = self._new_grp_p(parent=child)
+        other = self._new_grp_p()
+        picture = self._new_pic_p()
+        get_db().add_picture_to_group(picture, sub_child)
+
+        change_groups_for_picture(picture, [other], [sub_child])
+        assert self._group_keys(picture) == {
+            parent.key, child.key, other.key}
+
+        get_db().add_picture_to_group(picture, sub_child)
+        change_groups_for_picture(picture, [], [child])
+        assert self._group_keys(picture) == {parent.key, other.key}
+
+    def test_set_groups_for_picture_refreshes_group_cache(self):
+        group = self._new_grp_p()
+        picture = self._new_pic_p()
+        get_db().retrieve_group_by_key(group.key)  # prime the cache
+
+        set_groups_for_picture(picture, [group])
+        cached = get_db().retrieve_group_by_key(group.key)
+        assert picture.key in {p.key for p in cached.pictures}
+
+        set_groups_for_picture(picture, [])
+        cached = get_db().retrieve_group_by_key(group.key)
+        assert picture.key not in {p.key for p in cached.pictures}
+
+    def _group_keys(self, picture):
+        return {group.key for group in
+                get_db().retrieve_groups_for_picture(picture)}
 
     def test_delete_group_with_children_keeps_assignments(self):
         parent = self._new_grp_p()

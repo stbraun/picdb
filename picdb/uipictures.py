@@ -54,7 +54,7 @@ except ImportError:
 
 from .commons import get_resource_path
 from .groupservices import retrieve_groups_for_picture, \
-    add_picture_to_group, remove_picture_from_group
+    set_groups_for_picture, change_groups_for_picture
 from .persistence import DuplicateException
 from .picture import Picture
 from .pictureservices import save_picture, \
@@ -1094,12 +1094,9 @@ class PictureMetadataEditor(ttk.Frame, Observable):
                     pic.assign_tag(tag)
                 for tag in tags_to_remove:
                     pic.remove_tag(tag)
-                for group_ in groups_to_add:
-                    add_picture_to_group(group_, pic)
                 save_picture(pic)
-            for group_ in groups_to_remove:
-                for pic in self.picture_set:
-                    remove_picture_from_group(group_, pic)
+                change_groups_for_picture(pic, groups_to_add,
+                                          groups_to_remove)
         else:
             self.picture = self.editor.picture
             tags = self.tag_selector.selected_items()
@@ -1110,17 +1107,9 @@ class PictureMetadataEditor(ttk.Frame, Observable):
             self._call_listeners(self.EVT_ITEM_SAVED, None)
 
     def _update_groups(self):
-        """Remove or add picture from groups according to changes made
-        during editing."""
-        saved_groups = set(retrieve_groups_for_picture(self.picture))
-        edt_groups = self._expand_group_ancestors(
-            self.grp_selector.selected_items())
-        groups_to_add = edt_groups.difference(saved_groups)
-        groups_to_remove = saved_groups.difference(edt_groups)
-        for grp in groups_to_add:
-            add_picture_to_group(grp, self.picture)
-        for grp in groups_to_remove:
-            remove_picture_from_group(grp, self.picture)
+        """Save the selected groups: exactly these plus their ancestors."""
+        set_groups_for_picture(self.picture,
+                               self.grp_selector.selected_items())
 
     def load_picture(self, picture_):
         """Load picture into editor.

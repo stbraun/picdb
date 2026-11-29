@@ -338,6 +338,53 @@ class Persistence:
             key = parent_keys.get(key)
         return chain
 
+    @staticmethod
+    def _closure(keys, parent_keys):
+        """Return keys together with all their ancestors."""
+        result = set()
+        for key in keys:
+            result.update(Persistence._ancestor_chain(key, parent_keys))
+        return result
+
+    @staticmethod
+    def _subtree(keys, parent_keys):
+        """Return keys together with all their descendants."""
+        children_by_parent = defaultdict(list)
+        for child_key, parent_key in parent_keys.items():
+            if parent_key is not None:
+                children_by_parent[parent_key].append(child_key)
+        result = set()
+        stack = list(keys)
+        while stack:
+            current_key = stack.pop()
+            if current_key in result:
+                continue
+            result.add(current_key)
+            stack.extend(children_by_parent.get(current_key, []))
+        return result
+
+    def _set_assignments(self, join_table, owner_col, member_col, owner_key,
+                         member_keys):
+        """Make the owner's rows in join_table exactly member_keys.
+
+        Runs in one transaction. Callers pass the complete set, implied
+        ancestors included.
+
+        :return: member keys that were removed.
+        :rtype: set
+        """
+        keys = sorted(member_keys)
+        delete = ('DELETE FROM {join} WHERE {owner}=$1 AND NOT '
+                  '({member} = ANY($2::int[])) RETURNING {member}').format(
+                      join=join_table, owner=owner_col, member=member_col)
+        insert = ('INSERT INTO {join} ({owner}, {member}) '
+                  'SELECT $1::int, unnest($2::int[]) '
+                  'ON CONFLICT DO NOTHING').format(
+                      join=join_table, owner=owner_col, member=member_col)
+        removed_rows, _ = self.execute_in_transaction(
+            [(delete, (owner_key, keys)), (insert, (owner_key, keys))])
+        return {row[0] for row in removed_rows}
+
     def _reparent_assignments(self, key, new_parent_key, table, join_table,
                               owner_col, member_col):
         """Build statements keeping join_table consistent with a parent change.
@@ -485,6 +532,65 @@ class Persistence:
         for tag_key in tag_keys:
             self.execute_sql(stmt, group_.key, tag_key)
         _GROUP_CACHE.remove(group_.key)
+
+    def set_tags_for_group(self, group_, tags):
+        """Set the group's tags to exactly tags plus their ancestors.
+
+        Unlike removing tags one by one with remove_tag_from_group, this
+        keeps a selected parent when only its child was deselected.
+
+        :param group_: the group
+        :type group_: Group
+        :param tags: the selected tags
+        :type tags: [Tag]
+        """
+        keys = self._closure({tag.key for tag in tags},
+                             self._parent_keys('tags'))
+        self._set_assignments('group2tag', '"group"', 'tag', group_.key, keys)
+        _GROUP_CACHE.remove(group_.key)
+
+    def set_groups_for_picture(self, picture, groups):
+        """Set the picture's groups to exactly groups plus their ancestors.
+
+        :param picture: the picture
+        :type picture: Picture
+        :param groups: the selected groups
+        :type groups: [Group]
+        """
+        self.change_groups_for_picture(picture, groups, None)
+
+    def change_groups_for_picture(self, picture, groups_to_add,
+                                  groups_to_remove):
+        """Add and remove groups of a picture, keeping everything else.
+
+        Removed groups take their subgroups with them. The result is closed
+        under ancestors, so an ancestor that is still implied, or still
+        assigned, stays. With groups_to_remove None, the picture's groups
+        are replaced by groups_to_add instead.
+
+        :param picture: the picture
+        :type picture: Picture
+        :param groups_to_add: groups to assign
+        :type groups_to_add: [Group]
+        :param groups_to_remove: groups to unassign, or None to replace
+        :type groups_to_remove: [Group] or None
+        """
+        parent_keys = self._parent_keys('groups')
+        add_keys = {group.key for group in groups_to_add}
+        if groups_to_remove is None:
+            kept_keys = set()
+        else:
+            assigned_stmt = ('SELECT "group" FROM picture2group '
+                             'WHERE picture=$1')
+            assigned_keys = {row[0] for row in
+                             self.conn.prepare(assigned_stmt)(picture.key)}
+            kept_keys = assigned_keys - self._subtree(
+                {group.key for group in groups_to_remove}, parent_keys)
+        keys = self._closure(kept_keys | add_keys, parent_keys)
+        removed = self._set_assignments('picture2group', 'picture', '"group"',
+                                        picture.key, keys)
+        for group_key in removed | keys:
+            _GROUP_CACHE.remove(group_key)
 
     def retrieve_tags_for_group(self, group_):
         """Retrieve tags assigned to given group.
@@ -868,6 +974,23 @@ class Persistence:
         stmt = 'DELETE FROM picture2tag WHERE picture=$1 AND tag=$2'
         for tag_key in tag_keys:
             self.execute_sql(stmt, picture.key, tag_key)
+        _PICTURE_CACHE.remove(picture.key)
+
+    def set_tags_for_picture(self, picture, tags):
+        """Set the picture's tags to exactly tags plus their ancestors.
+
+        Unlike removing tags one by one with remove_tag_from_picture, this
+        keeps a selected parent when only its child was deselected.
+
+        :param picture: the picture
+        :type picture: Picture
+        :param tags: the selected tags
+        :type tags: [Tag]
+        """
+        keys = self._closure({tag.key for tag in tags},
+                             self._parent_keys('tags'))
+        self._set_assignments('picture2tag', 'picture', 'tag', picture.key,
+                              keys)
         _PICTURE_CACHE.remove(picture.key)
 
     def retrieve_picture_by_key(self, key):

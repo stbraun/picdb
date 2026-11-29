@@ -58,19 +58,9 @@ def save_picture(picture):
 
 
 def _update_tags(picture):
-    """Remove and add tags according to changes made during editing."""
-    saved_tags = set(retrieve_tags_for_picture(picture))
-    tags = set()
-    for tag in picture.tags:
-        current_tag = tag
-        while current_tag is not None and current_tag not in tags:
-            tags.add(current_tag)
-            current_tag = current_tag.parent
-    picture.tags = list(tags)
-    tags_to_add = tags.difference(saved_tags)
-    tags_to_remove = saved_tags.difference(tags)
-    add_tags_to_picture(picture, tags_to_add)
-    remove_tags_from_picture(picture, tags_to_remove)
+    """Save picture.tags: exactly these tags plus their ancestors."""
+    get_db().set_tags_for_picture(picture, picture.tags)
+    picture.tags = retrieve_tags_for_picture(picture)
 
 
 def _add_picture(picture):
@@ -213,22 +203,10 @@ def add_tag_to_picture(picture, tag):
     database.add_tag_to_picture(picture, tag)
 
 
-def add_tags_to_picture(picture, tags):
-    """Add set of tags to picture."""
-    for tag in tags:
-        add_tag_to_picture(picture, tag)
-
-
 def remove_tag_from_picture(picture, tag):
     """Remove given tag from picture."""
     database = get_db()
     database.remove_tag_from_picture(picture, tag)
-
-
-def remove_tags_from_picture(picture, tags):
-    """Remove given tags from picture."""
-    for tag in tags:
-        remove_tag_from_picture(picture, tag)
 
 
 def retrieve_tags_for_picture(picture):

@@ -64,20 +64,10 @@ def __update_pictures(group_):
 
 
 def __update_tags(group_):
-    """Remove and add tags according to changes made during editing."""
+    """Save group_.tags: exactly these tags plus their ancestors."""
     if group_.tags is not None:
-        saved_tags = set(retrieve_tags_for_group(group_))
-        tags = set()
-        for tag in group_.tags:
-            current_tag = tag
-            while current_tag is not None and current_tag not in tags:
-                tags.add(current_tag)
-                current_tag = current_tag.parent
-        group_.tags = list(tags)
-        tags_to_add = tags.difference(saved_tags)
-        tags_to_remove = saved_tags.difference(tags)
-        add_tags_to_group(group_, tags_to_add)
-        remove_tags_from_group(group_, tags_to_remove)
+        get_db().set_tags_for_group(group_, group_.tags)
+        group_.tags = retrieve_tags_for_group(group_)
 
 
 def update_group(group):
@@ -134,34 +124,10 @@ def add_tag_to_group(group_, tag):
     data_base.add_tag_to_group(group_, tag)
 
 
-def add_tags_to_group(group_, tags):
-    """Add set of tags to group.
-
-    :param group_: group to add tags to
-    :type group_: Group
-    :param tags: tags to add
-    :type tags: [Tag]
-    """
-    for tag in tags:
-        add_tag_to_group(group_, tag)
-
-
 def remove_tag_from_group(group_, tag):
     """Remove given tag from group."""
     data_base = get_db()
     data_base.remove_tag_from_group(group_, tag)
-
-
-def remove_tags_from_group(group_, tags):
-    """Remove given set of tags from group.
-
-    :param group_: group to remove tags from
-    :type group_: Group
-    :param tags: tags to remove
-    :type tags: [Tag]
-    """
-    for tag in tags:
-        remove_tag_from_group(group_, tag)
 
 
 def retrieve_pictures_for_group(group):
@@ -186,6 +152,20 @@ def retrieve_groups_for_picture(picture):
     """
     data_base = get_db()
     return data_base.retrieve_groups_for_picture(picture)
+
+
+def set_groups_for_picture(picture, groups):
+    """Set the picture's groups to exactly groups plus their ancestors."""
+    data_base = get_db()
+    data_base.set_groups_for_picture(picture, groups)
+
+
+def change_groups_for_picture(picture, groups_to_add, groups_to_remove):
+    """Add groups (with ancestors) and remove groups (with subgroups) from
+    a picture, keeping its other groups and still-required ancestors."""
+    data_base = get_db()
+    data_base.change_groups_for_picture(picture, groups_to_add,
+                                        groups_to_remove)
 
 
 def add_picture_to_group(group_, picture):

@@ -346,23 +346,16 @@ class TestPicture(object):
         assert picture.hash == expected_hash
         assert saved == [picture]
 
-    def test_picture_group_assignment_preserves_ancestors(self, monkeypatch):
-        """Repeated saves retain ancestors added for a selected child group."""
+    def test_picture_group_assignment_saves_selected_groups(self, monkeypatch):
+        """The editor hands the selected groups to set_groups_for_picture."""
         picture = Picture(7, 'pic7', '/tmp/pic7.jpg', 'desc')
         root = Group(1, 'root', '')
         child = Group(2, 'child', '', parent=root)
-        added = []
-        removed = []
+        calls = []
 
-        monkeypatch.setattr(uipictures_module, 'retrieve_groups_for_picture',
-                            lambda _picture: added_groups())
-        monkeypatch.setattr(uipictures_module, 'add_picture_to_group',
-                            lambda group, _picture: added.append(group.key))
-        monkeypatch.setattr(uipictures_module, 'remove_picture_from_group',
-                            lambda group, _picture: removed.append(group.key))
-
-        def added_groups():
-            return [root, child] if added else []
+        monkeypatch.setattr(uipictures_module, 'set_groups_for_picture',
+                            lambda pic, groups: calls.append(
+                                (pic.key, [group.key for group in groups])))
 
         editor = object.__new__(uipictures_module.PictureMetadataEditor)
         editor.picture = picture
@@ -371,26 +364,22 @@ class TestPicture(object):
         })()
 
         editor._update_groups()
-        editor._update_groups()
 
-        assert set(added) == {1, 2}
-        assert removed == []
+        assert calls == [(7, [2])]
 
     def test_mass_picture_group_assignment_preserves_ancestors(self, monkeypatch):
-        """Mass assignment does not remove implicit group ancestors."""
+        """Mass assignment adds selected groups with ancestors, removes none."""
         pictures = [Picture(7, 'pic7', '/tmp/pic7.jpg', 'desc'),
                     Picture(8, 'pic8', '/tmp/pic8.jpg', 'desc')]
         root = Group(1, 'root', '')
         child = Group(2, 'child', '', parent=root)
-        added = []
-        removed = []
+        changes = []
 
-        monkeypatch.setattr(uipictures_module, 'add_picture_to_group',
-                            lambda group, picture: added.append(
-                                (group.key, picture.key)))
-        monkeypatch.setattr(uipictures_module, 'remove_picture_from_group',
-                            lambda group, picture: removed.append(
-                                (group.key, picture.key)))
+        monkeypatch.setattr(
+            uipictures_module, 'change_groups_for_picture',
+            lambda picture, to_add, to_remove: changes.append(
+                (picture.key, {g.key for g in to_add},
+                 {g.key for g in to_remove})))
         monkeypatch.setattr(uipictures_module, 'save_picture',
                             lambda _picture: None)
 
@@ -408,8 +397,7 @@ class TestPicture(object):
 
         editor._save()
 
-        assert set(added) == {(2, 7), (1, 7), (2, 8), (1, 8)}
-        assert removed == []
+        assert changes == [(7, {1, 2}, set()), (8, {1, 2}, set())]
 
     def test_recalculate_hash_context_menu_entry(self):
         """PictureReferenceTree context menu should include recalculate hash."""
