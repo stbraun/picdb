@@ -3,6 +3,7 @@
 
 import AppKit
 import PicDBCore
+import Quartz
 import SwiftUI
 
 /// Optional context-menu actions on the selection.
@@ -45,7 +46,7 @@ public struct PictureTable: NSViewRepresentable {
     public func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
 
     public func makeNSView(context: Context) -> NSScrollView {
-        let table = NSTableView()
+        let table = PictureTableView()
         table.usesAlternatingRowBackgroundColors = true
         table.allowsMultipleSelection = true
         table.style = .inset
@@ -62,6 +63,9 @@ public struct PictureTable: NSViewRepresentable {
         table.target = context.coordinator
         table.doubleAction = #selector(Coordinator.openClicked)
         table.menu = context.coordinator.makeMenu()
+        table.quickLookURLs = { [weak coordinator = context.coordinator] in
+            coordinator?.quickLookURLs ?? []
+        }
         context.coordinator.table = table
 
         let scroll = NSScrollView()
@@ -83,7 +87,7 @@ public struct PictureTable: NSViewRepresentable {
         NSMenuDelegate {
         var selection: Binding<Set<Int>>
         var actions = PictureTableActions()
-        weak var table: NSTableView?
+        weak var table: PictureTableView?
         private var source: [PictureRecord] = []
         private var rows: [PictureRecord] = []
         private var applyingSelection = false
@@ -168,6 +172,7 @@ public struct PictureTable: NSViewRepresentable {
             let ids = Set(table.selectedRowIndexes.compactMap { index in
                 rows.indices.contains(index) ? rows[index].id : nil
             })
+            table.quickLookSelectionChanged()
             Task { @MainActor [weak self] in
                 guard let self, ids != selection.wrappedValue else { return }
                 selection.wrappedValue = ids
@@ -186,6 +191,8 @@ public struct PictureTable: NSViewRepresentable {
         public func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             menu.addItem(withTitle: "Open", action: #selector(openClicked), keyEquivalent: "")
+            menu.addItem(withTitle: "Quick Look", action: #selector(quickLookClicked),
+                         keyEquivalent: "")
             menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealClicked),
                          keyEquivalent: "")
             menu.addItem(withTitle: "Copy Path", action: #selector(copyPathClicked),
@@ -212,6 +219,22 @@ public struct PictureTable: NSViewRepresentable {
             if clicked >= 0, !table.selectedRowIndexes.contains(clicked) {
                 table.selectRowIndexes([clicked], byExtendingSelection: false)
                 if rows.indices.contains(clicked) { selection.wrappedValue = [rows[clicked].id] }
+            }
+        }
+
+        @objc func quickLookClicked() {
+            selectClickedRow()
+            table?.showQuickLook()
+        }
+
+        /// Local files of the selection that exist, in row order.
+        var quickLookURLs: [URL] {
+            guard let table else { return [] }
+            let pictures = table.selectedRowIndexes.compactMap {
+                rows.indices.contains($0) ? rows[$0] : nil
+            }
+            return PictureActions.urls(pictures).filter {
+                $0.isFileURL && FileManager.default.fileExists(atPath: $0.path)
             }
         }
 
@@ -269,5 +292,79 @@ public enum PictureActions {
         let board = NSPasteboard.general
         board.clearContents()
         board.setString(pictures.map(\.path).joined(separator: "\n"), forType: .string)
+    }
+}
+
+/// The picture list's table: controls the Quick Look panel for the selected
+/// files (context menu, space bar; arrow keys move on while it is open).
+final class PictureTableView: NSTableView, @preconcurrency QLPreviewPanelDataSource,
+    @preconcurrency QLPreviewPanelDelegate {
+    /// Files to preview, asked when the panel opens or the selection changes.
+    var quickLookURLs: () -> [URL] = { [] }
+    private var previewURLs: [URL] = []
+
+    private var panelIsOurs: Bool {
+        QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
+            && QLPreviewPanel.shared().dataSource === self
+    }
+
+    func showQuickLook() {
+        guard !quickLookURLs().isEmpty else {
+            NSSound.beep()  // nothing local to show (missing or remote files)
+            return
+        }
+        window?.makeFirstResponder(self)
+        QLPreviewPanel.shared().makeKeyAndOrderFront(nil)
+    }
+
+    func toggleQuickLook() {
+        if panelIsOurs { QLPreviewPanel.shared().orderOut(nil) } else { showQuickLook() }
+    }
+
+    func quickLookSelectionChanged() {
+        guard panelIsOurs else { return }
+        previewURLs = quickLookURLs()
+        QLPreviewPanel.shared().reloadData()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " ",
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
+            toggleQuickLook()
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
+    // MARK: Quick Look panel control (NSResponder)
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        previewURLs = quickLookURLs()
+        panel.dataSource = self
+        panel.delegate = self
+        panel.reloadData()
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+        panel.delegate = nil
+        previewURLs = []
+    }
+
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
+
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
+        previewURLs[index] as NSURL
+    }
+
+    /// Up/down arrows in the panel move the table selection, as in Finder.
+    func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
+        guard event.type == .keyDown,
+              let key = event.specialKey, key == .upArrow || key == .downArrow
+        else { return false }
+        keyDown(with: event)
+        return true
     }
 }

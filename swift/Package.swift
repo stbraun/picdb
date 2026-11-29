@@ -36,8 +36,8 @@ let package = Package(
             name: "PicDBUI",
             dependencies: ["PicDBCore", .product(name: "Logging", package: "swift-log")],
             // SwiftUI's VideoPlayer needs AVKit loaded at runtime; autolinking
-            // alone does not pull it into the executable.
-            linkerSettings: [.linkedFramework("AVKit")]
+            // alone does not pull it into the executable. Quartz: Quick Look.
+            linkerSettings: [.linkedFramework("AVKit"), .linkedFramework("Quartz")]
         ),
         // The macOS app: window, menus, command-line options.
         .executableTarget(
