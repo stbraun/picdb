@@ -23,6 +23,12 @@ PostgreSQL database. The former Python app is gone; the git tag
 - The picture list is an `NSTableView` wrapper (`PictureTable`); other lists
   are SwiftUI outlines built from `TreeNode`.
 - Report errors through `AppModel.perform`, which shows an alert and logs.
+- Menu-bar commands and shortcuts are in `Commands.swift`; the active tab
+  publishes its actions as focused scene values.
+- Settings (⌘,) are stored by `AppSettings` (defaults domain
+  `io.github.stbraun.picdb`, password in the Keychain); there are no
+  configuration files any more.
+- The Help window's text (`HelpContent.swift`) must follow UI changes.
 - Destructive actions and moves ask for confirmation (`confirmationDialog`).
 - See skill `picdb-ui` for UI conventions.
 
@@ -44,4 +50,5 @@ PostgreSQL database. The former Python app is gone; the git tag
   `swift/Config/Version.xcconfig`, commits and tags `swift-vX.Y.Z`.
 - `make app` builds the ad-hoc signed `swift/dist/PicDB.app`; `make install`
   installs it to `~/Applications`.
+- Releases end with a GitHub release carrying the zipped app.
 - See skill `picdb-release` for release procedures.

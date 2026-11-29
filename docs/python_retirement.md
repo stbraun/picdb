@@ -58,10 +58,10 @@ closed; what remains is checking things by hand (below).
 | Python feature | Swift | Notes |
 |---|:-:|---|
 | `--db --user --host --port` | ✅ | |
-| `--passwd` | ⚠️ | Dropped on purpose: password from the config file or `PGPASSWORD` |
+| `--passwd` | ⚠️ | Dropped on purpose: password from the settings (Keychain) or `PGPASSWORD` |
 | `--title`, `--geometry`, `ui.geometry` | ⚠️ | macOS restores window size and position |
 | Config search path (`./picdb_app.yaml`, `~/.picdb/…`, bundled) | ✅ | Replaced by PicDB > Settings (defaults domain, Keychain); the YAML file is imported once |
-| Logging config (`config_log.yaml`, log file) | ✅ | `~/.picdb/picdb_swift.log`, rotated at 10 MB with 3 backups, same line format; warnings to stderr. Level and file in the `log:` section of `picdb_app.yaml` |
+| Logging config (`config_log.yaml`, log file) | ✅ | `~/.picdb/picdb_swift.log`, rotated at 10 MB with 3 backups, same line format; warnings to stderr. Level and file in PicDB > Settings (formerly the `log:` section of `picdb_app.yaml`) |
 | Method tracing (`trace.*`) | ⚠️ | Dropped; use Instruments |
 | Clear caches, cache statistics | ⚠️ | No entity caches (§10) |
 | Status: version, database, counts, memory | ✅ | |
@@ -75,7 +75,7 @@ closed; what remains is checking things by hand (below).
 | `scripts/*.sql` (setup, migrations, repair) | ✅ | Plain SQL; they stay |
 | `test/cleardb.sql` | ✅ | Used by the Swift tests; stays |
 | `scripts/update_picture_hashes.py` | ✅ | `picdb-tool hash-all [DATABASE] [--path PATTERN] [--jobs N]` (`make swift-hash-all DB=…`), hashing in parallel |
-| `scripts/start_npix.sh` | ✅ | `swift/Scripts/open_picdb.sh [DATABASE]` (`make swift-open DB=…`), default `npix`; the default database is in `~/.picdb/picdb_app.yaml` (now `mypics`) |
+| `scripts/start_npix.sh` | ✅ | `swift/Scripts/open_picdb.sh [DATABASE]` (`make swift-open DB=…`), default `npix`; the default database is set in PicDB > Settings (formerly `~/.picdb/picdb_app.yaml`) |
 
 ### Still to verify by hand
 

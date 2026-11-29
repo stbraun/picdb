@@ -24,8 +24,12 @@ Key modules and responsibilities
   loading (`ImageLoading.swift`), log file (`LogFile.swift`)
 - `swift/Sources/PicDBUI/`: SwiftUI views and view models (`AppModel`,
   `PicturesModel`, `EntryFilter`, `AssignmentSelection`); the picture list
-  is an `NSTableView` wrapper (`PictureTable.swift`)
-- `swift/Sources/PicDB/`: the app (window, menus, options, logging setup)
+  is an `NSTableView` wrapper (`PictureTable.swift`, with the context menu,
+  Quick Look and Open With); menu-bar commands and shortcuts
+  (`Commands.swift`, fed by the active tab through focused scene values);
+  `SettingsView`, `HelpView`
+- `swift/Sources/PicDB/`: the app (scenes: main window, Settings, Help;
+  options, logging setup)
 - Help window (Help > PicDB Help, ⌘?): text in
   `swift/Sources/PicDBUI/HelpContent.swift`; update it with UI changes
   (menus, shortcuts, context menu). `HelpTests` checks the shortcut table.
@@ -115,6 +119,8 @@ Versioning
   ```
 
   It commits the change and tags `swift-vX.Y.Z`.
+- Then `make install`, push branch and tag, and publish a GitHub release
+  with the zipped app (`.github/skills/picdb-release/SKILL.md`).
 
 Notes for assistants (Claude or similar)
 - Start with `swift/Sources/PicDB/PicDBApp.swift` and

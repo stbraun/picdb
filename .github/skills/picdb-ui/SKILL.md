@@ -1,6 +1,6 @@
 ---
 name: picdb-ui
-description: 'Develop, debug, and enhance PicDB UI components in SwiftUI (with AppKit where needed). Use when modifying the pictures, groups or tags tabs, the picture table, outlines and filters, editors and assignment checkboxes, confirmation dialogs, drag and drop, previews, or error reporting.'
+description: 'Develop, debug, and enhance PicDB UI components in SwiftUI (with AppKit where needed). Use when modifying the pictures, groups or tags tabs, the picture table and its context menu, outlines and filters, editors and assignment checkboxes, menus and keyboard shortcuts, the Settings or Help window, confirmation dialogs, drag and drop, previews, or error reporting.'
 user-invocable: true
 ---
 
@@ -19,8 +19,18 @@ user-invocable: true
   - it also does save, delete, recalculate hash and import
   - `PicturesView` with `FilterPane`, `PictureTable` (an `NSTableView`
     wrapper), `PictureEditor` and `PicturePreview`
+  - `PictureTable` also owns the context menu (Open, Open With, Quick Look,
+    Reveal, Copy Path, Recalculate Hash, Delete) and the list keys (Space,
+    ⌘↓, ⌫); `PictureTableView` drives the Quick Look panel
+  - Find functions report progress through `PicturesModel.activity`
+    (overlay with Cancel) and an empty result through `notice`
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`.
+- Menu bar: `PicDBCommands` (`Commands.swift`). Each tab publishes a
+  command context with `.focusedSceneValue` only while it is the active tab
+  (`isActive`), so other tabs' commands are disabled.
+- `SettingsView` (Settings scene, `AppSettings`) and `HelpView` (Help
+  window; text in `HelpContent.swift`, `HelpButton` opens a topic).
 
 ## Conventions
 - **Models:** they use value equality, so changed data reaches the views.
@@ -36,7 +46,16 @@ user-invocable: true
   `EntryForm` takes its values in `init` and keeps `.id(entry.id)`.
 - **Confirmations:** deletes and moves ask first (`confirmationDialog`), as
   the Python app did.
-- **Long work:** run it off the main actor (`Task.detached` for file and
-  image work) and show progress where it matters (import).
+- **Long work:** run it off the main actor (`Task.detached` or nonisolated
+  async functions for file and image work), show progress where it matters
+  (import, Find) and let it be cancelled.
+- **Shortcuts:** add them in `Commands.swift` and list them in
+  `HelpContent.shortcuts` (`HelpTests` checks the menu ones). Avoid menu
+  shortcuts that text fields need (⌘⌫); handle such keys in the list views.
+- **Help:** update `HelpContent.swift` with every visible UI change.
 - **Window snapshots:** `--snapshot` with `--snapshot-steps` is a
   development aid. Keep its automation hooks small.
+- **Checking menus:** hand-made `NSEvent`s or `performKeyEquivalent` skip
+  SwiftUI's menu update; post real key events (`CGEvent.postToPid`) when a
+  temporary snapshot hook must test a shortcut. Running the app reads the
+  real settings domain; back it up and restore it around such runs.

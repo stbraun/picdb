@@ -15,10 +15,12 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     records, plus tag and group outlines where each entry is *not used*,
     *required* or *excluded* (excluding an entry also excludes its subtree).
     The toolbar finds missing files, duplicates (same SHA-256) and pictures
-    without tags.
-  - **List** with sortable columns. Double-click opens a picture, and the
-    context menu has Open, Reveal in Finder, Copy Path, Recalculate Hash and
-    Delete.
+    without tags, with a progress bar and Cancel, and says so when nothing
+    is found.
+  - **List** with sortable columns (identifier, path, description).
+    Double-click opens a picture. The context menu has Open, Open With
+    (registered apps, default first), Quick Look (also Space), Reveal in
+    Finder, Copy Path, Recalculate Hash and Delete.
   - **Editor**, for one picture: identifier, path, description, and
     tag/group checkboxes.
   - **Editor**, for several pictures: only the checkboxes, for mass
@@ -38,6 +40,12 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     deleted.
   - Move an entry by dragging it onto another one, after a confirmation.
   - A group's tags are edited in its editor.
+- **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘3 for
+  the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘D/⇧⌘U for the Find
+  functions, ⌘I to import, ⌘N for a new tag or group, ⌫ to delete.
+- **Settings** (⌘,): database connection (password in the Keychain) and
+  log file, with a connection test; saving reconnects at once.
+- **Help** (⌘?): a searchable help window, including all shortcuts.
 - **Status bar:** version, database, counts and memory.
 
 Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
@@ -70,7 +78,10 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    override the settings for one session. A password is never given on the
    command line.
 
-3. Build and install the app:
+3. Install the app: download `PicDB-X.Y.Z.zip` from the
+   [releases](https://github.com/stbraun/picdb/releases) and move
+   `PicDB.app` to Applications (it is not notarized: Control-click it and
+   choose *Open* on the first start), or build it from the sources:
 
    ```bash
    make install    # builds swift/dist/PicDB.app, installs ~/Applications/PicDB.app
@@ -107,8 +118,8 @@ make help      # all targets
 
 | Target (`swift/`) | Purpose |
 |---|---|
-| `PicDB` | The macOS app: window, menus, command-line options, logging setup |
-| `PicDBUI` | SwiftUI views and view models; the picture list uses `NSTableView` |
+| `PicDB` | The macOS app: scenes (main window, Settings, Help), command-line options, logging setup |
+| `PicDBUI` | SwiftUI views and view models, menu commands, Settings and Help; the picture list uses `NSTableView` |
 | `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, ImageIO loading, log file |
 | `picdb-tool` | Maintenance commands (`hash-all`) |
 | `PicDBCoreTests`, `PicDBUITests` | Swift Testing: pure rules, database tests against `pictest`, view models, the editor in a hosted window |
@@ -125,6 +136,8 @@ make help      # all targets
   - Packaging writes it into `Info.plist`; unpackaged runs show "dev".
   - `make bump` changes it, raises the build number, commits and tags
     `swift-vX.Y.Z`. It refuses a dirty working tree.
+  - Releases: push branch and tag, then publish a GitHub release with the
+    zipped app; the steps are in `.github/skills/picdb-release/SKILL.md`.
 - **Signing:** ad hoc, which is enough on this Mac. Other Macs need a
   Developer ID and notarization.
 - **Demo data and window snapshots** for visual checks:

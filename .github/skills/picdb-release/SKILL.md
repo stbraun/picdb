@@ -1,6 +1,6 @@
 ---
 name: picdb-release
-description: 'Release management, version bumping and macOS app packaging for PicDB. Use when releasing a new version with make bump, building and installing PicDB.app, or changing Info.plist, signing or the version file.'
+description: 'Release management, version bumping, macOS app packaging and GitHub releases for PicDB. Use when releasing a new version with make bump, building and installing PicDB.app, publishing a GitHub release, or changing Info.plist, signing or the version file.'
 user-invocable: true
 ---
 
@@ -31,9 +31,49 @@ user-invocable: true
 - Distributing beyond this Mac needs a Developer ID certificate and
   notarization (not set up).
 
+## GitHub release
+- Publish a release for the pushed tag `swift-vX.Y.Z` in `stbraun/picdb`
+  (remote `github`), titled `PicDB X.Y.Z`, with the zipped app attached.
+- Release notes: for people browsing the repository, from
+  `git log --oneline swift-v<previous>..swift-vX.Y.Z`. Sections *New*,
+  *Changed* and *Installing*. The Installing section names the
+  requirements (macOS 15+, PostgreSQL), the prebuilt zip with the Gatekeeper
+  step (ad-hoc signed, not notarized: Control-click › Open on first start,
+  or allow it in System Settings › Privacy & Security), and `make install`.
+- Zip the app built by `make install` with `ditto`, which keeps the
+  signature intact (`zip` can break it), and check the unpacked copy:
+
+  ```bash
+  V=X.Y.Z
+  ditto -c -k --sequesterRsrc --keepParent swift/dist/PicDB.app "PicDB-$V.zip"
+  mkdir ziptest && ditto -x -k "PicDB-$V.zip" ziptest \
+      && codesign --verify --strict ziptest/PicDB.app
+  ```
+
+  Keep the zip and notes out of the repository (temporary directory).
+- Create the release on the existing tag, attach the zip, then check that
+  the downloaded asset has the same SHA-256 as the local zip:
+
+  ```bash
+  gh release create "swift-v$V" --repo stbraun/picdb --verify-tag --latest \
+      --title "PicDB $V" --notes-file notes.md
+  gh release upload "swift-v$V" --repo stbraun/picdb \
+      "PicDB-$V.zip#PicDB.app for macOS 15+ (ad-hoc signed)"
+  gh release download "swift-v$V" --repo stbraun/picdb --pattern "PicDB-$V.zip" \
+      --output downloaded.zip && shasum -a 256 "PicDB-$V.zip" downloaded.zip
+  ```
+
+- Fix the notes later with `gh release edit "swift-v$V" --notes-file notes.md`.
+
 ## Checklist
 1. `make test` passes.
-2. `make bump ...`
-3. `make install`; start it once and check the version in the status bar
+2. Docs are updated for all changes since the last release
+   (`git log --oneline swift-v<previous>..HEAD`): `README.md`, `CLAUDE.md`,
+   `.github/copilot-instructions.md`, `.github/skills/*`, the Help text
+   (`swift/Sources/PicDBUI/HelpContent.swift`) and stale notes in `docs/`.
+   Commit them before bumping, so the tag includes them.
+3. `make bump ...`
+4. `make install`; start it once and check the version in the status bar
    and the start line in `~/.picdb/picdb_swift.log`.
-4. Push branch and tag.
+5. Push branch and tag.
+6. GitHub release with notes and `PicDB-X.Y.Z.zip` (see above).
