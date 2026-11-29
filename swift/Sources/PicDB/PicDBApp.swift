@@ -68,6 +68,12 @@ struct PicDBApp: App {
         }
         .commands { PicDBCommands() }
 
+        Window("PicDB Help", id: HelpView.windowID) {
+            HelpView()
+        }
+        .defaultSize(width: 900, height: 640)
+        .commandsRemoved()  // no extra Window menu entry
+
         Settings {
             SettingsView(overrides: overrides, activeLog: activeLog) { configuration in
                 reconnect(configuration.database)

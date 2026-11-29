@@ -388,6 +388,7 @@ struct ImportSheet: View {
             }
 
             HStack {
+                HelpButton(topic: .importing)
                 Spacer()
                 Button(model.importReport == nil ? "Cancel" : "Done") {
                     model.dismissImportReport()

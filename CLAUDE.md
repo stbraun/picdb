@@ -26,6 +26,9 @@ Key modules and responsibilities
   `PicturesModel`, `EntryFilter`, `AssignmentSelection`); the picture list
   is an `NSTableView` wrapper (`PictureTable.swift`)
 - `swift/Sources/PicDB/`: the app (window, menus, options, logging setup)
+- Help window (Help > PicDB Help, ⌘?): text in
+  `swift/Sources/PicDBUI/HelpContent.swift`; update it with UI changes
+  (menus, shortcuts, context menu). `HelpTests` checks the shortcut table.
 - `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`)
 
 Picture discovery/import

@@ -31,6 +31,7 @@ public struct PicDBCommands: Commands {
     @FocusedValue(\.picturesCommands) private var pictures
     @FocusedValue(\.hierarchyCommands) private var hierarchy
     @FocusedValue(\.selectedTab) private var tab
+    @Environment(\.openWindow) private var openWindow
 
     public init() {}
 
@@ -59,6 +60,12 @@ public struct PicDBCommands: Commands {
             .keyboardShortcut("f")
             .disabled(pictures == nil && hierarchy == nil)
             Divider()
+        }
+
+        CommandGroup(replacing: .help) {
+            Button("PicDB Help") { showHelp(.gettingStarted) }
+                .keyboardShortcut("?")
+            Button("Keyboard Shortcuts") { showHelp(.shortcuts) }
         }
 
         CommandMenu("Pictures") {
@@ -105,6 +112,11 @@ public struct PicDBCommands: Commands {
             Button("Delete…") { pictures?.delete() }
                 .disabled(noSelection)
         }
+    }
+
+    private func showHelp(_ topic: HelpTopic) {
+        HelpNavigator.shared.topic = topic
+        openWindow(id: HelpView.windowID)
     }
 
     private func tabButton(_ title: String, _ value: ContentView.Tab,

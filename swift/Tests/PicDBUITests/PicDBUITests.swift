@@ -152,3 +152,32 @@ typealias Tag = PicDBCore.Tag
         #expect(both.isSubset(of: PictureActions.applications(toOpen: [mov]).apps))
     }
 }
+
+@Suite struct HelpTests {
+    @Test func everyParagraphIsValidMarkdown() throws {
+        for topic in HelpTopic.allCases {
+            for paragraph in topic.sections.flatMap(\.paragraphs) {
+                _ = try AttributedString(
+                    markdown: paragraph,
+                    options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+            }
+            #expect(!topic.sections.isEmpty || topic == .shortcuts, "\(topic) is empty")
+        }
+    }
+
+    @Test func searchFindsTopicsByContent() {
+        #expect(HelpTopic.allCases.filter { $0.matches("") }.count == HelpTopic.allCases.count)
+        #expect(HelpTopic.importing.matches("HEIC"))
+        #expect(HelpTopic.shortcuts.matches("quick look"))
+        #expect(HelpTopic.settings.matches("keychain"))
+        #expect(!HelpTopic.allCases.contains { $0.matches("no such words here") })
+    }
+
+    @Test func shortcutTableListsTheMenuShortcuts() {
+        let keys = HelpContent.shortcuts.flatMap(\.entries).map(\.keys).joined(separator: " ")
+        for shortcut in ["⌘1", "⌘F", "⌘L", "⌘R", "⇧⌘M", "⇧⌘D", "⇧⌘U", "⌘I", "⌘O", "⌘Y",
+                         "⇧⌘R", "⌥⌘C", "⌘N", "⇧⌘N", "⌘,", "⌘?"] {
+            #expect(keys.contains(shortcut), "\(shortcut) missing from the shortcut table")
+        }
+    }
+}

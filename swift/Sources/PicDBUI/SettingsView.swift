@@ -113,6 +113,7 @@ public struct SettingsView: View {
                 Text(errorMessage).foregroundStyle(.red)
             }
             HStack {
+                HelpButton(topic: .settings)
                 Spacer()
                 Button("Revert") { if let saved { draft = saved } }
                     .disabled(draft == saved)

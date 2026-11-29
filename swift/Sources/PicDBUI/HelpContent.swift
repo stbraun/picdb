@@ -1,0 +1,217 @@
+// Text of the Help window (Help > PicDB Help, ⌘?). Inline Markdown per
+// paragraph. Keep it in step with the app: menus in Commands.swift, the
+// picture list's context menu in PictureTable.swift.
+
+import Foundation
+
+enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
+    case gettingStarted, findingPictures, editingPictures, files, importing,
+         tagsAndGroups, shortcuts, settings
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .gettingStarted: "Getting Started"
+        case .findingPictures: "Finding Pictures"
+        case .editingPictures: "Tagging and Grouping"
+        case .files: "Working with Files"
+        case .importing: "Importing Pictures"
+        case .tagsAndGroups: "Managing Tags and Groups"
+        case .shortcuts: "Keyboard Shortcuts"
+        case .settings: "Settings & Troubleshooting"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .gettingStarted: "star"
+        case .findingPictures: "magnifyingglass"
+        case .editingPictures: "tag"
+        case .files: "doc"
+        case .importing: "square.and.arrow.down.on.square"
+        case .tagsAndGroups: "list.bullet.indent"
+        case .shortcuts: "keyboard"
+        case .settings: "gearshape"
+        }
+    }
+
+    var sections: [HelpSection] {
+        switch self {
+        case .gettingStarted: [
+            HelpSection(nil, [
+                "PicDB keeps a catalog of your pictures and videos in a PostgreSQL database. The files stay where they are; PicDB stores their paths, a description, a hash of the content, and the **tags** and **groups** you assign.",
+                "**Tags** describe what a picture shows (*nature › landscape*). **Groups** collect pictures that belong together (*vacation › europe_trip*). Both form hierarchies: an entry can have entries below it.",
+            ]),
+            HelpSection("First steps", [
+                "1. Choose **PicDB › Settings…** (⌘,) and enter the database connection. **Test Connection** checks it, **Save and Reconnect** uses it.",
+                "2. Create a few tags in the **Tags** tab and groups in the **Groups** tab.",
+                "3. In the **Pictures** tab, choose **Import New Pictures…** (⌘I) to register the files of a folder.",
+                "4. Select pictures in the list and assign tags and groups in the editor on the right.",
+            ]),
+            HelpSection("The window", [
+                "**Pictures** (⌘1): filter on the left, list in the middle, editor and preview on the right.",
+                "**Groups** (⌘2) and **Tags** (⌘3): the hierarchy on the left, the selected entry on the right.",
+                "The status bar shows the database in use and how many pictures, groups and tags it holds.",
+            ]),
+        ]
+        case .findingPictures: [
+            HelpSection("Filter", [
+                "**Path** and **Description** are SQL LIKE patterns: `%` matches any text, `_` a single character. `%/2024/%` finds every path containing */2024/*. A picture without a description counts as having an empty one.",
+                "**Max. records** limits how many pictures are loaded.",
+                "Click a tag or group in the filter to cycle it: **required** (the picture must have it) → **excluded** (pictures with it, or with an entry below it, are left out) → not used. The heading shows how many are required and excluded.",
+                "**Load Pictures** (⌘L, or Return in a filter field) shows the matching pictures. **Reset** (⌘R) restores the default filter and empties the list. **Edit Filter** (⌘F) jumps to the Path field.",
+            ]),
+            HelpSection("Find", [
+                "The **Find** menu in the toolbar and the **Pictures** menu offer searches over the whole database:",
+                "• **Missing Files** (⇧⌘M): pictures whose file no longer exists.",
+                "• **Duplicates** (⇧⌘D): pictures with the same content hash.",
+                "• **Pictures Without Tags** (⇧⌘U): up to Max. records untagged pictures.",
+                "A progress bar shows while a search runs; **Cancel** (Esc) stops it and keeps the previous list. When a search finds nothing, a message says so.",
+            ]),
+            HelpSection("The list", [
+                "Click a column header to sort. Select several pictures with ⌘-click or ⇧-click.",
+            ]),
+        ]
+        case .editingPictures: [
+            HelpSection("One picture", [
+                "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The preview below shows images and videos (MPEG files cannot be previewed).",
+            ]),
+            HelpSection("Several pictures", [
+                "With several pictures selected, the editor changes tags and groups for all of them at once. A dash marks an entry that only some of them have; click it to assign it to all, click again to remove it from all.",
+            ]),
+            HelpSection("Hierarchies", [
+                "Assigning a tag or group also assigns all entries above it: tagging *landscape* tags the picture with *nature*, too. Removing an entry also removes the entries below it.",
+                "**Assigned only** shows just the assigned entries and their parents; turn it off to see the whole hierarchy. The search field narrows the list.",
+            ]),
+            HelpSection("Saving", [
+                "**Save** (⌘S) writes the changes; **Revert** discards them. Selecting other pictures also discards unsaved changes.",
+            ]),
+        ]
+        case .files: [
+            HelpSection("Context menu", [
+                "Control-click pictures in the list:",
+                "• **Open** (⌘O, ⌘↓, double-click): opens the files in their default apps.",
+                "• **Open With**: lists the apps that can open the files; the default app comes first. **Other…** chooses any app.",
+                "• **Quick Look** (Space, ⌘Y): previews the files; ↑ and ↓ move through the list while the preview is open.",
+                "• **Reveal in Finder** (⇧⌘R) and **Copy Path** (⌥⌘C).",
+                "• **Recalculate Hash**: reads the files again, e.g. after editing them.",
+                "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
+            ]),
+            HelpSection("Deleting", [
+                "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash.",
+            ]),
+        ]
+        case .importing: [
+            HelpSection(nil, [
+                "**Import New Pictures…** (⌘I) registers files that are not in the database yet.",
+                "Choose a folder and whether to include its subfolders. PicDB imports up to **Max. records** files (from the filter), the first ones by path, so repeated imports work through a large folder step by step.",
+                "Each file is hashed, so duplicates can be found later. A progress bar shows the hashing; afterwards a summary lists what was imported and what was skipped (already registered or unreadable files). The imported pictures appear in the list, ready for tagging.",
+                "Supported file types: JPEG, PNG, GIF, BMP, TIFF, WebP, HEIC/HEIF, PSD/PSB, MP4, MPEG and QuickTime movies.",
+            ]),
+        ]
+        case .tagsAndGroups: [
+            HelpSection("Creating and editing", [
+                "**New** (⌘N) creates a top-level entry, **New Below Selection** (⇧⌘N) a child of the selected one. Identifiers must be unique among siblings only: *2024* can exist below several parents.",
+                "Select an entry to edit its identifier and description. The details show its full path, how many pictures have it, and sample pictures.",
+                "For a group, you can also assign tags; they are saved at once.",
+            ]),
+            HelpSection("Moving", [
+                "Drag an entry onto another to move it there, or use **Move to Top Level** in the context menu. PicDB asks before moving. Pictures and groups assigned to the entry follow its new parent chain.",
+            ]),
+            HelpSection("Deleting", [
+                "**Delete…** (⌫ in the list) removes an entry and its assignments. Entries with children cannot be deleted; move or delete the children first.",
+            ]),
+            HelpSection("Filter", [
+                "The search field above the outline narrows it by name (⌘F jumps there). The filter section searches identifier and description with LIKE patterns; for groups it can also require tags.",
+            ]),
+        ]
+        case .shortcuts: []  // a table, see HelpContent.shortcuts
+        case .settings: [
+            HelpSection("Settings", [
+                "**PicDB › Settings…** (⌘,) holds the database connection and the log file. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
+                "**Save and Reconnect** switches the open window to the database at once. Log changes take effect after restarting PicDB.",
+                "PicDB can be started on another database for one session: `open -n -a PicDB --args --db name` (also `--user`, `--host`, `--port`).",
+            ]),
+            HelpSection("Troubleshooting", [
+                "**Cannot connect:** use **Test Connection** in Settings; check that the PostgreSQL server runs and accepts the user.",
+                "**A picture shows “File not found”:** the file was moved or deleted. **Find Missing Files** lists all such pictures; correct the path in the editor or delete the picture.",
+                "**Log file:** `~/.picdb/picdb_swift.log` by default. PicDB logs its start, imports, deletions and every error it shows.",
+            ]),
+        ]
+        }
+    }
+
+    /// Whether the topic mentions `query` (case- and diacritic-insensitive).
+    func matches(_ query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        var texts: [String] = [title]
+        for section in sections {
+            texts.append(section.heading ?? "")
+            texts += section.paragraphs
+        }
+        if self == .shortcuts {
+            for group in HelpContent.shortcuts {
+                texts.append(group.title)
+                texts += group.entries.flatMap { [$0.keys, $0.action] }
+            }
+        }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return texts.contains { $0.range(of: query, options: options) != nil }
+    }
+}
+
+struct HelpSection: Hashable {
+    let heading: String?
+    let paragraphs: [String]
+
+    init(_ heading: String?, _ paragraphs: [String]) {
+        self.heading = heading
+        self.paragraphs = paragraphs
+    }
+}
+
+enum HelpContent {
+    struct ShortcutGroup: Hashable {
+        let title: String
+        let entries: [Shortcut]
+    }
+
+    struct Shortcut: Hashable {
+        let keys: String
+        let action: String
+    }
+
+    static let shortcuts: [ShortcutGroup] = [
+        ShortcutGroup(title: "Window", entries: [
+            Shortcut(keys: "⌘1  ⌘2  ⌘3", action: "Pictures, Groups, Tags tab"),
+            Shortcut(keys: "⌘F", action: "Edit the filter or search field"),
+            Shortcut(keys: "⌘,", action: "Settings"),
+            Shortcut(keys: "⌘?", action: "PicDB Help"),
+        ]),
+        ShortcutGroup(title: "Pictures", entries: [
+            Shortcut(keys: "⌘L  or  Return", action: "Load pictures matching the filter"),
+            Shortcut(keys: "⌘R", action: "Reset filter and list"),
+            Shortcut(keys: "⇧⌘M", action: "Find missing files"),
+            Shortcut(keys: "⇧⌘D", action: "Find duplicates"),
+            Shortcut(keys: "⇧⌘U", action: "Find pictures without tags"),
+            Shortcut(keys: "⌘I", action: "Import new pictures"),
+            Shortcut(keys: "⌘S", action: "Save the editor's changes"),
+            Shortcut(keys: "Esc", action: "Cancel a running search"),
+        ]),
+        ShortcutGroup(title: "Picture list", entries: [
+            Shortcut(keys: "⌘O  or  ⌘↓", action: "Open"),
+            Shortcut(keys: "Space  or  ⌘Y", action: "Quick Look"),
+            Shortcut(keys: "⇧⌘R", action: "Reveal in Finder"),
+            Shortcut(keys: "⌥⌘C", action: "Copy path"),
+            Shortcut(keys: "⌫", action: "Delete…"),
+        ]),
+        ShortcutGroup(title: "Tags and groups", entries: [
+            Shortcut(keys: "⌘N", action: "New top-level entry"),
+            Shortcut(keys: "⇧⌘N", action: "New entry below the selection"),
+            Shortcut(keys: "⌘S", action: "Save the entry"),
+            Shortcut(keys: "⌫", action: "Delete…"),
+        ]),
+    ]
+}
