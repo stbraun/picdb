@@ -82,6 +82,32 @@ public struct TreeNode<Entry: HierarchyEntry>: Identifiable, Hashable, Sendable 
         return forest.compactMap(prune)
     }
 
+    /// Ids of all nodes in the forest that have children (can be unfolded).
+    public static func branchIDs(_ forest: [TreeNode]) -> Set<Int> {
+        var ids = Set<Int>()
+        func walk(_ nodes: [TreeNode]) {
+            for node in nodes {
+                guard let children = node.children else { continue }
+                ids.insert(node.id)
+                walk(children)
+            }
+        }
+        walk(forest)
+        return ids
+    }
+
+    /// Ids of the ancestors of `id` in the forest, root first; nil if the
+    /// forest does not contain `id`.
+    public static func ancestorIDs(of id: Int, in forest: [TreeNode]) -> [Int]? {
+        for node in forest {
+            if node.id == id { return [] }
+            if let path = ancestorIDs(of: id, in: node.children ?? []) {
+                return [node.id] + path
+            }
+        }
+        return nil
+    }
+
     /// The forest reduced to entries satisfying `include`, their subtrees
     /// and their ancestors.
     public static func filter(_ forest: [TreeNode], where include: (Entry) -> Bool)

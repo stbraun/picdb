@@ -239,6 +239,7 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
     var onlyLabel = "Assigned only"
     @State private var query = ""
     @State private var onlyAssigned: Bool
+    @State private var folding = OutlineFolding()
 
     init(title: String, tree: [TreeNode<Entry>], state: @escaping (Int) -> CheckState,
          toggle: @escaping (Int) -> Void, onlyLabel: String = "Assigned only",
@@ -259,27 +260,32 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
                 Toggle(onlyLabel, isOn: $onlyAssigned)
                     .toggleStyle(.checkbox).controlSize(.small)
                     .help("Show only assigned entries (and their parents)")
+                FoldButton(tree: visibleTree, folding: $folding, reduced: isReduced)
             }
             TextField("Search \(title.lowercased())", text: $query)
                 .textFieldStyle(.roundedBorder)
-            List(visibleTree, children: \.children) { node in
+            HierarchyOutline(tree: visibleTree, folding: $folding, reduced: isReduced) { node in
                 CheckRow(name: node.entry.identifier, state: state(node.id)) {
                     toggle(node.id)
                 }
                 .help(node.entry.description ?? "")
             }
-            .listStyle(.bordered(alternatesRowBackgrounds: true))
+            .onChange(of: query) { $folding.resetReduced() }
+            .onChange(of: onlyAssigned) { $folding.resetReduced() }
         }
         .frame(minWidth: 180)
         .padding(.vertical, 6)
     }
 
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// A search or the "assigned only" view: unfolded to show what it found.
+    private var isReduced: Bool { isSearching || onlyAssigned }
+
     private var visibleTree: [TreeNode<Entry>] {
         let searched = TreeNode.filter(tree, matching: query)
         // While searching, show every match so entries can be assigned.
-        guard onlyAssigned, query.trimmingCharacters(in: .whitespaces).isEmpty else {
-            return searched
-        }
+        guard onlyAssigned, !isSearching else { return searched }
         return TreeNode.filter(searched) { state($0.id) != .off }
     }
 }

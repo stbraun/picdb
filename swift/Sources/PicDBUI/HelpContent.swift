@@ -52,6 +52,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("The window", [
                 "**Pictures** (⌘1): filter on the left, list in the middle, editor and preview on the right.",
                 "**Groups** (⌘2) and **Tags** (⌘3): the hierarchy on the left, the selected entry on the right.",
+                "Every tag and group outline folds: click a triangle (or press → and ←) to unfold or fold one entry, ⌥-click it for the entry and everything below. The button next to the search field or heading unfolds the whole outline, or folds it while anything is unfolded. Search matches, assigned entries (with **Assigned only**) and the selected entry are unfolded automatically.",
                 "The status bar shows the database in use and how many pictures, groups and tags it holds.",
             ]),
         ]

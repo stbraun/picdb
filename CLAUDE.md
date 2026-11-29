@@ -26,7 +26,10 @@ Key modules and responsibilities
 - `swift/Sources/PicDBUI/`: SwiftUI views and view models (`AppModel`,
   `PicturesModel`, `EntryFilter`, `AssignmentSelection`); the picture list
   is an `NSTableView` wrapper (`PictureTable.swift`, with the context menu,
-  Quick Look and Open With); menu-bar commands and shortcuts
+  Quick Look and Open With); the tag and group trees are an
+  `NSOutlineView` wrapper (`HierarchyOutline.swift`, folding state in
+  `TreeOutline.swift`) because SwiftUI `List` logs AppKit reentrancy
+  warnings when rows are inserted; menu-bar commands and shortcuts
   (`Commands.swift`, fed by the active tab through focused scene values);
   `SettingsView`, `HelpView`
 - `swift/Sources/PicDB/`: the app (scenes: main window, Settings, Help;

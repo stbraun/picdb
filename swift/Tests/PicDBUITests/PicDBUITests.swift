@@ -42,6 +42,32 @@ typealias Tag = PicDBCore.Tag
         #expect(TreeNode.filter(forest, matching: "zzz").isEmpty)
     }
 
+    @Test func branchesAndAncestorsForFolding() {
+        let deep = tags + [Tag(id: 7, identifier: "alps", parentID: 2)]
+        let forest = TreeNode.forest(deep)
+        #expect(TreeNode.branchIDs(forest) == [1, 2])
+        #expect(TreeNode.branchIDs(forest[0].children!.filter { $0.id == 3 }).isEmpty)
+        #expect(TreeNode.ancestorIDs(of: 7, in: forest) == [1, 2])
+        #expect(TreeNode.ancestorIDs(of: 1, in: forest) == [])
+        #expect(TreeNode.ancestorIDs(of: 42, in: forest) == nil)
+    }
+
+    @Test func foldingStartsFoldedButReducedTreesStartUnfolded() {
+        var folding = OutlineFolding()
+        #expect(!folding.isOpen(1, reduced: false))
+        #expect(folding.isOpen(1, reduced: true))
+        #expect(!folding.anyOpen([1, 2], reduced: false))
+
+        folding = folding.setting([1], open: true, reduced: false)
+        #expect(folding.isOpen(1, reduced: false) && folding.anyOpen([1, 2], reduced: false))
+
+        // Folding in a reduced tree leaves the full tree's state alone.
+        folding = folding.setting([1, 2], open: false, reduced: true)
+        #expect(!folding.anyOpen([1, 2], reduced: true))
+        #expect(folding.isOpen(1, reduced: false))
+        #expect(folding.setting([2], open: true, reduced: true).isOpen(2, reduced: true))
+    }
+
     @Test func pathOfEntry() {
         let byID = Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0) })
         #expect(hierarchyPath(of: tags[1], in: byID) == "nature / landscape")

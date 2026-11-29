@@ -41,6 +41,7 @@ struct HierarchyChooser<Entry: HierarchyEntry>: View {
     let choices: [Int: FilterChoice]
     let cycle: (Int) -> Void
     @State private var query = ""
+    @State private var folding = OutlineFolding()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -48,19 +49,24 @@ struct HierarchyChooser<Entry: HierarchyEntry>: View {
                 Text(title).font(.headline)
                 Spacer()
                 Text(summary).font(.caption).foregroundStyle(.secondary)
+                FoldButton(tree: visibleTree, folding: $folding, reduced: isSearching)
             }
             TextField("Search \(title.lowercased())", text: $query)
                 .textFieldStyle(.roundedBorder)
-            List(TreeNode.filter(tree, matching: query), children: \.children) { node in
+            HierarchyOutline(tree: visibleTree, folding: $folding, reduced: isSearching) { node in
                 ChoiceRow(name: node.entry.identifier, choice: choices[node.id]) {
                     cycle(node.id)
                 }
                 .help(node.entry.description ?? "")
             }
-            .listStyle(.bordered(alternatesRowBackgrounds: true))
             .frame(minHeight: 120)
+            .onChange(of: query) { $folding.resetReduced() }
         }
     }
+
+    private var visibleTree: [TreeNode<Entry>] { TreeNode.filter(tree, matching: query) }
+
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var summary: String {
         let included = choices.values.filter { $0 == .include }.count

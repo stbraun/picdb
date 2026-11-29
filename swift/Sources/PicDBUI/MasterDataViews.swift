@@ -42,6 +42,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
 
     @State private var selection: Int?
     @State private var query = ""
+    @State private var folding = OutlineFolding()
     /// Set while a new entry is being created: its parent (nil = top level).
     @State private var creatingBelow: Int??
     @State private var pendingMove: PendingMove?
@@ -65,18 +66,24 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
         HSplitView {
             VStack(alignment: .leading, spacing: 6) {
                 FilterSection(filter: filter, app: app, tagTree: tagTree)
-                TextField("Search \(title.lowercased())", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($searchFocused)
-                List(TreeNode.filter(filter.filtered(tree), matching: query), children: \.children,
-                     selection: $selection) { node in
+                HStack(spacing: 4) {
+                    TextField("Search \(title.lowercased())", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($searchFocused)
+                    FoldButton(tree: visibleTree, folding: $folding, reduced: isReduced)
+                }
+                HierarchyOutline(
+                    tree: visibleTree, folding: $folding, reduced: isReduced,
+                    selection: $selection, menu: menuItems(for:),
+                    onDelete: { pendingDelete = selection.flatMap(entry) },
+                    onMove: { dragged, target in
+                        guard let dragged = entry(dragged) else { return }
+                        pendingMove = PendingMove(entry: dragged, newParentID: target)
+                    }
+                ) { node in
                     row(node.entry)
                 }
-                .listStyle(.bordered(alternatesRowBackgrounds: true))
-                .contextMenu(forSelectionType: Int.self) { ids in
-                    contextMenu(for: ids.first.flatMap(entry))
-                }
-                .onDeleteCommand { pendingDelete = selection.flatMap(entry) }
+                .onChange(of: query) { $folding.resetReduced() }
                 HStack {
                     Text(countText)
                         .font(.caption).foregroundStyle(.secondary)
@@ -128,7 +135,13 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
         .onChange(of: tree.first?.id, initial: true) {
             if selectFirst, selection == nil { selection = tree.first?.id }
         }
-        .onChange(of: selection) { if selection != nil { creatingBelow = nil } }
+        .onChange(of: selection) {
+            guard let selection else { return }
+            creatingBelow = nil
+            // Reveal the selection, e.g. a new entry below a folded parent.
+            $folding.set(Set(TreeNode.ancestorIDs(of: selection, in: tree) ?? []), open: true,
+                         reduced: isReduced)
+        }
         .focusedSceneValue(\.hierarchyCommands, isActive ? commands : nil)
         .onChange(of: tree) {
             // Edits change what matches; keep an applied filter current.
@@ -149,6 +162,15 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
         }
     }
 
+    /// The tree after the filter and the search.
+    private var visibleTree: [TreeNode<Entry>] {
+        TreeNode.filter(filter.filtered(tree), matching: query)
+    }
+
+    private var isReduced: Bool {
+        filter.matches != nil || !query.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
     private var countText: String {
         let total = "\(count(tree)) \(title.lowercased())"
         guard let matches = filter.matches else { return total }
@@ -159,36 +181,29 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     private func row(_ entry: Entry) -> some View {
         HStack {
             Text(entry.identifier)
+                .lineLimit(1)
             Spacer(minLength: 12)
             Text(entry.description ?? "")
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-            .help(entry.description ?? "")
-            .draggable(String(entry.id))
-            .dropDestination(for: String.self) { items, _ in
-                guard let id = items.first.flatMap(Int.init), id != entry.id,
-                      let dragged = self.entry(id) else { return false }
-                pendingMove = PendingMove(entry: dragged, newParentID: entry.id)
-                return true
-            }
+        .help(entry.description ?? "")
     }
 
-    @ViewBuilder
-    private func contextMenu(for entry: Entry?) -> some View {
-        if let entry {
-            Button("New \(operations.noun.capitalized) Below") {
+    /// Context menu of a row; dragging a row onto another moves it there.
+    private func menuItems(for entry: Entry) -> [OutlineMenuItem] {
+        [
+            .action("New \(operations.noun.capitalized) Below") {
                 selection = nil
                 creatingBelow = .some(entry.id)
-            }
-            Button("Move to Top Level") {
+            },
+            .action("Move to Top Level", enabled: entry.parentID != nil) {
                 pendingMove = PendingMove(entry: entry, newParentID: nil)
-            }
-            .disabled(entry.parentID == nil)
-            Divider()
-            Button("Delete…") { pendingDelete = entry }
-        }
+            },
+            .separator,
+            .action("Delete…") { pendingDelete = entry },
+        ]
     }
 
     private var moveTitle: String {
