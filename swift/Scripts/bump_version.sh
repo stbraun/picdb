@@ -2,8 +2,9 @@
 # Raise the Swift app version in swift/Config/Version.xcconfig, like
 # `agvtool new-marketing-version` plus `agvtool next-version`: the marketing
 # version changes as requested, the build number always goes up by one.
-# Commits the change and tags it swift-v<version> (bumpversion did the same
-# for the former Python app). Refuses to run on a dirty working tree.
+# Commits the change and tags it v<version>, like the former Python app's
+# releases (2.0.0 and 2.1.0 were tagged swift-v<version>). Refuses to run on
+# a dirty working tree or when the tag exists already.
 #
 # Usage: swift/Scripts/bump_version.sh [major|minor|patch|X.Y.Z]   (default patch)
 #    or: make bump [PART=major|minor|patch] [VERSION=X.Y.Z]
@@ -39,10 +40,14 @@ if [ "$new" = "$current" ]; then
     exit 1
 fi
 new_build=$((build + 1))
+if git rev-parse -q --verify "refs/tags/v$new" >/dev/null; then
+    echo "tag v$new exists already" >&2
+    exit 1
+fi
 
 sed -i '' -e "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $new/" \
           -e "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $new_build/" "$config"
 git add "$config"
 git commit -q -m "Bump Swift version: $current → $new (build $new_build)"
-git tag "swift-v$new"
-echo "Swift PicDB $current ($build) -> $new ($new_build), tagged swift-v$new"
+git tag "v$new"
+echo "Swift PicDB $current ($build) -> $new ($new_build), tagged v$new"

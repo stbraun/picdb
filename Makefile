@@ -80,7 +80,7 @@ verify-hashes:
 	cd swift && swift run -c release picdb-tool verify-hashes $(DB) $(if $(PATH_PATTERN),--path '$(PATH_PATTERN)') \
 		|| [ $$? -eq 1 ]
 
-# Changes $(VERSION_FILE), commits and tags swift-vX.Y.Z. Refuses to run on a
+# Changes $(VERSION_FILE), commits and tags vX.Y.Z. Refuses to run on a
 # dirty working tree.
 bump:
 	swift/Scripts/bump_version.sh $(if $(VERSION),$(VERSION),$(PART))

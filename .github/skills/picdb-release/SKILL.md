@@ -12,7 +12,7 @@ user-invocable: true
 - `make bump` (default patch), `make bump PART=minor|major` or
   `make bump VERSION=x.y.z` runs `swift/Scripts/bump_version.sh`:
   - sets the version and raises the build number
-  - commits and tags `swift-vX.Y.Z`
+  - commits and tags `vX.Y.Z` (releases before 2.2.0: `swift-vX.Y.Z`)
   - refuses a dirty working tree
 - Push the tag with the branch when publishing:
   `git push github master --tags`.
@@ -32,10 +32,10 @@ user-invocable: true
   notarization (not set up).
 
 ## GitHub release
-- Publish a release for the pushed tag `swift-vX.Y.Z` in `stbraun/picdb`
+- Publish a release for the pushed tag `vX.Y.Z` in `stbraun/picdb`
   (remote `github`), titled `PicDB X.Y.Z`, with the zipped app attached.
 - Release notes: for people browsing the repository, from
-  `git log --oneline swift-v<previous>..swift-vX.Y.Z`. Sections *New*,
+  `git log --oneline v<previous>..vX.Y.Z`. Sections *New*,
   *Changed* and *Installing*. The Installing section names the
   requirements (macOS 15+, PostgreSQL), the prebuilt zip with the Gatekeeper
   step (ad-hoc signed, not notarized: Control-click › Open on first start,
@@ -55,20 +55,20 @@ user-invocable: true
   the downloaded asset has the same SHA-256 as the local zip:
 
   ```bash
-  gh release create "swift-v$V" --repo stbraun/picdb --verify-tag --latest \
+  gh release create "v$V" --repo stbraun/picdb --verify-tag --latest \
       --title "PicDB $V" --notes-file notes.md
-  gh release upload "swift-v$V" --repo stbraun/picdb \
+  gh release upload "v$V" --repo stbraun/picdb \
       "PicDB-$V.zip#PicDB.app for macOS 15+ (ad-hoc signed)"
-  gh release download "swift-v$V" --repo stbraun/picdb --pattern "PicDB-$V.zip" \
+  gh release download "v$V" --repo stbraun/picdb --pattern "PicDB-$V.zip" \
       --output downloaded.zip && shasum -a 256 "PicDB-$V.zip" downloaded.zip
   ```
 
-- Fix the notes later with `gh release edit "swift-v$V" --notes-file notes.md`.
+- Fix the notes later with `gh release edit "v$V" --notes-file notes.md`.
 
 ## Checklist
 1. `make test` passes.
 2. Docs are updated for all changes since the last release
-   (`git log --oneline swift-v<previous>..HEAD`): `README.md`, `CLAUDE.md`,
+   (`git log --oneline v<previous>..HEAD`): `README.md`, `CLAUDE.md`,
    `.github/copilot-instructions.md`, `.github/skills/*`, the Help text
    (`swift/Sources/PicDBUI/HelpContent.swift`) and stale notes in `docs/`.
    Commit them before bumping, so the tag includes them.

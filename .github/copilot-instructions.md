@@ -49,7 +49,7 @@ PostgreSQL database. The former Python app is gone; the git tag
 
 ## Releases & Packaging
 - `make bump` (PART=minor|major, VERSION=x.y.z) changes
-  `swift/Config/Version.xcconfig`, commits and tags `swift-vX.Y.Z`.
+  `swift/Config/Version.xcconfig`, commits and tags `vX.Y.Z`.
 - `make app` builds the ad-hoc signed `swift/dist/PicDB.app`; `make install`
   installs it to `~/Applications`.
 - Releases end with a GitHub release carrying the zipped app.

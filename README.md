@@ -149,7 +149,7 @@ make help      # all targets
   `CURRENT_PROJECT_VERSION`) is the only source.
   - Packaging writes it into `Info.plist`; unpackaged runs show "dev".
   - `make bump` changes it, raises the build number, commits and tags
-    `swift-vX.Y.Z`. It refuses a dirty working tree.
+    `vX.Y.Z`. It refuses a dirty working tree.
   - Releases: push branch and tag, then publish a GitHub release with the
     zipped app; the steps are in `.github/skills/picdb-release/SKILL.md`.
 - **Signing:** ad hoc, which is enough on this Mac. Other Macs need a

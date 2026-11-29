@@ -123,7 +123,8 @@ Versioning
   make bump PART=minor      # or PART=major, or VERSION=x.y.z
   ```
 
-  It commits the change and tags `swift-vX.Y.Z`.
+  It commits the change and tags `vX.Y.Z` (2.0.0 and 2.1.0 were tagged
+  `swift-vX.Y.Z`).
 - Then `make install`, push branch and tag, and publish a GitHub release
   with the zipped app (`.github/skills/picdb-release/SKILL.md`).
 
