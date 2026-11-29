@@ -64,6 +64,25 @@ public enum MediaFiles {
         pictures.filter { !exists($0.path) }
     }
 
+    /// `missing(_:)` off the caller's actor, cancellable; `progress` gets
+    /// (checked, total) about every percent and at the end.
+    public static func missing(
+        _ pictures: [PictureRecord],
+        progress: @escaping @Sendable (Int, Int) async -> Void
+    ) async throws -> [PictureRecord] {
+        let step = max(1, pictures.count / 100)
+        var result: [PictureRecord] = []
+        for (index, picture) in pictures.enumerated() {
+            if index % step == 0 {
+                try Task.checkCancellation()
+                await progress(index, pictures.count)
+            }
+            if !exists(picture.path) { result.append(picture) }
+        }
+        await progress(pictures.count, pictures.count)
+        return result
+    }
+
     /// Up to `limit` media files below `folder` whose paths are not in
     /// `existing` (_scan_folder_for_new_media). Candidates of the whole tree
     /// are sorted by path first, so the limit always takes the earliest

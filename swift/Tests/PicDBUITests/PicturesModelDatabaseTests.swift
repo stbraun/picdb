@@ -135,6 +135,40 @@ import PicDBTestSupport
         #expect(app.errorMessage?.contains(missing.identifier) == true)
     }
 
+    @Test func findMissingListsGoneFiles() async throws {
+        let gone = try await picture()
+        let present = try await picture(file: "here")
+        model.findMissing()
+        #expect(model.activity != nil)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.activity == nil)
+        #expect(model.listing == .missing)
+        #expect(model.pictures.contains { $0.id == gone.id })
+        #expect(!model.pictures.contains { $0.id == present.id })
+        #expect(model.notice == nil)
+    }
+
+    @Test func emptySearchResultShowsNotice() async throws {
+        model.limit = 0
+        model.findUntagged()
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.pictures.isEmpty)
+        #expect(model.notice?.title == "No Pictures Without Tags")
+
+        model.load()  // a plain load never shows a notice
+        #expect(model.notice == nil)
+    }
+
+    @Test func cancelledSearchKeepsTheList() async throws {
+        model.findMissing()
+        model.cancelSearch()
+        #expect(!model.isLoading)
+        #expect(model.activity == nil)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(model.listing == .empty)
+        #expect(model.notice == nil)
+    }
+
     @Test func importListsNewPictures() async throws {
         let files = [db.prefix + "x.jpg", db.prefix + "y.png"]
         for file in files {

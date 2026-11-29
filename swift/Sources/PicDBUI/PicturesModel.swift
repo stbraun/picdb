@@ -38,6 +38,19 @@ public final class PicturesModel {
         }
     }
 
+    /// A running search, shown as a progress bar. `total` nil: indeterminate.
+    public struct Activity: Equatable, Sendable {
+        public var title: String
+        public var done = 0
+        public var total: Int?
+    }
+
+    /// Result message of a search that found nothing (shown as a dialog).
+    public struct Notice: Equatable, Sendable {
+        public var title: String
+        public var message: String
+    }
+
     public static let defaultLimit = 500
 
     // Filter criteria (defaults as in the Python filter pane).
@@ -50,6 +63,8 @@ public final class PicturesModel {
     public private(set) var pictures: [PictureRecord] = []
     public private(set) var listing: Listing = .empty
     public private(set) var isLoading = false
+    public private(set) var activity: Activity?
+    public var notice: Notice?
     public var selection: Set<Int> = []
 
     // Editor for the selection (Python: PictureMetadataEditor). One picture:
@@ -107,28 +122,46 @@ public final class PicturesModel {
     /// "load pictures": apply the filter.
     public func load() {
         let filter = filter
-        run(.filtered) { repo in try await repo.pictures(matching: filter) }
+        run(.filtered) { repo, _ in try await repo.pictures(matching: filter) }
     }
 
     /// "find missing pictures": all pictures whose files are gone.
     public func findMissing() {
-        run(.missing) { repo in
+        run(.missing, activity: "Loading pictures…",
+            whenEmpty: Notice(title: "No Missing Files",
+                              message: "The files of all pictures were found.")) { repo, report in
             let all = try await repo.allPictures()
-            return await Task.detached(priority: .userInitiated) {
-                MediaFiles.missing(all)
-            }.value
+            return try await MediaFiles.missing(all) { done, total in
+                await report(Activity(title: "Checking files…", done: done, total: total))
+            }
         }
     }
 
     /// "find duplicate pictures": pictures sharing a hash.
     public func findDuplicates() {
-        run(.duplicates) { repo in try await repo.duplicatePictures() }
+        run(.duplicates, activity: "Searching for duplicates…",
+            whenEmpty: Notice(title: "No Duplicates",
+                              message: "No two pictures have the same hash.")) { repo, _ in
+            try await repo.duplicatePictures()
+        }
     }
 
     /// "find pictures without tags", capped by the limit.
     public func findUntagged() {
         let limit = max(limit, 0)
-        run(.untagged) { repo in try await repo.picturesWithoutTags(limit: limit) }
+        run(.untagged, activity: "Searching for pictures without tags…",
+            whenEmpty: Notice(title: "No Pictures Without Tags",
+                              message: "Every picture has at least one tag.")) { repo, _ in
+            try await repo.picturesWithoutTags(limit: limit)
+        }
+    }
+
+    /// Stop the running search; the list keeps its previous contents.
+    public func cancelSearch() {
+        loading?.cancel()
+        loading = nil
+        isLoading = false
+        activity = nil
     }
 
     /// "reset selection": default criteria and an empty list (⌘R).
@@ -144,6 +177,7 @@ public final class PicturesModel {
         resetEditor()
         listing = .empty
         isLoading = false
+        activity = nil
     }
 
     public func cycleChoice(forTag id: Int) {
@@ -298,20 +332,39 @@ public final class PicturesModel {
 
     public func dismissImportReport() { importReport = nil }
 
-    private func run(_ listing: Listing,
-                     _ fetch: @escaping @Sendable (Repository) async throws -> [PictureRecord]) {
+    typealias Report = @Sendable (Activity) async -> Void
+
+    /// Fetch pictures into the list. With `activity`, a progress bar shows
+    /// while it runs (`fetch` may refine it through its report closure), and
+    /// `whenEmpty` is shown when nothing was found.
+    private func run(_ listing: Listing, activity title: String? = nil,
+                     whenEmpty: Notice? = nil,
+                     _ fetch: @escaping @Sendable (Repository, @escaping Report) async throws
+                        -> [PictureRecord]) {
         loading?.cancel()
         isLoading = true
+        notice = nil
+        activity = title.map { Activity(title: $0) }
         let repository = app.repository
         loading = Task {
+            let report: Report = { [weak self] update in
+                await MainActor.run {
+                    guard let self, !Task.isCancelled, self.activity != nil else { return }
+                    self.activity = update
+                }
+            }
             await app.perform {
-                let result = try await fetch(repository)
+                let result = try await fetch(repository, report)
                 try Task.checkCancellation()
                 pictures = result
                 self.listing = listing
                 selection = selection.intersection(result.map(\.id))
+                if result.isEmpty { notice = whenEmpty }
             }
-            if !Task.isCancelled { isLoading = false }
+            if !Task.isCancelled {
+                isLoading = false
+                activity = nil
+            }
         }
     }
 }

@@ -25,6 +25,11 @@ public struct PicturesView: View {
                 listHeader
                 PictureTable(pictures: model.pictures, selection: $model.selection,
                              actions: tableActions)
+                    .overlay {
+                        if let activity = model.activity {
+                            ActivityOverlay(activity: activity) { model.cancelSearch() }
+                        }
+                    }
             }
             .frame(minWidth: 420)
             VSplitView {
@@ -48,6 +53,13 @@ public struct PicturesView: View {
         } message: {
             Text("Tag and group assignments are removed, too. Files stay on disk "
                  + "unless you move them to the Trash.")
+        }
+        .alert(model.notice?.title ?? "", isPresented: Binding(
+            get: { model.notice != nil },
+            set: { if !$0 { model.notice = nil } })) {
+            Button("OK") { model.notice = nil }
+        } message: {
+            Text(model.notice?.message ?? "")
         }
         .sheet(isPresented: $showingImport) {
             ImportSheet(model: model)
@@ -288,6 +300,40 @@ struct CheckRow: View {
         case .on: "assigned"
         case .mixed: "assigned to some"
         case .off: "not assigned"
+        }
+    }
+}
+
+/// Progress of a running search over the picture list, with Cancel.
+struct ActivityOverlay: View {
+    let activity: PicturesModel.Activity
+    let cancel: () -> Void
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.background.opacity(0.6))
+            VStack(alignment: .leading, spacing: 10) {
+                if let total = activity.total {
+                    ProgressView(value: Double(activity.done), total: Double(max(total, 1))) {
+                        Text(activity.title)
+                    } currentValueLabel: {
+                        Text("\(activity.done) of \(total)").monospacedDigit()
+                    }
+                } else {
+                    ProgressView {
+                        Text(activity.title)
+                    }
+                    .progressViewStyle(.linear)
+                }
+                HStack {
+                    Spacer()
+                    Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding(16)
+            .frame(width: 320)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .shadow(radius: 6)
         }
     }
 }

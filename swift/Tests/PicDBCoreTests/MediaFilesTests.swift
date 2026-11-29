@@ -86,9 +86,40 @@ import Testing
         #expect(MediaFiles.missing([picture1, picture2, remote, fileURL]) == [picture2])
     }
 
+    @Test func missingPicturesReportProgress() async throws {
+        let existing = try file("existing.jpg")
+        let pictures = (0..<250).map {
+            PictureRecord(id: $0, identifier: "p\($0)",
+                          path: $0 % 50 == 0 ? existing : "/nonexistent/\($0).jpg")
+        }
+        let reports = Reports()
+        let missing = try await MediaFiles.missing(pictures) { done, total in
+            await reports.add(done, total)
+        }
+        #expect(missing.count == 245)
+        let seen = await reports.values
+        #expect(seen.allSatisfy { $0.total == 250 })
+        #expect(seen.last?.done == 250)
+        #expect(seen.map(\.done) == seen.map(\.done).sorted())
+    }
+
+    @Test func missingPicturesCanBeCancelled() async throws {
+        let pictures = [PictureRecord(id: 1, identifier: "a", path: "/nonexistent/a.jpg")]
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await MediaFiles.missing(pictures) { _, _ in }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
     @Test func remoteReferencesCannotBeLocalFiles() {
         #expect(throws: PicDBError.self) {
             try MediaFiles.localFileURL(for: "ftp://host/a.jpg")
         }
     }
+}
+
+private actor Reports {
+    var values: [(done: Int, total: Int)] = []
+    func add(_ done: Int, _ total: Int) { values.append((done, total)) }
 }
