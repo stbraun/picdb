@@ -8,23 +8,28 @@ public struct PicturesView: View {
     @State private var model: PicturesModel
     @State private var confirmingDelete = false
     @State private var showingImport = false
+    @State private var tableHandle = PictureTableHandle()
+    @FocusState private var filterFocused: Bool
     let app: AppModel
     let automation: [String]
+    /// Whether this tab is shown; only then it offers menu-bar commands.
+    let isActive: Bool
 
-    public init(app: AppModel, automation: [String] = []) {
+    public init(app: AppModel, automation: [String] = [], isActive: Bool = true) {
         self.app = app
         self.automation = automation
+        self.isActive = isActive
         _model = State(initialValue: PicturesModel(app: app))
     }
 
     public var body: some View {
         HSplitView {
-            FilterPane(model: model, app: app)
+            FilterPane(model: model, app: app, pathFocused: $filterFocused)
                 .frame(minWidth: 260, idealWidth: 300, maxWidth: 420)
             VStack(spacing: 0) {
                 listHeader
                 PictureTable(pictures: model.pictures, selection: $model.selection,
-                             actions: tableActions)
+                             actions: tableActions, handle: tableHandle)
                     .overlay {
                         if let activity = model.activity {
                             ActivityOverlay(activity: activity) { model.cancelSearch() }
@@ -41,6 +46,7 @@ public struct PicturesView: View {
             .frame(minWidth: 380, idealWidth: 560)
         }
         .toolbar { toolbar }
+        .focusedSceneValue(\.picturesCommands, isActive ? commands : nil)
         .task(id: model.selection) { await model.selectionChanged() }
         .task { await runAutomation() }
         .confirmationDialog(deleteTitle, isPresented: $confirmingDelete) {
@@ -69,6 +75,15 @@ public struct PicturesView: View {
     private var deleteTitle: String {
         let count = model.selection.count
         return "Delete \(count) picture\(count == 1 ? "" : "s")?"
+    }
+
+    private var commands: PicturesCommandContext {
+        PicturesCommandContext(
+            model: model,
+            focusFilter: { filterFocused = true },
+            importPictures: { showingImport = true },
+            delete: { if !model.selection.isEmpty { confirmingDelete = true } },
+            quickLook: { tableHandle.table?.showQuickLook() })
     }
 
     private var tableActions: PictureTableActions {
@@ -116,21 +131,20 @@ public struct PicturesView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             Button("Load Pictures", systemImage: "arrow.down.circle") { model.load() }
-                .help("Load pictures matching the filter (⏎ in a filter field)")
+                .help("Load pictures matching the filter (⌘L, ⏎ in a filter field)")
             Menu("Find", systemImage: "magnifyingglass") {
-                Button("Missing Files") { model.findMissing() }
-                Button("Duplicates") { model.findDuplicates() }
-                Button("Pictures Without Tags") { model.findUntagged() }
+                Button("Missing Files (⇧⌘M)") { model.findMissing() }
+                Button("Duplicates (⇧⌘D)") { model.findDuplicates() }
+                Button("Pictures Without Tags (⇧⌘U)") { model.findUntagged() }
             }
             Button("Import New Pictures…", systemImage: "square.and.arrow.down.on.square") {
                 showingImport = true
             }
-            .help("Register media files of a folder that are not in the database yet")
+            .help("Register media files of a folder that are not in the database yet (⌘I)")
             Button("Delete…", systemImage: "trash") { confirmingDelete = true }
                 .disabled(model.selection.isEmpty)
-                .help("Delete the selected pictures")
+                .help("Delete the selected pictures (⌫ in the list)")
             Button("Reset", systemImage: "arrow.counterclockwise") { model.reset() }
-                .keyboardShortcut("r", modifiers: .command)
                 .help("Reset filter and list (⌘R)")
         }
     }

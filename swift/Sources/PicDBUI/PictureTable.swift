@@ -19,16 +19,25 @@ public struct PictureTableActions {
     }
 }
 
+/// Lets the owner reach the table, e.g. for Quick Look from the menu bar.
+@MainActor final class PictureTableHandle {
+    weak var table: PictureTableView?
+    init() {}
+}
+
 public struct PictureTable: NSViewRepresentable {
     let pictures: [PictureRecord]
     @Binding var selection: Set<Int>
     var actions = PictureTableActions()
+    var handle: PictureTableHandle?
 
-    public init(pictures: [PictureRecord], selection: Binding<Set<Int>>,
-                actions: PictureTableActions = PictureTableActions()) {
+    init(pictures: [PictureRecord], selection: Binding<Set<Int>>,
+         actions: PictureTableActions = PictureTableActions(),
+         handle: PictureTableHandle? = nil) {
         self.pictures = pictures
         _selection = selection
         self.actions = actions
+        self.handle = handle
     }
 
     struct Column {
@@ -67,7 +76,14 @@ public struct PictureTable: NSViewRepresentable {
         table.quickLookURLs = { [weak coordinator = context.coordinator] in
             coordinator?.quickLookURLs ?? []
         }
+        table.openSelection = { [weak coordinator = context.coordinator] in
+            coordinator?.openClicked()
+        }
+        table.deleteSelection = { [weak coordinator = context.coordinator] in
+            coordinator?.deleteSelection()
+        }
         context.coordinator.table = table
+        handle?.table = table
 
         let scroll = NSScrollView()
         scroll.documentView = table
@@ -302,6 +318,13 @@ public struct PictureTable: NSViewRepresentable {
             Task { @MainActor in action?() }
         }
 
+        /// ⌫ in the list.
+        func deleteSelection() {
+            guard let table, !table.selectedRowIndexes.isEmpty, let action = actions.delete
+            else { return NSSound.beep() }
+            Task { @MainActor in action() }
+        }
+
         @objc func deleteClicked() {
             selectClickedRow()
             let action = actions.delete
@@ -399,6 +422,9 @@ public enum PictureActions {
 /// files (context menu, space bar; arrow keys move on while it is open).
 final class PictureTableView: NSTableView, @preconcurrency QLPreviewPanelDataSource,
     @preconcurrency QLPreviewPanelDelegate {
+    /// ⌘↓ and ⌫/⌘⌫ (Finder's open and delete keys).
+    var openSelection: () -> Void = {}
+    var deleteSelection: () -> Void = {}
     /// Files to preview, asked when the panel opens or the selection changes.
     var quickLookURLs: () -> [URL] = { [] }
     private var previewURLs: [URL] = []
@@ -428,29 +454,39 @@ final class PictureTableView: NSTableView, @preconcurrency QLPreviewPanelDataSou
     }
 
     override func keyDown(with event: NSEvent) {
-        if event.charactersIgnoringModifiers == " ",
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        switch (event.specialKey, modifiers) {
+        case (nil, []) where event.charactersIgnoringModifiers == " ":
             toggleQuickLook()
-        } else {
+        case (.downArrow?, .command):
+            openSelection()
+        case (.delete?, []), (.delete?, .command), (.deleteForward?, []):
+            deleteSelection()
+        default:
             super.keyDown(with: event)
         }
     }
 
     // MARK: Quick Look panel control (NSResponder)
+    // Declared nonisolated by the SDK; AppKit calls them on the main thread.
 
     override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
 
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
-        previewURLs = quickLookURLs()
-        panel.dataSource = self
-        panel.delegate = self
-        panel.reloadData()
+        MainActor.assumeIsolated {
+            previewURLs = quickLookURLs()
+            panel.dataSource = self
+            panel.delegate = self
+            panel.reloadData()
+        }
     }
 
     override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
-        panel.dataSource = nil
-        panel.delegate = nil
-        previewURLs = []
+        MainActor.assumeIsolated {
+            panel.dataSource = nil
+            panel.delegate = nil
+            previewURLs = []
+        }
     }
 
     func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }

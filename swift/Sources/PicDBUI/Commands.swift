@@ -1,0 +1,116 @@
+// Menu-bar commands with keyboard shortcuts. The active tab publishes what
+// it can do as a focused scene value; commands of other tabs are disabled.
+
+import SwiftUI
+
+/// What the pictures tab offers to the menu bar.
+struct PicturesCommandContext {
+    let model: PicturesModel
+    let focusFilter: () -> Void
+    let importPictures: () -> Void
+    let delete: () -> Void
+    let quickLook: () -> Void
+}
+
+/// What the tags or groups tab offers to the menu bar.
+struct HierarchyCommandContext {
+    let noun: String
+    let newTopLevel: () -> Void
+    /// nil without a selection.
+    let newBelowSelection: (() -> Void)?
+    let focusSearch: () -> Void
+}
+
+extension FocusedValues {
+    @Entry var picturesCommands: PicturesCommandContext?
+    @Entry var hierarchyCommands: HierarchyCommandContext?
+    @Entry var selectedTab: Binding<ContentView.Tab>?
+}
+
+public struct PicDBCommands: Commands {
+    @FocusedValue(\.picturesCommands) private var pictures
+    @FocusedValue(\.hierarchyCommands) private var hierarchy
+    @FocusedValue(\.selectedTab) private var tab
+
+    public init() {}
+
+    public var body: some Commands {
+        // A single window: File > New creates tags and groups instead.
+        CommandGroup(replacing: .newItem) {
+            Button("New \(hierarchy?.noun.capitalized ?? "Entry")") { hierarchy?.newTopLevel() }
+                .keyboardShortcut("n")
+                .disabled(hierarchy == nil)
+            Button("New \(hierarchy?.noun.capitalized ?? "Entry") Below Selection") {
+                hierarchy?.newBelowSelection?()
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+            .disabled(hierarchy?.newBelowSelection == nil)
+        }
+
+        CommandGroup(before: .toolbar) {
+            tabButton("Pictures", .pictures, key: "1")
+            tabButton("Groups", .groups, key: "2")
+            tabButton("Tags", .tags, key: "3")
+            Divider()
+            Button("Edit Filter") {
+                pictures?.focusFilter()
+                hierarchy?.focusSearch()
+            }
+            .keyboardShortcut("f")
+            .disabled(pictures == nil && hierarchy == nil)
+            Divider()
+        }
+
+        CommandMenu("Pictures") {
+            let model = pictures?.model
+            let inactive = model == nil
+            let noSelection = model?.selection.isEmpty ?? true
+            Button("Load Pictures") { model?.load() }
+                .keyboardShortcut("l")
+                .disabled(inactive)
+            Button("Reset Filter and List") { model?.reset() }
+                .keyboardShortcut("r")
+                .disabled(inactive)
+            Divider()
+            Button("Find Missing Files") { model?.findMissing() }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+                .disabled(inactive)
+            Button("Find Duplicates") { model?.findDuplicates() }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(inactive)
+            Button("Find Pictures Without Tags") { model?.findUntagged() }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+                .disabled(inactive)
+            Button("Import New Pictures…") { pictures?.importPictures() }
+                .keyboardShortcut("i")
+                .disabled(inactive)
+            Divider()
+            Button("Open") { if let model { PictureActions.open(model.selectedPictures) } }
+                .keyboardShortcut("o")
+                .disabled(noSelection)
+            Button("Quick Look") { pictures?.quickLook() }
+                .keyboardShortcut("y")
+                .disabled(noSelection)
+            Button("Reveal in Finder") {
+                if let model { PictureActions.revealInFinder(model.selectedPictures) }
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(noSelection)
+            Button("Copy Path") { if let model { PictureActions.copyPaths(model.selectedPictures) } }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(noSelection)
+            Button("Recalculate Hash") { Task { await model?.recalculateHashes() } }
+                .disabled(noSelection)
+            // ⌫ in the list; a menu shortcut ⌘⌫ would steal it from text fields.
+            Button("Delete…") { pictures?.delete() }
+                .disabled(noSelection)
+        }
+    }
+
+    private func tabButton(_ title: String, _ value: ContentView.Tab,
+                           key: KeyEquivalent) -> some View {
+        Button(title) { tab?.wrappedValue = value }
+            .keyboardShortcut(key)
+            .disabled(tab == nil)
+    }
+}

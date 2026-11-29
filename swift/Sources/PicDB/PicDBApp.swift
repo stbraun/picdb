@@ -55,9 +55,7 @@ struct PicDBApp: App {
             .task { await snapshotIfRequested() }
             .onAppear { NSApplication.shared.activate() }
         }
-        .commands {
-            CommandGroup(replacing: .newItem) {}  // a single window
-        }
+        .commands { PicDBCommands() }
     }
 
     /// PicDB.app shows resrc/Icon.icns (the Python app's icon) through its

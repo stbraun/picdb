@@ -24,13 +24,15 @@ public struct ContentView: View {
     public var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $tab) {
-                PicturesView(app: app, automation: automation)
+                PicturesView(app: app, automation: automation, isActive: tab == .pictures)
                     .tabItem { Label("Pictures", systemImage: "photo.on.rectangle") }
                     .tag(Tab.pictures)
-                GroupsView(app: app, selectFirst: automation.contains("select"))
+                GroupsView(app: app, selectFirst: automation.contains("select"),
+                           isActive: tab == .groups)
                     .tabItem { Label("Groups", systemImage: "rectangle.stack") }
                     .tag(Tab.groups)
-                TagsView(app: app, selectFirst: automation.contains("select"))
+                TagsView(app: app, selectFirst: automation.contains("select"),
+                         isActive: tab == .tags)
                     .tabItem { Label("Tags", systemImage: "tag") }
                     .tag(Tab.tags)
             }
@@ -39,6 +41,7 @@ public struct ContentView: View {
             StatusBar(app: app)
         }
         .frame(minWidth: 1100, minHeight: 650)
+        .focusedSceneValue(\.selectedTab, $tab)
         .alert("Error", isPresented: Binding(
             get: { app.errorMessage != nil },
             set: { if !$0 { app.errorMessage = nil } })) {

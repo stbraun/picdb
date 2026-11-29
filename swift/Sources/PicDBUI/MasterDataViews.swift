@@ -36,6 +36,8 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     /// Groups only: tags for the "required tags" filter.
     var tagTree: [TreeNode<Tag>]?
     var selectFirst = false
+    /// Whether this tab is shown; only then it offers menu-bar commands.
+    var isActive = true
     @ViewBuilder let detail: (Entry) -> Detail
 
     @State private var selection: Int?
@@ -44,6 +46,15 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     @State private var creatingBelow: Int??
     @State private var pendingMove: PendingMove?
     @State private var pendingDelete: Entry?
+    @FocusState private var searchFocused: Bool
+
+    private var commands: HierarchyCommandContext {
+        HierarchyCommandContext(
+            noun: operations.noun,
+            newTopLevel: { creatingBelow = .some(nil) },
+            newBelowSelection: selection.map { id in { creatingBelow = .some(id) } },
+            focusSearch: { searchFocused = true })
+    }
 
     struct PendingMove: Equatable {
         let entry: Entry
@@ -56,6 +67,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                 FilterSection(filter: filter, app: app, tagTree: tagTree)
                 TextField("Search \(title.lowercased())", text: $query)
                     .textFieldStyle(.roundedBorder)
+                    .focused($searchFocused)
                 List(TreeNode.filter(filter.filtered(tree), matching: query), children: \.children,
                      selection: $selection) { node in
                     row(node.entry)
@@ -64,15 +76,16 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                 .contextMenu(forSelectionType: Int.self) { ids in
                     contextMenu(for: ids.first.flatMap(entry))
                 }
+                .onDeleteCommand { pendingDelete = selection.flatMap(entry) }
                 HStack {
                     Text(countText)
                         .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Menu("New", systemImage: "plus") {
-                        Button("New Top-Level \(operations.noun.capitalized)") {
+                        Button("New Top-Level \(operations.noun.capitalized) (⌘N)") {
                             creatingBelow = .some(nil)
                         }
-                        Button("New \(operations.noun.capitalized) Below Selection") {
+                        Button("New \(operations.noun.capitalized) Below Selection (⇧⌘N)") {
                             creatingBelow = .some(selection)
                         }
                         .disabled(selection == nil)
@@ -83,7 +96,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                     }
                     .labelStyle(.iconOnly)
                     .disabled(selection == nil)
-                    .help("Delete the selected \(operations.noun)")
+                    .help("Delete the selected \(operations.noun) (⌫ in the list)")
                 }
             }
             .padding(10)
@@ -116,6 +129,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
             if selectFirst, selection == nil { selection = tree.first?.id }
         }
         .onChange(of: selection) { if selection != nil { creatingBelow = nil } }
+        .focusedSceneValue(\.hierarchyCommands, isActive ? commands : nil)
         .onChange(of: tree) {
             // Edits change what matches; keep an applied filter current.
             if filter.matches != nil { Task { await filter.apply(app: app) } }
@@ -331,11 +345,13 @@ extension String {
 public struct TagsView: View {
     let app: AppModel
     let selectFirst: Bool
+    let isActive: Bool
     @State private var filter: EntryFilter<Tag>
 
-    public init(app: AppModel, selectFirst: Bool = false) {
+    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true) {
         self.app = app
         self.selectFirst = selectFirst
+        self.isActive = isActive
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             try await repository.tags(matching: query.identifier, description: query.description,
@@ -346,7 +362,7 @@ public struct TagsView: View {
     public var body: some View {
         HierarchyBrowser(title: "Tags", tree: app.tagTree, app: app,
                          operations: operations, filter: filter,
-                         selectFirst: selectFirst) { tag in
+                         selectFirst: selectFirst, isActive: isActive) { tag in
             TagDetail(tag: tag, app: app)
         }
     }
@@ -374,11 +390,13 @@ public struct TagsView: View {
 public struct GroupsView: View {
     let app: AppModel
     let selectFirst: Bool
+    let isActive: Bool
     @State private var filter: EntryFilter<PictureGroup>
 
-    public init(app: AppModel, selectFirst: Bool = false) {
+    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true) {
         self.app = app
         self.selectFirst = selectFirst
+        self.isActive = isActive
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             try await repository.groups(matching: query.identifier,
@@ -390,7 +408,7 @@ public struct GroupsView: View {
     public var body: some View {
         HierarchyBrowser(title: "Groups", tree: app.groupTree, app: app,
                          operations: operations, filter: filter, tagTree: app.tagTree,
-                         selectFirst: selectFirst) { group in
+                         selectFirst: selectFirst, isActive: isActive) { group in
             GroupDetail(group: group, app: app)
         }
     }

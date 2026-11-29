@@ -98,6 +98,11 @@ public final class PicturesModel {
 
     public init(app: AppModel) { self.app = app }
 
+    /// The selected pictures in list order.
+    public var selectedPictures: [PictureRecord] {
+        pictures.filter { selection.contains($0.id) }
+    }
+
     public var selectedPicture: PictureRecord? {
         guard selection.count == 1, let id = selection.first else { return nil }
         return pictures.first { $0.id == id }

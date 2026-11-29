@@ -8,11 +8,13 @@ import SwiftUI
 struct FilterPane: View {
     @Bindable var model: PicturesModel
     let app: AppModel
+    var pathFocused: FocusState<Bool>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Form {
                 TextField("Path", text: $model.pathPattern, prompt: Text("%"))
+                    .focused(pathFocused)
                     .help("SQL LIKE pattern on the path, e.g. %/2024/%")
                 TextField("Description", text: $model.descriptionPattern, prompt: Text("%"))
                     .help("SQL LIKE pattern on the description")
