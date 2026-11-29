@@ -1,0 +1,8 @@
+// Version of the Swift PicDB app: the single source of truth.
+// Packaging (swift/Scripts/build_app.sh) writes it into Info.plist.
+// Change it with `make swift-bump` (PART=major|minor|patch, or VERSION=x.y.z);
+// every bump also raises the build number, like `agvtool next-version`.
+// The Python app keeps its own version (bumpversion) until it is retired.
+
+MARKETING_VERSION = 1.12.1
+CURRENT_PROJECT_VERSION = 1

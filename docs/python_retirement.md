@@ -1,0 +1,115 @@
+# Retiring the Python app
+
+*Status: prepared, not started. Written 2026-11-29 for PicDB 1.12.1.*
+
+The Swift app (`swift/`) replaces the Python/Tkinter app. Both use the same
+PostgreSQL schema, so they can run side by side until the switch. This
+document lists what the Swift app covers, what is still open, and how the
+Python code is removed once you decide to.
+
+**Decision so far:** prepare, don't remove. The Python code stays until the
+Swift app has been used on `npix` for a while, and the gaps below are closed
+or accepted.
+
+## 1. Parity checklist
+
+✅ done · ⚠️ different on purpose · ❌ gap · 🧪 still to try by hand
+
+### Pictures
+
+| Python feature | Swift | Notes |
+|---|:-:|---|
+| Filter: path, description, max. records | ✅ | |
+| Filter: required / excluded tags and groups (subtrees) | ✅ | One click cycles each entry |
+| Load pictures, reset (⌘R) | ✅ | |
+| Find missing pictures | ✅ | |
+| Find duplicate pictures (by hash) | ✅ | Hash column; sortable |
+| Find pictures without tags | ✅ | |
+| Find new pictures (import) | ✅ | Parallel hashing with progress |
+| Editor: name, path, description | ✅ | |
+| Tags and groups of one picture | ✅ | Checkboxes. Fixed in Python too (c7b1669): deselecting a child keeps a selected parent |
+| Mass assignment for several pictures | ✅ | Mixed state for partly assigned entries |
+| Delete records | ✅ | |
+| Delete files too | ⚠️ | Moves files to the Trash instead of removing them |
+| Show in external viewer, reveal in Finder | ✅ | Plus Copy Path |
+| Recalculate hash | ✅ | |
+| Preview: EXIF orientation, ICC profiles | ✅ | ImageIO |
+| Preview: PSD/PSB | ✅ | All 87 PSDs in npix match the Python preview (§9.2) |
+| Preview: video | ⚠️ | New: MP4/MOV play inline; MPG opens externally |
+| Unsaved edits on selection change | ✅ | Dropped, as in Python |
+
+### Groups and tags
+
+| Python feature | Swift | Notes |
+|---|:-:|---|
+| List as hierarchy | ✅ | Searchable outline (substring) |
+| Filter on name pattern, description, max. records | ❌ | Only search by identifier |
+| Groups: filter by tags | ❌ | |
+| Add, edit, save, delete | ✅ 🧪 | Delete refuses entries with children (tags too now) |
+| Move by drag and drop, with confirmation | ✅ 🧪 | Plus "Move to Top Level" |
+| Tags of a group (saved at once) | ✅ | |
+| Pictures of a tag or group | ✅ | Count plus the first 200 |
+
+### Application
+
+| Python feature | Swift | Notes |
+|---|:-:|---|
+| `--db --user --host --port` | ✅ | |
+| `--passwd` | ⚠️ | Dropped on purpose: password from the config file or `PGPASSWORD` |
+| `--title`, `--geometry`, `ui.geometry` | ⚠️ | macOS restores window size and position |
+| Config search path (`./picdb_app.yaml`, `~/.picdb/…`, bundled) | ✅ | |
+| Logging config (`config_log.yaml`, log file) | ❌ | Swift logs to stderr; no log file yet |
+| Method tracing (`trace.*`) | ⚠️ | Dropped; use Instruments |
+| Clear caches, cache statistics | ⚠️ | No entity caches (§10) |
+| Status: version, database, counts, memory | ✅ | |
+| Packaging and install (`make build/install`) | ✅ | `make swift-app` / `swift-install`, ad-hoc signed |
+| Versioning | ✅ | `swift/Config/Version.xcconfig`, `make swift-bump` |
+
+### Scripts and tools
+
+| Item | Status | Notes |
+|---|:-:|---|
+| `scripts/*.sql` (setup, migrations, repair) | ✅ | Plain SQL; they stay |
+| `test/cleardb.sql` | ✅ | Used by the Swift tests; stays |
+| `scripts/update_picture_hashes.py` | ❌ | Needs a Swift command (e.g. `picdb-tool hash-all`) or is dropped |
+| `scripts/start_npix.sh` | ❌ | Replace with `open -a PicDB --args --db npix`, or set `db.name: npix` in `~/.picdb/picdb_app.yaml` |
+
+### Still to verify by hand
+
+1. Drag and drop, and create / move / delete in the tags and groups tabs.
+   These are the only features without an automated check.
+2. A few days of normal use on `npix`, especially preview speed with large
+   originals and the picture list with high max. records.
+
+## 2. Removal plan
+
+Do these in order, each step on its own commit:
+
+1. **Merge `swift-port` into `master`.** Both apps then live on `master`.
+2. **Close or accept the gaps** marked ❌ above.
+3. **Switch:** use the Swift app only. `make swift-install` already installs
+   it as `~/Applications/PicDB.app`; `make install` would put the Python
+   app back.
+4. **Tag the last Python state** on `master`: `git tag python-final`. Do it
+   right before removal, so later Python fixes are included.
+5. **Remove the Python app:**
+   - Code and tests: `picdb/`, `start_picdb.py`, `test/*.py` and
+     `test/__init__.py` (keep `test/cleardb.sql`)
+   - Packaging: `Pipfile`, `Pipfile.lock` (untracked), `setup.py`,
+     `MANIFEST.in`, `PicDB.spec`, `builder.sh`, `create_app.sh`,
+     `.bumpversion.cfg`
+   - Docs and resources: `docs/source/` and `docs/Makefile` (Sphinx API
+     docs), `README.rst`, `resrc/pylintrc`
+   - Scripts: `scripts/update_picture_hashes.py`, `scripts/set_pypath.sh`,
+     `scripts/start_npix.sh` (after its replacement)
+   - Makefile: the Python targets (`deps run test lint build install
+     uninstall docs bump`); rename the `swift-*` targets to the plain names
+6. **Rewrite the docs:** `README.md`, `CLAUDE.md`, and
+   `.github/copilot-instructions.md` with `.github/skills/*`, which all
+   describe the Python code. Fold `swift/README.md` into `README.md`.
+7. **Optional:** move `swift/` to the repository root. Only
+   `swift/Scripts/build_app.sh`, `bump_version.sh` and the Makefile refer
+   to the `swift/` paths.
+
+Keep: `scripts/*.sql`, `test/cleardb.sql`, `docs/db_er.*`,
+`docs/swift_migration_assessment.md`, `resrc/Icon.icns`, `LICENSE.txt`.

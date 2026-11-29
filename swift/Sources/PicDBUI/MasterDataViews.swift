@@ -1,0 +1,513 @@
+// The tags and groups tabs (Python: TagManagement, GroupManagement): a
+// searchable outline and an editor for the selected entry.
+//
+// - New entries are created at the top level or below the selection.
+// - Drag an entry onto another to move it there; "Move to Top Level" in the
+//   context menu moves it up. Moves ask for confirmation, as in Python,
+//   because a drag can happen by accident.
+// - Delete refuses entries with children.
+
+import PicDBCore
+import SwiftUI
+
+/// Database operations of one hierarchy, so tags and groups share the views.
+struct EntryOperations<Entry: HierarchyEntry> {
+    /// "tag" or "group", for labels.
+    let noun: String
+    let create: (NewEntry) async throws -> Entry
+    /// Save the entry with these values (identifier, description, parent).
+    let update: (Entry, NewEntry) async throws -> Void
+    let delete: (Entry) async throws -> Void
+
+    struct NewEntry: Equatable {
+        var identifier: String
+        var description: String?
+        var parentID: Int?
+    }
+}
+
+/// Outline with search and editing on the left, editor on the right.
+struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
+    let title: String
+    let tree: [TreeNode<Entry>]
+    let app: AppModel
+    let operations: EntryOperations<Entry>
+    var selectFirst = false
+    @ViewBuilder let detail: (Entry) -> Detail
+
+    @State private var selection: Int?
+    @State private var query = ""
+    /// Set while a new entry is being created: its parent (nil = top level).
+    @State private var creatingBelow: Int??
+    @State private var pendingMove: PendingMove?
+    @State private var pendingDelete: Entry?
+
+    struct PendingMove: Equatable {
+        let entry: Entry
+        let newParentID: Int?
+    }
+
+    var body: some View {
+        HSplitView {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Search \(title.lowercased())", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                List(TreeNode.filter(tree, matching: query), children: \.children,
+                     selection: $selection) { node in
+                    row(node.entry)
+                }
+                .listStyle(.bordered(alternatesRowBackgrounds: true))
+                .contextMenu(forSelectionType: Int.self) { ids in
+                    contextMenu(for: ids.first.flatMap(entry))
+                }
+                HStack {
+                    Text("\(count(tree)) \(title.lowercased())")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Menu("New", systemImage: "plus") {
+                        Button("New Top-Level \(operations.noun.capitalized)") {
+                            creatingBelow = .some(nil)
+                        }
+                        Button("New \(operations.noun.capitalized) Below Selection") {
+                            creatingBelow = .some(selection)
+                        }
+                        .disabled(selection == nil)
+                    }
+                    .fixedSize()
+                    Button("Delete…", systemImage: "trash") {
+                        pendingDelete = selection.flatMap(entry)
+                    }
+                    .labelStyle(.iconOnly)
+                    .disabled(selection == nil)
+                    .help("Delete the selected \(operations.noun)")
+                }
+            }
+            .padding(10)
+            .frame(minWidth: 240, idealWidth: 320, maxWidth: 480)
+
+            Group {
+                if let parent = creatingBelow {
+                    EntryForm(entry: nil, parent: parent.flatMap(entry), app: app,
+                              operations: operations,
+                              saved: { created in
+                                  creatingBelow = nil
+                                  selection = created
+                              },
+                              cancelled: { creatingBelow = nil })
+                } else if let selection, let entry = entry(selection) {
+                    VStack(spacing: 0) {
+                        EntryForm(entry: entry, parent: entry.parentID.flatMap(self.entry),
+                                  app: app, operations: operations, saved: { _ in },
+                                  cancelled: {})
+                            .id(entry.id)  // fresh form state per entry
+                        detail(entry)
+                    }
+                } else {
+                    ContentUnavailableView("Nothing selected", systemImage: "sidebar.left")
+                }
+            }
+            .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onChange(of: tree.first?.id, initial: true) {
+            if selectFirst, selection == nil { selection = tree.first?.id }
+        }
+        .onChange(of: selection) { if selection != nil { creatingBelow = nil } }
+        .confirmationDialog(moveTitle, isPresented: isPresent($pendingMove)) {
+            Button("Move") { if let move = pendingMove { perform(move) } }
+        } message: {
+            Text("Pictures and groups assigned to it follow the new parent chain.")
+        }
+        .confirmationDialog(deleteTitle, isPresented: isPresent($pendingDelete)) {
+            Button("Delete", role: .destructive) {
+                if let doomed = pendingDelete { delete(doomed) }
+            }
+        } message: {
+            Text("Its assignments are removed. A \(operations.noun) with children cannot "
+                 + "be deleted.")
+        }
+    }
+
+    /// Identifier and description, like the Python tree's two columns.
+    private func row(_ entry: Entry) -> some View {
+        HStack {
+            Text(entry.identifier)
+            Spacer(minLength: 12)
+            Text(entry.description ?? "")
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+            .help(entry.description ?? "")
+            .draggable(String(entry.id))
+            .dropDestination(for: String.self) { items, _ in
+                guard let id = items.first.flatMap(Int.init), id != entry.id,
+                      let dragged = self.entry(id) else { return false }
+                pendingMove = PendingMove(entry: dragged, newParentID: entry.id)
+                return true
+            }
+    }
+
+    @ViewBuilder
+    private func contextMenu(for entry: Entry?) -> some View {
+        if let entry {
+            Button("New \(operations.noun.capitalized) Below") {
+                selection = nil
+                creatingBelow = .some(entry.id)
+            }
+            Button("Move to Top Level") {
+                pendingMove = PendingMove(entry: entry, newParentID: nil)
+            }
+            .disabled(entry.parentID == nil)
+            Divider()
+            Button("Delete…") { pendingDelete = entry }
+        }
+    }
+
+    private var moveTitle: String {
+        guard let move = pendingMove else { return "" }
+        let target = move.newParentID.flatMap(entry)?.identifier ?? "top level"
+        return "Move '\(move.entry.identifier)' under '\(target)'?"
+    }
+
+    private var deleteTitle: String {
+        "Delete \(operations.noun) '\(pendingDelete?.identifier ?? "")'?"
+    }
+
+    private func perform(_ move: PendingMove) {
+        Task {
+            await app.perform {
+                try await operations.update(move.entry, .init(
+                    identifier: move.entry.identifier, description: move.entry.description,
+                    parentID: move.newParentID))
+            }
+            await app.reloadMasterData()
+        }
+    }
+
+    private func delete(_ doomed: Entry) {
+        Task {
+            if await app.perform({ try await operations.delete(doomed) }) {
+                if selection == doomed.id { selection = nil }
+            }
+            await app.reloadMasterData()
+        }
+    }
+
+    private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+
+    private func count(_ nodes: [TreeNode<Entry>]) -> Int {
+        nodes.reduce(0) { $0 + 1 + count($1.children ?? []) }
+    }
+
+    private func entry(_ id: Int) -> Entry? {
+        func find(_ nodes: [TreeNode<Entry>]) -> Entry? {
+            for node in nodes {
+                if node.id == id { return node.entry }
+                if let found = find(node.children ?? []) { return found }
+            }
+            return nil
+        }
+        return find(tree)
+    }
+}
+
+/// Identifier and description of a tag or group (Python: TagEditor,
+/// GroupEditor fields). `entry` nil creates a new one below `parent`.
+struct EntryForm<Entry: HierarchyEntry>: View {
+    let entry: Entry?
+    let parent: Entry?
+    let app: AppModel
+    let operations: EntryOperations<Entry>
+    let saved: (Int) -> Void
+    let cancelled: () -> Void
+    @State private var identifier: String
+    @State private var description: String
+    @State private var saving = false
+
+    /// The fields take the entry's values once, when the form is created
+    /// for an entry (`.id(entry.id)` in the browser); Revert reloads them.
+    init(entry: Entry?, parent: Entry?, app: AppModel, operations: EntryOperations<Entry>,
+         saved: @escaping (Int) -> Void, cancelled: @escaping () -> Void) {
+        self.entry = entry
+        self.parent = parent
+        self.app = app
+        self.operations = operations
+        self.saved = saved
+        self.cancelled = cancelled
+        _identifier = State(initialValue: entry?.identifier ?? "")
+        _description = State(initialValue: entry?.description ?? "")
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                if let entry {
+                    LabeledContent("ID") { Text(String(entry.id)).textSelection(.enabled) }
+                } else {
+                    Text("New \(operations.noun)").font(.headline)
+                }
+                LabeledContent("Parent", value: parent?.identifier ?? "— (top level)")
+                TextField("Identifier", text: $identifier)
+                // Single line, like the Python editor's entry field.
+                TextField("Description", text: $description)
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
+            // Buttons outside the Form, in a bar of their own.
+            HStack {
+                Spacer()
+                if entry == nil {
+                    Button("Cancel", action: cancelled).keyboardShortcut(.cancelAction)
+                } else {
+                    Button("Revert", action: load).disabled(!isDirty)
+                }
+                Button(entry == nil ? "Create" : "Save", action: save)
+                    .keyboardShortcut("s", modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!isDirty || saving || identifier.trimmed.isEmpty)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private var isDirty: Bool {
+        identifier != (entry?.identifier ?? "") || description != (entry?.description ?? "")
+    }
+
+    private func load() {
+        identifier = entry?.identifier ?? ""
+        description = entry?.description ?? ""
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            defer { saving = false }
+            await commitPendingEdits()  // read the values only after this
+            let values = EntryOperations<Entry>.NewEntry(
+                identifier: identifier.trimmed, description: description,
+                parentID: entry?.parentID ?? parent?.id)
+            var createdID: Int?
+            let succeeded = await app.perform {
+                if let entry {
+                    try await operations.update(entry, values)
+                } else {
+                    createdID = try await operations.create(values).id
+                }
+            }
+            await app.reloadMasterData()
+            if succeeded {
+                // Show exactly what was stored (e.g. trimmed identifier).
+                identifier = values.identifier
+                description = values.description ?? ""
+                saved(createdID ?? entry?.id ?? 0)
+            }
+        }
+    }
+}
+
+extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+public struct TagsView: View {
+    let app: AppModel
+    let selectFirst: Bool
+
+    public init(app: AppModel, selectFirst: Bool = false) {
+        self.app = app
+        self.selectFirst = selectFirst
+    }
+
+    public var body: some View {
+        HierarchyBrowser(title: "Tags", tree: app.tagTree, app: app,
+                         operations: operations, selectFirst: selectFirst) { tag in
+            TagDetail(tag: tag, app: app)
+        }
+    }
+
+    var operations: EntryOperations<Tag> {
+        let repository = app.repository
+        return EntryOperations(
+            noun: "tag",
+            create: { values in
+                try await repository.addTag(NewTag(identifier: values.identifier,
+                                                   description: values.description,
+                                                   parentID: values.parentID))
+            },
+            update: { tag, values in
+                var tag = tag
+                tag.identifier = values.identifier
+                tag.description = values.description
+                tag.parentID = values.parentID
+                try await repository.updateTag(tag)
+            },
+            delete: { try await repository.deleteTag($0) })
+    }
+}
+
+public struct GroupsView: View {
+    let app: AppModel
+    let selectFirst: Bool
+
+    public init(app: AppModel, selectFirst: Bool = false) {
+        self.app = app
+        self.selectFirst = selectFirst
+    }
+
+    public var body: some View {
+        HierarchyBrowser(title: "Groups", tree: app.groupTree, app: app,
+                         operations: operations, selectFirst: selectFirst) { group in
+            GroupDetail(group: group, app: app)
+        }
+    }
+
+    var operations: EntryOperations<PictureGroup> {
+        let repository = app.repository
+        return EntryOperations(
+            noun: "group",
+            create: { values in
+                try await repository.addGroup(NewGroup(identifier: values.identifier,
+                                                       description: values.description,
+                                                       parentID: values.parentID))
+            },
+            update: { group, values in
+                var group = group
+                group.identifier = values.identifier
+                group.description = values.description
+                group.parentID = values.parentID
+                try await repository.updateGroup(group)
+            },
+            delete: { try await repository.deleteGroup($0) })
+    }
+}
+
+/// Number of example pictures shown in a detail view.
+let detailPictureLimit = 200
+
+struct TagDetail: View {
+    let tag: Tag
+    let app: AppModel
+    @State private var pictureCount: Int?
+    @State private var groups: [PictureGroup] = []
+    @State private var pictures: [PictureRecord] = []
+    @State private var selection: Set<Int> = []
+
+    var body: some View {
+        VSplitView {
+            Form {
+                LabeledContent("Path", value: app.tagPath(tag))
+                LabeledContent("Pictures", value: pictureCount.map(String.init) ?? "…")
+                LabeledContent("Groups") {
+                    NameList(names: groups.map(app.groupPath).sorted())
+                }
+            }
+            .formStyle(.grouped)
+            .frame(minHeight: 120)
+            PictureSample(pictures: pictures, total: pictureCount, selection: $selection)
+        }
+        .task(id: tag) {
+            pictureCount = nil
+            await app.perform {
+                async let count = app.repository.numberOfPictures(withTag: tag.id)
+                async let withTag = app.repository.groups(withTag: tag.id)
+                async let sample = app.repository.pictures(
+                    matching: PictureFilter(limit: detailPictureLimit, tagIDs: [tag.id]))
+                (pictureCount, groups, pictures) = try await (count, withTag, sample)
+            }
+        }
+    }
+}
+
+struct GroupDetail: View {
+    let group: PictureGroup
+    let app: AppModel
+    @State private var pictureCount: Int?
+    @State private var tagSelection = AssignmentSelection.empty
+    @State private var pictures: [PictureRecord] = []
+    @State private var selection: Set<Int> = []
+
+    var body: some View {
+        VSplitView {
+            HSplitView {
+                Form {
+                    LabeledContent("Path", value: app.groupPath(group))
+                    LabeledContent("Pictures", value: pictureCount.map(String.init) ?? "…")
+                }
+                .formStyle(.grouped)
+                .frame(minWidth: 200)
+                // Python's GroupEditor saves tag changes at once; so does this.
+                AssignmentOutline(title: "Tags", tree: app.tagTree,
+                                  state: tagSelection.state(of:), toggle: toggleTag)
+                    .padding(.horizontal, 10)
+            }
+            .frame(minHeight: 180)
+            PictureSample(pictures: pictures, total: pictureCount, selection: $selection)
+        }
+        .task(id: group) { await load() }
+    }
+
+    private func load() async {
+        pictureCount = nil
+        await app.perform {
+            async let count = app.repository.numberOfPictures(inGroup: group.id)
+            async let groupTags = app.repository.tags(forGroup: group.id)
+            async let sample = app.repository.pictures(
+                matching: PictureFilter(limit: detailPictureLimit, groupIDs: [group.id]))
+            let (loadedCount, tags, loadedPictures) = try await (count, groupTags, sample)
+            pictureCount = loadedCount
+            tagSelection = AssignmentSelection(memberSets: [Set(tags.map(\.id))])
+            pictures = loadedPictures
+        }
+    }
+
+    private func toggleTag(_ id: Int) {
+        var changed = tagSelection
+        changed.toggle(id, parents: app.tagParents)
+        tagSelection = changed
+        Task {
+            await app.perform {
+                try await app.repository.changeTags(forGroup: group.id, adding: changed.adding,
+                                                    removing: changed.removing)
+            }
+            await load()
+        }
+    }
+}
+
+/// The first pictures of a tag or group, with a note when there are more.
+struct PictureSample: View {
+    let pictures: [PictureRecord]
+    let total: Int?
+    @Binding var selection: Set<Int>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let total, total > pictures.count {
+                Text("First \(pictures.count) of \(total) pictures by path")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+            }
+            PictureTable(pictures: pictures, selection: $selection)
+        }
+        .frame(minHeight: 160)
+    }
+}
+
+struct NameList: View {
+    let names: [String]
+
+    var body: some View {
+        if names.isEmpty {
+            Text("—").foregroundStyle(.secondary)
+        } else {
+            Text(names.joined(separator: "\n"))
+                .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
+        }
+    }
+}

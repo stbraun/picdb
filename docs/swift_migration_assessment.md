@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: assessment only, no decision taken yet. Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike (§9), P0–P2 (§10–12) done; P3 packaging done, Python retirement prepared (§13). Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -118,7 +118,7 @@ That leaves two third-party packages, down from five runtime dependencies.
 
 ## 4. Risks and open issues
 
-### 4.1 PSD/PSB fidelity (high)
+### 4.1 PSD/PSB fidelity (high → resolved by the spike, §9.2)
 
 `psd-tools` *renders* a composite from the layers, including for 16-bit
 files. ImageIO, and therefore Finder and Quick Look, only reads the
@@ -141,7 +141,7 @@ If the results differ, the fallbacks are:
 3. Use QuickLook's `QLThumbnailGenerator`. This has the same composite
    limitation, but it is better at very large files.
 
-### 4.2 Picture list performance (low)
+### 4.2 Picture list performance (low → decided by the spike: `NSTableView`, §9.3)
 
 The picture list is always capped by the filter pane's max-records value
 (default 500, `FilteredTreeView.limit_default` in `picdb/uimasterdata.py:577`).
@@ -276,6 +276,223 @@ shared, or move it to a new repository when the Python app is retired.
 - **Move to SQLite or SwiftData at the same time.** Rejected for now: it
   would require a data migration, break the shared-database coexistence, and
   make the existing SQL scripts obsolete. It can be revisited after P3.
+
+## 9. Spike results (2026-11-29)
+
+Code: `swift/` (package `PicDB`: `PicDBCore`, `picdb-spike`,
+`PicDBListBench`), branch `swift-spike`. Machine: Intel iMac, macOS 26.7,
+Swift 6.3.3, PostgreSQL 17.12. Release builds.
+
+### 9.1 Database access (PostgresNIO 1.33)
+
+The connection works with the existing configuration and trust
+authentication. The SQL from `persistence.py` was ported nearly verbatim,
+with all values bound as parameters. The Swift reads return **the same 500
+pictures, tags and order** as `retrieve_filtered_pictures('%', '%', 500, [], [])`,
+checked with an order-sensitive fingerprint.
+
+| Read (65k pictures, 290 tags, 521 groups) | Python | Swift |
+|---|---:|---:|
+| `retrieve_all_picture_paths()` | 176 ms | 73 ms |
+| Filtered pictures, limit 500, with batch tag hydration | 133 ms | 11 ms |
+
+Lessons for P0:
+- Python's `Picture` sorts by **path in code-point order** (`Picture.__lt__`),
+  not by identifier, and not in the database collation's order. Swift's
+  `String <` normalizes Unicode, so the port compares `unicodeScalars`.
+  A unit test covers this.
+- SwiftUI exports its own `Group` and `Picture`-like types, so the model
+  names clash in UI code. P0 should pick clash-free names, for example
+  `PictureGroup`, or qualify them as `PicDBCore.Group`.
+- Persisted models carry a non-optional `id`. Unsaved entities will get
+  separate draft types instead of an optional `id`.
+
+### 9.2 PSD previews
+
+All **87 PSD files** referenced in the picture collection (there are no PSB
+files) were decoded by ImageIO and compared with the Python app's preview code
+(`_open_image_for_display`: psd-tools composite plus ICC conversion).
+
+- **87 of 87 SAME:** identical size, mean RGB difference ≤ 0.8/255, and no
+  pixels differing by more than 24/255.
+- **ImageIO is usually much faster:** 2–10 times faster on all but the
+  smallest files (for example 2.7 s compared with 15.7 s at 21 MP). On the
+  two smallest files (≤ 0.5 MP) Python was slightly faster: 0.04–0.13 s
+  compared with 0.10–0.16 s. These times are for full-resolution decoding.
+
+All files in this collection contain the composite image. No fallback is
+needed. Files saved without *Maximize Compatibility* would still show
+Photoshop's placeholder image, so the "not supported" handling stays.
+
+### 9.3 Picture list
+
+Synthetic `UT_` data was seeded into `pictest` (`swift/Scripts/seed_bench_pictest.sql`).
+The test jumps 25 rows every 16 ms. That is a worst case, because each step
+brings a fresh screen of rows. The values below are the main-thread time per
+step (p50 / p95 / max) and the time to display after loading.
+
+| Rows | SwiftUI `Table` | `NSTableView` |
+|---:|---|---|
+| 500 (default limit) | 48 / 57 / 57 ms, display 161 ms | 31 / 38 / 38 ms, display 66 ms |
+| 5,000 | 52 / 55 / 64 ms, display 203 ms | 33 / 45 / 324 ms*, display 63 ms |
+| 20,000 | 68 / 77 / 106 ms, display 446 ms | 29 / 34 / 47 ms, display 57 ms |
+
+\* a single outlier; p95 is unaffected.
+
+SwiftUI `Table` costs 2–3 times more per step, gets slower as rows increase,
+and logs an AppKit warning ("reentrant operation in its NSTableView
+delegate"). `NSTableView` stays flat. **Decision: use `NSTableView`, wrapped
+in `NSViewRepresentable`, for the picture list.** The wrapper is about 100
+lines and already exists in `PicDBListBench`. Use SwiftUI for everything
+else, including the tag and group lists, which are much smaller.
+
+### 9.4 Verdict
+
+**Go.** Both open risks are resolved, and the database layer is already
+faster than Python. The next step is P0: `PicDBCore` with writes,
+hierarchy maintenance, caches, and the ported DB tests against `pictest`.
+
+## 10. P0 progress (2026-11-29)
+
+`PicDBCore` now covers the persistence and service layers: tags, groups and
+pictures with all reads and writes, the hierarchy rules, the picture filter
+(include all / exclude subtrees), and the file helpers (SHA-256, missing
+files, import scan). There are 70 tests: 26 need no database, and 44 port
+`test_persistence.py` and `test_picture_filters.py` to run against `pictest`.
+`make swift-test` runs them with the usual cleanup.
+
+Deliberate differences from the plan and from Python:
+
+- **No entity caches.** Models are values, and reads are 5–12 times faster
+  than in Python, so the LRU caches (and their invalidation) were not ported.
+  Revisit with the thumbnail cache in P1. The tests that checked cache
+  invalidation in Python now check that reads after writes are fresh.
+- **Names:** `PictureGroup` and `PictureRecord`, because SwiftUI exports
+  `Group` and AppKit imports QuickDraw's `Picture`. Persisted models always
+  have an `id`; unsaved ones are draft types.
+- **Atomic writes:** each operation, including a whole ancestor chain, runs
+  in one transaction. Python commits row by row.
+- **Saving tags syncs to the selection.** `savePicture`, `setTags(forGroup:)`
+  and `setGroups(forPicture:)` set the assignments to exactly the selected
+  entries plus their ancestors. Python used to diff the old and new lists,
+  then apply the removal rule to each removed tag. That also dropped a
+  selected parent when only its child was deselected. This was reproduced on
+  `pictest`: selecting only A after A plus child C left *no* tags. The same
+  logic was in `save_group` and the picture editor's group handling.
+  *Fixed in Python on 2026-11-29* (`c7b1669` on `master`): the Python app now
+  syncs to the selection the same way.
+- **Deleting a tag with children** fails with `PicDBError.hasChildren`, as it
+  does for groups, instead of a raw foreign-key error.
+- **Deleting a picture's file** moves it to the Trash instead of removing it.
+- **Ordering:** lists are always deterministic. Picture lists are sorted by
+  path in code-point order, and tags and groups by id.
+
+## 11. P1 progress (2026-11-29)
+
+The `PicDB` app is a read-only browser with the three tabs of the Python app
+and the status bar (details in `swift/README.md`). Window snapshots on demo
+data in `pictest` confirmed the following:
+
+- The filter, list and details work. The preview handles HEIC, EXIF-rotated
+  JPEG and missing files, and video plays inline.
+- The group and tag outlines show details and their pictures.
+- The status bar shows the counts.
+
+There are 81 tests: 10 new ones cover the view-model logic, and two cover the
+new count queries.
+
+Notes:
+
+- **SwiftUI `VideoPlayer` crashes** in an SPM executable unless AVKit is
+  linked explicitly. `PicDBUI` now links it.
+- **Swift Testing exports `Tag`**, which clashes with the model in test files.
+  A file-level `typealias Tag = PicDBCore.Tag` solves it.
+- **No cache statistics** in the status bar, since there are no entity
+  caches (§10). Memory is the physical footprint, as in Activity Monitor.
+- **Not yet in P1:** thumbnails in the list, and a cache for previews.
+  Previews load on demand at view size; that is fast enough on demo data
+  but still needs a check on the real collection.
+
+## 12. P2 progress (2026-11-29)
+
+The app now edits pictures, tags and groups. Feature list in
+`swift/README.md`.
+
+- **Picture editor:** for one picture, the fields and the tag/group
+  checkboxes. For several pictures, mass assignment, where partly assigned
+  entries show as mixed.
+- **Tags and groups:** create, edit, delete, and move by drag and drop with
+  a confirmation.
+- **Pictures:** delete (optionally moving the files to the Trash), import
+  of new media with parallel hashing, and hash recalculation.
+
+Core additions:
+
+- `changeTags/changeGroups(forPictures:adding:removing:)` and
+  `changeTags(forGroup:…)` change many owners in one transaction. Added
+  entries bring their ancestors; removed entries take their subtree; every
+  other assignment stays. This is Python's `change_groups_for_picture` rule,
+  now used for every editor.
+- The UI's `AssignmentSelection` computes the same result as
+  `Hierarchy.changed`, and a test checks that they agree. So the checkboxes
+  show exactly what saving will store.
+- `importNewMedia` (bounded parallel hashing with progress),
+  `recalculateHash`, and the batch reads `pictures(ids:)` and
+  `groupIDs(forPictures:)`.
+
+Tests: 97 in total. New ones cover mass assignment, hashing and import in
+the core, and the selection model. Another 6 drive `PicturesModel` against
+`pictest`: save, mass assignment, a duplicate path, delete, hash and import.
+
+- **Test isolation:** running the UI model tests in parallel with the
+  repository tests showed that a global `cleardb.sql` after each test
+  deletes the other suite's fixtures. Fixtures now use a per-test prefix and
+  each test cleans up only its own rows (`Tests/Support`).
+- **Untested:** drag and drop, and the create, move and delete buttons of
+  the tag and group tabs. They call repository methods that have tests, but
+  synthetic mouse input does not reach the window, so the view glue has
+  only been checked by building it. Try it by hand.
+
+## 13. P3 progress (2026-11-29)
+
+Decisions:
+
+- **Signing:** ad hoc and local. There is no Developer ID certificate on
+  this Mac, and the Python app was not signed either.
+- **Versioning:** xcconfig instead of bumpversion for the Swift app.
+- **Python app:** prepared for retirement, not removed.
+- **Install:** the Swift app replaces `~/Applications/PicDB.app`.
+
+Done:
+
+- **Packaging:** `make swift-app` builds `swift/dist/PicDB.app` with the
+  following:
+  - `Info.plist` from `swift/Packaging/Info.plist`, versioned from
+    `swift/Config/Version.xcconfig`
+  - icon (`resrc/Icon.icns`) and default configuration in
+    `Contents/Resources`
+  - an ad-hoc signature that passes `codesign --verify --strict`
+
+  `make swift-install` copies the app to `~/Applications`. The packaged app
+  was started and showed its bundle version.
+- **Config lookup:** the default configuration comes from the app bundle
+  first. SwiftPM's resource bundle would have to sit at the top level of
+  the `.app`, which code signing rejects.
+- **Versioning:** `agvtool` needs an Xcode project, and this is a plain
+  Swift package. So `swift/Scripts/bump_version.sh` (`make swift-bump`) does
+  the same on the xcconfig file: new marketing version, next build number,
+  commit, tag `swift-vX.Y.Z`. It was tested in a throwaway clone. The Swift
+  version file is no longer in `.bumpversion.cfg`.
+- **Tools:** the missing, duplicate and untagged listings were already in
+  place since P1. The picture list now has a Hash column, so duplicates sort
+  together.
+- **Retirement:** `docs/python_retirement.md` holds the parity checklist and
+  the removal plan. The remaining gaps are the following:
+  - tag and group filters (pattern, description, limit, tags)
+  - a log file
+  - a Swift replacement for `update_picture_hashes.py`
+  - a replacement for `start_npix.sh`
+  - a manual check of drag and drop and of create, move and delete
 
 ## Sources
 

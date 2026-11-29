@@ -1,0 +1,95 @@
+// File-system side of pictureservices.py and the import scan of
+// PictureManagement (uipictures.py): hashing, missing files, discovery.
+
+import CryptoKit
+import Foundation
+
+public enum MediaFiles {
+    /// Extensions PicDB imports (uipictures.MEDIA_FILE_EXTENSIONS), lower case.
+    public static let extensions: Set<String> = [
+        "jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff", "webp",
+        "heic", "heif", "psd", "psb", "mp4", "mov", "mpg",
+    ]
+
+    /// SHA-256 of the file as lower-case hex, read in 1 MiB chunks
+    /// (hash_picture). Identical to Python's hexdigest.
+    public static func hash(contentsOf path: String) throws -> String {
+        let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static let remoteSchemes = ["http://", "https://", "ftp://"]
+
+    /// Whether the referenced file exists (_path_exists). Remote URLs count
+    /// as existing; `file://` URLs are resolved to local paths.
+    public static func exists(_ path: String) -> Bool {
+        guard !path.isEmpty else { return false }
+        if remoteSchemes.contains(where: path.hasPrefix) { return true }
+        guard let url = try? localFileURL(for: path) else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// Local file URL for a stored path or `file://` URL.
+    ///
+    /// - Throws: `PicDBError.invalidFile` for remote references.
+    public static func localFileURL(for path: String) throws -> URL {
+        if remoteSchemes.contains(where: path.hasPrefix) {
+            throw PicDBError.invalidFile("Cannot use a remote file reference: \(path)")
+        }
+        if path.hasPrefix("file://"), let url = URL(string: path), url.isFileURL {
+            return url
+        }
+        return URL(fileURLWithPath: path)
+    }
+
+    /// Pictures whose files are missing (retrieve_missing_pictures).
+    public static func missing(_ pictures: [PictureRecord]) -> [PictureRecord] {
+        pictures.filter { !exists($0.path) }
+    }
+
+    /// Up to `limit` media files below `folder` whose paths are not in
+    /// `existing` (_scan_folder_for_new_media). Candidates of the whole tree
+    /// are sorted by path first, so the limit always takes the earliest
+    /// paths, not an arbitrary directory-walk order. Paths are built from
+    /// `folder` as given, like os.path.join.
+    public static func newMedia(in folder: String, recursive: Bool, existing: Set<String>,
+                                limit: Int) throws -> [String] {
+        guard limit > 0 else { return [] }
+        let fileManager = FileManager.default
+        let base = folder.hasSuffix("/") ? String(folder.dropLast()) : folder
+        let relativePaths: [String]
+        if recursive {
+            guard let enumerator = fileManager.enumerator(atPath: folder) else {
+                throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder])
+            }
+            relativePaths = enumerator.compactMap { $0 as? String }
+        } else {
+            relativePaths = try fileManager.contentsOfDirectory(atPath: folder)
+        }
+        var found: [String] = []
+        for relative in relativePaths {
+            let name = (relative as NSString).lastPathComponent
+            guard let ext = fileExtension(of: name), extensions.contains(ext) else { continue }
+            let path = base + "/" + relative
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory),
+                  !isDirectory.boolValue, !existing.contains(path) else { continue }
+            found.append(path)
+        }
+        found.sort(by: codePointLess)
+        return Array(found.prefix(limit))
+    }
+
+    /// Lower-cased extension without the dot, following os.path.splitext:
+    /// leading dots do not start an extension (".jpg" has none).
+    public static func fileExtension(of name: String) -> String? {
+        let trimmed = name.drop(while: { $0 == "." })
+        guard let dot = trimmed.lastIndex(of: ".") else { return nil }
+        return String(trimmed[trimmed.index(after: dot)...]).lowercased()
+    }
+}

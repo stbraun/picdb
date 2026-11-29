@@ -24,3 +24,8 @@ build_flymake.sh
 /reports/
 *.sublime-workspace
 /Pipfile.lock
+
+# Swift package build output
+/swift/.build/
+/swift/.swiftpm/
+/swift/dist/

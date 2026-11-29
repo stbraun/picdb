@@ -1,0 +1,27 @@
+version: 1
+db:
+  user: sb
+  # passwd: optional. Keep it out of this committed file. If the server
+  # requires one, set PGPASSWORD or put a complete copy of this file with
+  # the password at ~/.picdb/picdb_app.yaml (used instead of this one).
+  # name: libraries
+  name: pictest
+  # name: npix
+  host: 127.0.0.1
+  port: 5432
+
+ui:
+  # Specify window geometry <width>x<height>+<x-offset>+<y-offset>
+  geometry: 2500x1200+10+10
+
+cache:
+  # Maximum size of LRU caches.
+  # Zero or negative number gives unlimited cache size.
+  tags: 1000
+  pictures: 50000
+  groups: 1000
+
+trace:
+  # configure method tracing: will create massive files and slow down the app.
+  activate: False
+  trace_file: /Users/sb/.picdb/trace.txt
