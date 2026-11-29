@@ -1,0 +1,91 @@
+import Testing
+@testable import PicDBCore
+
+/// Pure hierarchy rules. Tree used by most tests:
+///
+///     1 ── 2 ── 4
+///     │    └─── 5
+///     └─── 3
+///     6 (separate root)
+@Suite struct HierarchyTests {
+    let parents: Hierarchy.ParentMap = [2: 1, 3: 1, 4: 2, 5: 2]
+
+    @Test func ancestors() {
+        #expect(Hierarchy.hasAncestor(4, 1, in: parents))
+        #expect(Hierarchy.hasAncestor(4, 2, in: parents))
+        #expect(!Hierarchy.hasAncestor(4, 4, in: parents))  // strict
+        #expect(!Hierarchy.hasAncestor(3, 2, in: parents))
+        #expect(Hierarchy.ancestorChain(4, in: parents) == [4, 2, 1])
+        #expect(Hierarchy.ancestorChain(nil, in: parents) == [])
+        #expect(Hierarchy.closure(of: [4, 3], in: parents) == [1, 2, 3, 4])
+    }
+
+    @Test func cyclesTerminate() {
+        let cyclic: Hierarchy.ParentMap = [1: 2, 2: 1]
+        #expect(!Hierarchy.hasAncestor(1, 3, in: cyclic))
+        #expect(Hierarchy.ancestorChain(1, in: cyclic) == [1, 2])
+        #expect(Hierarchy.keysToRemove(unassigning: 1, in: cyclic, assigned: [1, 2]) == [1, 2])
+    }
+
+    @Test func removingRemovesDescendantsAndUnusedAncestors() {
+        // test_remove_picture_from_group_removes_descendants_and_unused_ancestors
+        let keys = Hierarchy.keysToRemove(unassigning: 2, in: parents, assigned: [1, 2, 4])
+        #expect(keys == [1, 2, 4])
+    }
+
+    @Test func removingKeepsSharedAncestor() {
+        // test_remove_tag_from_picture_keeps_shared_ancestor
+        let keys = Hierarchy.keysToRemove(unassigning: 4, in: parents, assigned: [1, 2, 4, 5])
+        #expect(keys == [4])
+        let other = Hierarchy.keysToRemove(unassigning: 2, in: parents, assigned: [1, 2, 3])
+        #expect(other == [2])
+    }
+
+    @Test func removingIgnoresUnassignedKeys() {
+        #expect(Hierarchy.keysToRemove(unassigning: 6, in: parents, assigned: [1, 2]) == [])
+    }
+
+    @Test func reparentToNewBranch() {
+        // test_move_tag_updates_picture_and_group_assignments, in miniature:
+        // move 2 below 6. Owner 10 has 4 (only child branch), owner 11 has 2
+        // and 3 (sibling branch keeps 1).
+        let plan = try! Hierarchy.reparentPlan(
+            moving: 2, below: 6, in: parents,
+            assigned: [10: [1, 2, 4], 11: [1, 2, 3]])
+        #expect(Set(plan.toAdd) == [.init(owner: 10, member: 6), .init(owner: 11, member: 6)])
+        #expect(plan.toRemove == [.init(owner: 10, member: 1)])
+        #expect(plan.affectedOwners == [10, 11])
+        #expect(plan.affectedAncestors == [1, 6])
+    }
+
+    @Test func unlinkRemovesOldAncestors() {
+        let plan = try! Hierarchy.reparentPlan(moving: 4, below: nil, in: parents,
+                                               assigned: [10: [1, 2, 4]])
+        #expect(plan.toAdd.isEmpty)
+        #expect(plan.toRemove == [.init(owner: 10, member: 2), .init(owner: 10, member: 1)])
+    }
+
+    @Test func sameParentIsNoChange() {
+        let plan = try! Hierarchy.reparentPlan(moving: 4, below: 2, in: parents,
+                                               assigned: [10: [1, 2, 4]])
+        #expect(plan.isEmpty)
+        #expect(plan.affectedOwners.isEmpty)
+    }
+
+    @Test func movingBelowItselfOrDescendantIsRefused() {
+        #expect(throws: PicDBError.self) {
+            try Hierarchy.reparentPlan(moving: 1, below: 4, in: parents, assigned: [:])
+        }
+        #expect(throws: PicDBError.self) {
+            try Hierarchy.reparentPlan(moving: 2, below: 2, in: parents, assigned: [:])
+        }
+    }
+
+    @Test func sharedAncestorStaysOnMove() {
+        // Move 4 below 3: 1 is shared by old and new chain, 2 still needed by 5.
+        let plan = try! Hierarchy.reparentPlan(moving: 4, below: 3, in: parents,
+                                               assigned: [10: [1, 2, 4, 5]])
+        #expect(plan.toAdd == [.init(owner: 10, member: 3)])
+        #expect(plan.toRemove.isEmpty)
+    }
+}

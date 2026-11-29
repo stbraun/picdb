@@ -16,7 +16,8 @@ TEST_DB_PORT ?= 5432
 VERSION ?=
 PART    ?= patch
 
-.PHONY: help deps run test cleardb lint build install uninstall docs bump clean
+.PHONY: help deps run test cleardb lint build install uninstall docs bump clean \
+        swift-build swift-test
 
 help:
 	@echo "make deps       install dependencies with pipenv (including dev)"
@@ -31,6 +32,8 @@ help:
 	@echo "make bump       raise the version: PART=major|minor|patch (default patch)"
 	@echo "                or set it: VERSION=1.2.3"
 	@echo "make clean      remove build output, caches and reports"
+	@echo "make swift-build  build the Swift port (swift/)"
+	@echo "make swift-test   run the Swift tests, then clean the test database"
 
 deps:
 	pipenv install --dev
@@ -41,6 +44,15 @@ run:
 # The database is cleaned even if tests fail; the test result is kept.
 test:
 	@$(PIPENV) pytest -q; status=$$?; \
+	$(MAKE) --no-print-directory cleardb; \
+	exit $$status
+
+# Swift port (see swift/README.md). Its database tests use pictest, too.
+swift-build:
+	cd swift && swift build
+
+swift-test:
+	@cd swift && swift test; status=$$?; cd ..; \
 	$(MAKE) --no-print-directory cleardb; \
 	exit $$status
 

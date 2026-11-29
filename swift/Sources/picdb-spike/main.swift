@@ -58,16 +58,16 @@ struct Spike {
                  try await repo.numberOfGroups())
             }
             print("  \(pictures) pictures, \(tags) tags, \(groups) groups")
-            let allTags = try await timed("all tags") { try await repo.retrieveAllTags() }
+            let allTags = try await timed("all tags") { try await repo.allTags() }
             print("  \(allTags.count) tags, \(allTags.filter { $0.parentID == nil }.count) roots")
-            let allGroups = try await timed("all groups") { try await repo.retrieveAllGroups() }
+            let allGroups = try await timed("all groups") { try await repo.allGroups() }
             print("  \(allGroups.count) groups")
             let paths = try await timed("all picture paths") {
-                try await repo.retrieveAllPicturePaths()
+                try await repo.allPicturePaths()
             }
             print("  \(paths.count) paths")
             let filtered = try await timed("filtered pictures, limit \(limit), with tags") {
-                try await repo.retrieveFilteredPictures(limit: limit)
+                try await repo.pictures(matching: PictureFilter(limit: limit))
             }
             let tagged = filtered.filter { !$0.tags.isEmpty }.count
             print("  \(filtered.count) pictures, \(tagged) with tags")
@@ -91,7 +91,7 @@ struct Spike {
             let params = try options.databaseParameters()
             let limit = options.int("limit") ?? 20
             paths = try await Repository.withRepository(params) { repo in
-                try await repo.retrievePicturePaths(withExtensions: ["psd", "psb"], limit: limit)
+                try await repo.picturePaths(withExtensions: ["psd", "psb"], limit: limit)
             }
             print("sampled \(paths.count) PSD/PSB paths from \(params.name)")
         }

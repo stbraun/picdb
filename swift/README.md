@@ -5,25 +5,45 @@ Swift/SwiftUI port of PicDB. It uses the same PostgreSQL schema
 The plan and the reasons for it are in
 [`../docs/swift_migration_assessment.md`](../docs/swift_migration_assessment.md).
 
-Current state: the **trial (spike)**, a read-only core plus probes, on the
-`swift-spike` branch.
+Current state: **phase P0**, the core library without UI, on the
+`swift-port` branch. The trial (spike) is on `swift-spike`.
 
 | Target | Purpose |
 |---|---|
-| `PicDBCore` | Models, configuration (same YAML search path as Python), read-only `Repository` on PostgresNIO, ImageIO image loading |
+| `PicDBCore` | Models, configuration (same YAML search path as Python), `Repository` on PostgresNIO with reads, writes and the tag/group hierarchy rules, file helpers (hashing, missing files, import scan), ImageIO image loading |
 | `picdb-spike` | Command-line probes: database reads and timings, PSD decoding compared with the Python preview |
 | `PicDBListBench` | SwiftUI window for measuring picture-list performance, with SwiftUI `Table` or AppKit `NSTableView` |
-| `PicDBCoreTests` | Swift Testing unit tests (no database) |
+| `PicDBCoreTests` | Swift Testing tests: pure rules and files, plus database tests against `pictest` |
 
 Requirements: Xcode 26 / Swift 6, macOS 15 or later.
 
 ## Build and test
 
 ```bash
-cd swift
-swift build            # debug; add -c release for timings
-swift test
+make swift-build       # or: cd swift && swift build (-c release for timings)
+make swift-test        # runs the tests, then test/cleardb.sql on pictest
 ```
+
+The database tests create `UT_` fixtures in `pictest` and clear them after
+every test. They run serialized; don't run them at the same time as the
+Python tests.
+
+## Core API at a glance
+
+```swift
+let config = try AppConfiguration.load()
+try await Repository.withRepository(config.database) { repo in
+    let root = try await repo.addTag(NewTag(identifier: "nature"))
+    let child = try await repo.addTag(NewTag(identifier: "landscape", parentID: root.id))
+    var picture = try await repo.addPicture(NewPicture(identifier: "IMG_1", path: "/p/IMG_1.jpg"))
+    picture.tags = [child]
+    picture = try await repo.savePicture(picture)   // tags: nature, landscape
+    let found = try await repo.pictures(matching: PictureFilter(tagIDs: [root.id]))
+}
+```
+
+Models: `Tag`, `PictureGroup`, `PictureRecord` (persisted, always with `id`)
+and the drafts `NewTag`, `NewGroup`, `NewPicture`. Errors: `PicDBError`.
 
 ## Probes
 

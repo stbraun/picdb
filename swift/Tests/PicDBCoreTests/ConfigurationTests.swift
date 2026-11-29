@@ -52,8 +52,8 @@ import Testing
 @Suite struct OrderingTests {
     @Test func picturePathsSortByCodePointLikePython() {
         // '4' (U+0034) < 'n' (U+006E), whatever the database collation says.
-        #expect(Repository.codePointLess("/Volumes/npix/4.jpg", "/Volumes/npix/npix/a.jpg"))
-        #expect(Repository.codePointLess("B", "a"))  // upper case first, like Python
+        #expect(codePointLess("/Volumes/npix/4.jpg", "/Volumes/npix/npix/a.jpg"))
+        #expect(codePointLess("B", "a"))  // upper case first, like Python
     }
 
     @Test func noUnicodeNormalization() {
@@ -61,8 +61,8 @@ import Testing
         let decomposed = "/x/a\u{0308}.jpg"  // a + combining diaeresis (macOS NFD)
         // Swift's String treats these as equal; Python's str does not.
         #expect(composed == decomposed)
-        #expect(Repository.codePointLess(decomposed, composed))
-        #expect(!Repository.codePointLess(composed, decomposed))
+        #expect(codePointLess(decomposed, composed))
+        #expect(!codePointLess(composed, decomposed))
     }
 }
 

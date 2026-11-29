@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: spike done (see §9); its results support the go. Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike done (see §9), P0 core in progress (see §10). Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -351,6 +351,40 @@ else, including the tag and group lists, which are much smaller.
 **Go.** Both open risks are resolved, and the database layer is already
 faster than Python. The next step is P0: `PicDBCore` with writes,
 hierarchy maintenance, caches, and the ported DB tests against `pictest`.
+
+## 10. P0 progress (2026-11-29)
+
+`PicDBCore` now covers the persistence and service layers: tags, groups and
+pictures with all reads and writes, the hierarchy rules, the picture filter
+(include all / exclude subtrees), and the file helpers (SHA-256, missing
+files, import scan). There are 70 tests: 26 need no database, and 44 port
+`test_persistence.py` and `test_picture_filters.py` to run against `pictest`.
+`make swift-test` runs them with the usual cleanup.
+
+Deliberate differences from the plan and from Python:
+
+- **No entity caches.** Models are values, and reads are 5–12 times faster
+  than in Python, so the LRU caches (and their invalidation) were not ported.
+  Revisit with the thumbnail cache in P1. The tests that checked cache
+  invalidation in Python now check that reads after writes are fresh.
+- **Names:** `PictureGroup` and `PictureRecord`, because SwiftUI exports
+  `Group` and AppKit imports QuickDraw's `Picture`. Persisted models always
+  have an `id`; unsaved ones are draft types.
+- **Atomic writes:** each operation, including a whole ancestor chain, runs
+  in one transaction. Python commits row by row.
+- **Saving tags syncs to the selection.** `savePicture`, `setTags(forGroup:)`
+  and `setGroups(forPicture:)` set the assignments to exactly the selected
+  entries plus their ancestors. Python diffs the old and new lists, then
+  applies the removal rule to each removed tag. That also drops a selected
+  parent when only its child was deselected. This was reproduced on
+  `pictest`: selecting only A after A plus child C leaves *no* tags. The same
+  logic is in `save_group` and the picture editor's group handling. The
+  Python bug is not fixed yet.
+- **Deleting a tag with children** fails with `PicDBError.hasChildren`, as it
+  does for groups, instead of a raw foreign-key error.
+- **Deleting a picture's file** moves it to the Trash instead of removing it.
+- **Ordering:** lists are always deterministic. Picture lists are sorted by
+  path in code-point order, and tags and groups by id.
 
 ## Sources
 

@@ -40,7 +40,7 @@ struct PictureRow: Identifiable {
     let description: String
     let tags: String
 
-    init(_ picture: PicDBCore.Picture) {
+    init(_ picture: PictureRecord) {
         id = picture.id
         identifier = picture.identifier
         path = picture.path
@@ -68,7 +68,7 @@ final class BenchModel {
             let limit = self.limit
             let start = ContinuousClock.now
             let pictures = try await Repository.withRepository(params) { repo in
-                try await repo.retrieveFilteredPictures(limit: limit)
+                try await repo.pictures(matching: PictureFilter(limit: limit))
             }
             let queried = ContinuousClock.now
             rows = pictures.map(PictureRow.init)
