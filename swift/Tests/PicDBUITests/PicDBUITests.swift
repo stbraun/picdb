@@ -111,3 +111,42 @@ typealias Tag = PicDBCore.Tag
         #expect(MemoryUsage.format(bytes: 48 * 1024 * 1024) == "48 MB")
     }
 }
+
+@Suite @MainActor struct OpenWithTests {
+    private func file(_ name: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("picdb-openwith-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try Data("img".utf8).write(to: url)
+        return url
+    }
+
+    @Test func onlyExistingLocalFilesCount() throws {
+        let existing = try file("a.jpg")
+        let pictures = [
+            PictureRecord(id: 1, identifier: "a", path: existing.path),
+            PictureRecord(id: 2, identifier: "b", path: "/nonexistent/b.jpg"),
+            PictureRecord(id: 3, identifier: "c", path: "https://example.com/c.jpg"),
+        ]
+        #expect(PictureActions.existingFiles(pictures).map(\.path) == [existing.path])
+    }
+
+    @Test func defaultApplicationComesFirst() throws {
+        let jpg = try file("a.jpg")
+        let (apps, defaultApp) = PictureActions.applications(toOpen: [jpg])
+        // Every Mac opens JPEGs with something (Preview at least).
+        let first = try #require(defaultApp)
+        #expect(apps.first == first)
+        #expect(Set(apps).count == apps.count)
+        let others = apps.dropFirst().map(PictureActions.appName)
+        #expect(others == others.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+    }
+
+    @Test func severalTypesShareOnlyCommonApplications() throws {
+        let jpg = try file("a.jpg"), mov = try file("b.mov")
+        let both = Set(PictureActions.applications(toOpen: [jpg, mov]).apps)
+        #expect(both.isSubset(of: PictureActions.applications(toOpen: [jpg]).apps))
+        #expect(both.isSubset(of: PictureActions.applications(toOpen: [mov]).apps))
+    }
+}

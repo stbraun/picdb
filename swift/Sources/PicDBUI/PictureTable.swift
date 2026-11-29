@@ -5,6 +5,7 @@ import AppKit
 import PicDBCore
 import Quartz
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Optional context-menu actions on the selection.
 public struct PictureTableActions {
@@ -191,6 +192,7 @@ public struct PictureTable: NSViewRepresentable {
         public func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             menu.addItem(withTitle: "Open", action: #selector(openClicked), keyEquivalent: "")
+            menu.addItem(openWithItem())
             menu.addItem(withTitle: "Quick Look", action: #selector(quickLookClicked),
                          keyEquivalent: "")
             menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealClicked),
@@ -208,7 +210,65 @@ public struct PictureTable: NSViewRepresentable {
                 menu.addItem(withTitle: "Delete…", action: #selector(deleteClicked),
                              keyEquivalent: "")
             }
-            for item in menu.items { item.target = self }
+            for item in menu.items where item.submenu == nil { item.target = self }
+        }
+
+        /// "Open With" submenu: default app first, then the other registered
+        /// apps by name, then "Other…". Disabled without existing local files.
+        private func openWithItem() -> NSMenuItem {
+            let item = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
+            let files = PictureActions.existingFiles(actionPictures)
+            guard !files.isEmpty else {
+                item.isEnabled = false
+                return item
+            }
+            let submenu = NSMenu()
+            let (apps, defaultApp) = PictureActions.applications(toOpen: files)
+            let names = Dictionary(grouping: apps, by: PictureActions.appName)
+            for app in apps {
+                var title = PictureActions.appName(app)
+                // Several copies or versions of one app: tell them apart.
+                if names[title, default: []].count > 1,
+                   let version = Bundle(url: app)?
+                       .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                    title += " (\(version))"
+                }
+                if app == defaultApp { title += " (default)" }
+                let entry = NSMenuItem(title: title, action: #selector(openWithClicked(_:)),
+                                       keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = app
+                let icon = NSWorkspace.shared.icon(forFile: app.path)
+                icon.size = NSSize(width: 16, height: 16)
+                entry.image = icon
+                submenu.addItem(entry)
+                if app == defaultApp, apps.count > 1 { submenu.addItem(.separator()) }
+            }
+            if !apps.isEmpty { submenu.addItem(.separator()) }
+            let other = NSMenuItem(title: "Other…", action: #selector(openWithOtherClicked),
+                                   keyEquivalent: "")
+            other.target = self
+            submenu.addItem(other)
+            item.submenu = submenu
+            return item
+        }
+
+        @objc func openWithClicked(_ sender: NSMenuItem) {
+            guard let app = sender.representedObject as? URL else { return }
+            PictureActions.open(actionPictures, with: app)
+        }
+
+        @objc func openWithOtherClicked() {
+            let pictures = actionPictures
+            let panel = NSOpenPanel()
+            panel.directoryURL = URL(fileURLWithPath: "/Applications")
+            panel.allowedContentTypes = [.application]
+            panel.allowsMultipleSelection = false
+            panel.prompt = "Open"
+            panel.message = "Choose an application to open the selected pictures."
+            if panel.runModal() == .OK, let app = panel.url {
+                PictureActions.open(pictures, with: app)
+            }
         }
 
         /// Context-menu actions apply to the selection; a right-click outside
@@ -233,9 +293,7 @@ public struct PictureTable: NSViewRepresentable {
             let pictures = table.selectedRowIndexes.compactMap {
                 rows.indices.contains($0) ? rows[$0] : nil
             }
-            return PictureActions.urls(pictures).filter {
-                $0.isFileURL && FileManager.default.fileExists(atPath: $0.path)
-            }
+            return PictureActions.existingFiles(pictures)
         }
 
         @objc func hashClicked() {
@@ -281,6 +339,48 @@ public enum PictureActions {
 
     public static func open(_ pictures: [PictureRecord]) {
         for url in urls(pictures) { NSWorkspace.shared.open(url) }
+    }
+
+    /// Local files of these pictures that exist.
+    static func existingFiles(_ pictures: [PictureRecord]) -> [URL] {
+        urls(pictures).filter { $0.isFileURL && FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Applications registered for all these files (by content type), the
+    /// default app of the first file first, the others by name.
+    static func applications(toOpen files: [URL]) -> (apps: [URL], defaultApp: URL?) {
+        let workspace = NSWorkspace.shared
+        let types = Set(files.map { UTType(filenameExtension: $0.pathExtension) ?? .data })
+        var common: Set<URL>?
+        for type in types {
+            let apps = Set(workspace.urlsForApplications(toOpen: type).map(\.standardizedFileURL))
+            common = common.map { $0.intersection(apps) } ?? apps
+        }
+        let defaultApp = files.first.flatMap { workspace.urlForApplication(toOpen: $0) }
+            .map(\.standardizedFileURL)
+            .flatMap { common?.contains($0) == true ? $0 : nil }
+        let others = (common ?? []).subtracting(defaultApp.map { [$0] } ?? [])
+            .sorted {
+                let order = appName($0).localizedStandardCompare(appName($1))
+                return order == .orderedSame ? $0.path < $1.path : order == .orderedAscending
+            }
+        return ((defaultApp.map { [$0] } ?? []) + others, defaultApp)
+    }
+
+    static func appName(_ app: URL) -> String {
+        FileManager.default.displayName(atPath: app.path)
+            .replacingOccurrences(of: ".app", with: "", options: [.anchored, .backwards])
+    }
+
+    /// Open the pictures' existing files in `app`; failures show an alert.
+    public static func open(_ pictures: [PictureRecord], with app: URL) {
+        let files = existingFiles(pictures)
+        guard !files.isEmpty else { return }
+        NSWorkspace.shared.open(files, withApplicationAt: app,
+                                configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard let error else { return }
+            Task { @MainActor in NSApp.presentError(error) }
+        }
     }
 
     public static func revealInFinder(_ pictures: [PictureRecord]) {
