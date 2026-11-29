@@ -9,25 +9,3 @@ model/
 .idea/dataSources/
 *.sublime-workspace
 build_flymake.sh
-
-# Leftovers of the former Python app (removed 2026-11-29; see the tag
-# python-final). Kept ignored until the local copies are deleted.
-*.pyc
-__pycache__/
-/picdb/
-/.eggs/
-/venv-org/
-/venv/
-/.hypothesis/
-/test/.hypothesis/
-/build/
-/dist/
-/reports/
-/paver-minilib.zip
-/docs/source/
-picdb.egg-info
-.cache/v/cache
-.coverage
-/.mypy_cache/
-/.pytest_cache/
-/Pipfile.lock
