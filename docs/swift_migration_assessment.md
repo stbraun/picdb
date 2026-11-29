@@ -374,12 +374,13 @@ Deliberate differences from the plan and from Python:
   in one transaction. Python commits row by row.
 - **Saving tags syncs to the selection.** `savePicture`, `setTags(forGroup:)`
   and `setGroups(forPicture:)` set the assignments to exactly the selected
-  entries plus their ancestors. Python diffs the old and new lists, then
-  applies the removal rule to each removed tag. That also drops a selected
-  parent when only its child was deselected. This was reproduced on
-  `pictest`: selecting only A after A plus child C leaves *no* tags. The same
-  logic is in `save_group` and the picture editor's group handling. The
-  Python bug is not fixed yet.
+  entries plus their ancestors. Python used to diff the old and new lists,
+  then apply the removal rule to each removed tag. That also dropped a
+  selected parent when only its child was deselected. This was reproduced on
+  `pictest`: selecting only A after A plus child C left *no* tags. The same
+  logic was in `save_group` and the picture editor's group handling.
+  *Fixed in Python on 2026-11-29* (`c7b1669` on `master`): the Python app now
+  syncs to the selection the same way.
 - **Deleting a tag with children** fails with `PicDBError.hasChildren`, as it
   does for groups, instead of a raw foreign-key error.
 - **Deleting a picture's file** moves it to the Trash instead of removing it.
