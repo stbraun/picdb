@@ -1,73 +1,40 @@
 ---
 name: picdb-release
-description: 'Release management, version bumping, documentation updates, and macOS app bundling for PicDB. Use when releasing new versions with bumpversion, updating release notes, or packaging PyInstaller app bundles.'
+description: 'Release management, version bumping and macOS app packaging for PicDB. Use when releasing a new version with make bump, building and installing PicDB.app, or changing Info.plist, signing or the version file.'
 user-invocable: true
 ---
 
-# PicDB Release, Packaging & Documentation
+# PicDB Release
 
-## When to Use
-- Bumping version numbers for a new release.
-- Packaging macOS application bundle via PyInstaller.
-- Building and updating Sphinx documentation.
+## Version
+- Single source: `swift/Config/Version.xcconfig`, with `MARKETING_VERSION`
+  (x.y.z) and `CURRENT_PROJECT_VERSION` (build number).
+- `make bump` (default patch), `make bump PART=minor|major` or
+  `make bump VERSION=x.y.z` runs `swift/Scripts/bump_version.sh`:
+  - sets the version and raises the build number
+  - commits and tags `swift-vX.Y.Z`
+  - refuses a dirty working tree
+- Push the tag with the branch when publishing:
+  `git push github master --tags`.
 
-## Version Management with `bumpversion`
+## Packaging
+- `make app` runs `swift/Scripts/build_app.sh`:
+  - release build of the `PicDB` product
+  - `Info.plist` from `swift/Packaging/Info.plist`, with the versions from
+    the xcconfig
+  - `resrc/Icon.icns` and the default `config_app.yaml` into
+    `Contents/Resources`
+  - ad-hoc `codesign` and `codesign --verify --strict`
+- `make install` copies it to `~/Applications/PicDB.app`, and
+  `make uninstall` removes it.
+- The app reads its version from `Info.plist` (`PicDBVersion`); unpackaged
+  runs show "dev".
+- Distributing beyond this Mac needs a Developer ID certificate and
+  notarization (not set up).
 
-`.bumpversion.cfg` holds the source of truth (`current_version`) and lists
-the files bumpversion rewrites:
-1. `setup.py`
-2. `docs/source/conf.py`
-3. `PicDB.spec`
-
-### Workflow
-Always use `pipenv run bumpversion`:
-
-```bash
-# Bump patch version (e.g. 1.9.0 -> 1.9.1)
-pipenv run bumpversion patch --tag
-
-# Bump minor version (e.g. 1.9.0 -> 1.10.0)
-pipenv run bumpversion minor --tag
-
-# Bump major version (e.g. 1.9.0 -> 2.0.0)
-pipenv run bumpversion major --tag
-```
-
-After bumping, update `docs/source/release-notes.rst` with the release notes and push the Git tag:
-
-```bash
-git push --tags
-```
-
-## Packaging Metadata (`setup.py`)
-
-- `install_requires` must match the `[packages]` section of the `Pipfile`
-  (runtime dependencies only; build and test tools stay in `[dev-packages]`).
-- `scripts=` may only list files that exist; update it when a script is
-  added or removed.
-- Do not use the deprecated `requires=` field: it only accepts module names,
-  rejects distributions like `psd-tools`, and makes `setup.py` unusable.
-- Verify before releasing:
-
-```bash
-pipenv run python setup.py --version
-pipenv run pytest -q && psql -U sb -d pictest -p 5432 -f test/cleardb.sql
-```
-
-- If the release includes schema changes, list the `scripts/migrate_*.sql`
-  files to run in the release notes.
-
-## macOS Application Bundling
-
-PyInstaller scripts build the macOS `.app` bundle:
-
-- `./create_app.sh`: builds the application bundle using `PicDB.spec`.
-- `./create_app.sh -n`: generates a fresh `PicDB.spec` from `start_picdb.py`.
-- `./builder.sh build`: runs the full build workflow.
-- `./builder.sh doc`: generates Sphinx HTML documentation under `docs/build/`.
-
-## Building Sphinx Documentation
-
-```bash
-sphinx-build -b html docs/source docs/build
-```
+## Checklist
+1. `make test` passes.
+2. `make bump ...`
+3. `make install`; start it once and check the version in the status bar
+   and the start line in `~/.picdb/picdb_swift.log`.
+4. Push branch and tag.

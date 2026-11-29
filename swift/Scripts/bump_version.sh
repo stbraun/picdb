@@ -2,11 +2,11 @@
 # Raise the Swift app version in swift/Config/Version.xcconfig, like
 # `agvtool new-marketing-version` plus `agvtool next-version`: the marketing
 # version changes as requested, the build number always goes up by one.
-# Commits the change and tags it swift-v<version>, as bumpversion does for
-# the Python app. Refuses to run on a dirty working tree.
+# Commits the change and tags it swift-v<version> (bumpversion did the same
+# for the former Python app). Refuses to run on a dirty working tree.
 #
 # Usage: swift/Scripts/bump_version.sh [major|minor|patch|X.Y.Z]   (default patch)
-#    or: make swift-bump [PART=major|minor|patch] [VERSION=X.Y.Z]
+#    or: make bump [PART=major|minor|patch] [VERSION=X.Y.Z]
 
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)

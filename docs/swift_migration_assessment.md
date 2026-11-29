@@ -390,7 +390,7 @@ Deliberate differences from the plan and from Python:
 ## 11. P1 progress (2026-11-29)
 
 The `PicDB` app is a read-only browser with the three tabs of the Python app
-and the status bar (details in `swift/README.md`). Window snapshots on demo
+and the status bar (details in `README.md`). Window snapshots on demo
 data in `pictest` confirmed the following:
 
 - The filter, list and details work. The preview handles HEIC, EXIF-rotated
@@ -416,7 +416,7 @@ Notes:
 ## 12. P2 progress (2026-11-29)
 
 The app now edits pictures, tags and groups. Feature list in
-`swift/README.md`.
+`README.md`.
 
 - **Picture editor:** for one picture, the fields and the tag/group
   checkboxes. For several pictures, mass assignment, where partly assigned

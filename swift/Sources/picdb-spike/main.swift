@@ -2,12 +2,13 @@
 //
 //   picdb-spike db  [--db NAME] [--limit N]
 //       Connect with PostgresNIO, print counts and timings of typical reads.
-//   picdb-spike psd [--db NAME] [--limit N] --out DIR [--python] [PATH ...]
+//   picdb-spike psd [--db NAME] [--limit N] --out DIR [PATH ...]
 //       Decode PSD/PSB files with ImageIO (paths given, or sampled from the
-//       database) and write DIR/<n>-imageio.png. With --python, also render
-//       them with the Python app's preview code and compare.
+//       database) and write DIR/<n>-imageio.png.
 //   picdb-spike psd-compare DIR
-//       Compare existing DIR/<n>-imageio.png with DIR/<n>-python.png.
+//       Compare DIR/<n>-imageio.png with reference renderings in
+//       DIR/<n>-python.png. (The spike produced those with the Python app,
+//       which was removed later; see the git tag python-final.)
 
 import CoreGraphics
 import Foundation
@@ -39,7 +40,7 @@ struct Spike {
     static func usage() -> Never {
         fputs("""
             usage: picdb-spike db  [--db NAME] [--limit N]
-                   picdb-spike psd [--db NAME] [--limit N] --out DIR [--python] [PATH ...]
+                   picdb-spike psd [--db NAME] [--limit N] --out DIR [PATH ...]
                    picdb-spike psd-compare DIR
 
             """, stderr)
@@ -122,31 +123,6 @@ struct Spike {
         try times.write(to: out.appendingPathComponent("imageio_times.tsv"),
                         atomically: true, encoding: .utf8)
 
-        if options.flag("python") {
-            try runPythonReference(out)
-            try compare(in: out)
-        }
-    }
-
-    /// Run swift/Scripts/psd_reference.py via pipenv from the repository root.
-    static func runPythonReference(_ dir: URL) throws {
-        let repoRoot = URL(fileURLWithPath: #filePath)  // swift/Sources/picdb-spike/main.swift
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["pipenv", "run", "python",
-                             "swift/Scripts/psd_reference.py", dir.path]
-        process.currentDirectoryURL = repoRoot
-        var environment = ProcessInfo.processInfo.environment
-        environment["PIPENV_VERBOSITY"] = "-1"
-        process.environment = environment
-        print("rendering Python references ...")
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            throw SpikeError("psd_reference.py exited with \(process.terminationStatus)")
-        }
     }
 
     // MARK: Comparison
@@ -252,7 +228,7 @@ struct Options {
     private(set) var values: [String: String] = [:]
     private(set) var flags: Set<String> = []
     private(set) var positional: [String] = []
-    private static let flagNames: Set<String> = ["python"]
+    private static let flagNames: Set<String> = []
 
     init(_ args: [String]) {
         var iterator = args.makeIterator()

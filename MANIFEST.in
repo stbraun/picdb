@@ -1,9 +1,0 @@
-include README.rst
-include LICENSE.txt
-include picdb/resources/*
-include docs/source/*
-include docs/Makefile
-include docs/make.bat
-include setup.py
-include pavement.py
-include paver-minilib.zip

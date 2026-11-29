@@ -4,7 +4,7 @@
 # signature (runs on this Mac; notarization needs a Developer ID).
 #
 # Usage (from anywhere): swift/Scripts/build_app.sh
-# or: make swift-app
+# or: make app
 
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)

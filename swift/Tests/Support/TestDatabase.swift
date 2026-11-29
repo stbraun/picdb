@@ -4,7 +4,7 @@
 // creates and deletes only rows with that prefix afterwards. Suites in
 // different test targets run at the same time, so the global
 // test/cleardb.sql (all UT_ rows) must only run after the whole test run
-// (make swift-test does that).
+// (make test does that).
 
 import Foundation
 import PicDBCore

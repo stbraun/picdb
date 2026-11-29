@@ -1,167 +1,166 @@
 # PicDB
 
-A simple image management tool for organizing pictures in a PostgreSQL-backed database.
+PicDB is a macOS app for organizing a picture collection in a PostgreSQL
+database. You assign hierarchical tags to your pictures, and collect them in
+groups. The files themselves stay where they are.
 
-PicDB is built with Python and provides a small GUI application along with helper scripts for assigning pictures to series and tags.
+PicDB is written in Swift and SwiftUI (`swift/`). Until version 1.12.1 it was
+a Python/Tkinter app. That code was removed after the port; the git tag
+`python-final` marks its last state (see [History](#history)).
 
 ## Features
 
-- image metadata persistence in PostgreSQL
-- GUI built with `tkinter` / `ttk`
-- helper script for batch assigning pictures to groups and tags
-- support for building a macOS application bundle with PyInstaller
-- picture preview with automatic EXIF orientation correction
-- picture preview converts embedded ICC color profiles (e.g. Adobe RGB) to sRGB for correct on-screen colors
-- Photoshop `.psd`/`.psb` preview support, including 16-bit images, via `psd-tools`
-- resizable image-tab panes with draggable grid separators for filtering, image list, editor, and viewer
+- **Pictures:**
+  - **Filter** on path and description (SQL `LIKE` patterns) and max.
+    records, plus tag and group outlines where each entry is *not used*,
+    *required* or *excluded* (excluding an entry also excludes its subtree).
+    The toolbar finds missing files, duplicates (same SHA-256) and pictures
+    without tags.
+  - **List** with sortable columns. Double-click opens a picture, and the
+    context menu has Open, Reveal in Finder, Copy Path, Recalculate Hash and
+    Delete.
+  - **Editor**, for one picture: identifier, path, description, and
+    tag/group checkboxes.
+  - **Editor**, for several pictures: only the checkboxes, for mass
+    assignment. An entry that only some of the pictures have shows a dash.
+  - Assigning an entry also assigns its ancestors; removing it also removes
+    its subtree.
+  - **Import** of new media from a folder, with or without subfolders. Files
+    are hashed in parallel for duplicate detection.
+  - **Delete** removes the records, and optionally moves the files to the
+    Trash.
+  - **Preview** with EXIF orientation and color profiles applied, including
+    HEIC and PSD. MP4 and MOV play inline.
+- **Tags and groups:** an outline with descriptions, a quick search, and a
+  filter: identifier and description patterns and max. records, plus
+  required tags for groups.
+  - Create, edit and delete entries. Entries with children cannot be
+    deleted.
+  - Move an entry by dragging it onto another one, after a confirmation.
+  - A group's tags are edited in its editor.
+- **Status bar:** version, database, counts and memory.
+
+Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
+.psd .psb .mp4 .mov .mpg`.
 
 ## Requirements
 
-- Python 3.13
-- PostgreSQL server and database access
-- `Pillow`
-- `psd-tools`
-- `PyYAML`
-- `py-postgresql`
-- `psutil`
-- `xutilities`
-- `pipenv`
-- `bumpversion`
+- macOS 15 or later; Xcode 26 / Swift 6 to build
+- PostgreSQL 15 or later. The schema uses `UNIQUE NULLS NOT DISTINCT`;
+  development uses 17.
 
-## Installation
+## Setup
 
-1. Clone the repository:
+1. Create the database with `scripts/setup_db.sql`. Older databases are
+   updated with the idempotent `scripts/migrate_*.sql` scripts:
 
    ```bash
-   git clone https://github.com/stbraun/picdb.git
-   cd picdb
+   psql -U sb -d <database> -p 5432 -f scripts/migrate_unique_nulls_not_distinct.sql
    ```
 
-2. Install the package dependencies.
+2. Configure the database in `~/.picdb/picdb_app.yaml`. PicDB looks for
+   `./picdb_app.yaml`, then `~/.picdb/picdb_app.yaml`, then its bundled
+   default (`pictest`):
 
-   Using pip:
+   ```yaml
+   db:
+     user: sb
+     name: mypics
+     host: 127.0.0.1
+     port: 5432
+     # passwd: only if needed; PGPASSWORD works, too
+   # log: {file: ~/.picdb/picdb_swift.log, level: info}
+   ```
+
+   The command-line options `--db`, `--user`, `--host` and `--port`
+   override the file. A password is never given on the command line.
+
+3. Build and install the app:
 
    ```bash
-   python3 -m pip install -r <(python3 - <<'PY'
-import sys
-print('\n'.join(['Pillow', 'psd-tools', 'PyYAML', 'py-postgresql', 'psutil', 'xutilities']))
-PY
-)
+   make install    # builds swift/dist/PicDB.app, installs ~/Applications/PicDB.app
    ```
-
-   Or using pipenv:
-
-   ```bash
-   pipenv install --dev
-   ```
-
-3. Install the PicDB package locally:
-
-   ```bash
-   python3 -m pip install -e .
-   ```
-
-## Configuration
-
-Configuration files are stored under `picdb/resources/`:
-
-- `config_app.yaml` — application configuration
-- `config_log.yaml` — logging configuration
-
-Database connection information is loaded from the configuration, but can be overridden on the command line for helper scripts.
 
 ## Usage
 
-Start the main application:
-
 ```bash
-python start_picdb.py
+make open DB=npix          # open the installed app on another database
+make run DB=pictest        # run from the sources (debug build)
+make hash-all DB=npix      # hash every picture file and store it
+make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
 ```
 
-To import unregistered pictures, open the picture management view and choose
-**find new pictures**. Select a folder and choose whether subfolders should be
-searched. The search recognizes `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`,
-`.tif`, `.tiff`, `.webp`, `.heic`, `.heif`, `.psd`, `.psb`, `.mp4`, `.mov`, and `mpg` files. Existing
-database paths are skipped, and the **Max. number of records** filter limits
-the number of candidates imported in one search. Files with duplicate paths or
-content hashes are skipped by the normal picture persistence rules.
-
-A separate helper script is also provided for launching the NPix environment:
-
-```bash
-./scripts/start_npix.sh
-```
-
+- **Opening the app:** from Finder or the Dock, PicDB opens the database
+  from the configuration file. `make open` runs
+  `swift/Scripts/open_picdb.sh`, which opens a new instance so that `--db`
+  applies even if PicDB is already running.
+- **`hash-all`** runs `picdb-tool hash-all [DATABASE] [--path PATTERN]
+  [--jobs N]`. It lists skipped files with the reason.
+- **Log file:** `~/.picdb/picdb_swift.log`, rotated at 10 MB with three
+  backups. Warnings and errors also go to stderr. The app logs its start,
+  imports, deletions and every error it shows.
 
 ## Development
 
-- Tests are located in the `test/` directory.
-- The project uses `pytest`, `hypothesis`, `flake8`, and `pylint` for development.
-- `bumpversion` is used to manage package version updates.
-- Documentation is generated with Sphinx from `docs/source/`.
-- A possible port to Swift/SwiftUI is evaluated in the [Swift migration assessment](docs/swift_migration_assessment.md).
-- Database-backed tests must be followed by:
+```bash
+make build     # debug build of the Swift package
+make test      # all tests, then test/cleardb.sql on pictest
+make app       # release build of swift/dist/PicDB.app, ad-hoc signed
+make bump      # 1.2.3 -> 1.2.4 (PART=minor|major or VERSION=x.y.z)
+make help      # all targets
+```
+
+| Target (`swift/`) | Purpose |
+|---|---|
+| `PicDB` | The macOS app: window, menus, command-line options, logging setup |
+| `PicDBUI` | SwiftUI views and view models; the picture list uses `NSTableView` |
+| `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, ImageIO loading, log file |
+| `picdb-tool` | Maintenance commands (`hash-all`) |
+| `PicDBCoreTests`, `PicDBUITests` | Swift Testing: pure rules, database tests against `pictest`, view models, the editor in a hosted window |
+| `picdb-spike`, `PicDBListBench` | Measurement tools from the port's trial phase |
+
+- **Tests:**
+  - Only `pictest` is used.
+  - Each test creates fixtures with its own `UT_<random>_` prefix and
+    deletes only those afterwards (`swift/Tests/Support`), so suites run in
+    parallel.
+  - `make test` runs `test/cleardb.sql` (all `UT_` rows) at the end.
+- **Version:** `swift/Config/Version.xcconfig` (`MARKETING_VERSION`,
+  `CURRENT_PROJECT_VERSION`) is the only source.
+  - Packaging writes it into `Info.plist`; unpackaged runs show "dev".
+  - `make bump` changes it, raises the build number, commits and tags
+    `swift-vX.Y.Z`. It refuses a dirty working tree.
+- **Signing:** ad hoc, which is enough on this Mac. Other Macs need a
+  Developer ID and notarization.
+- **Demo data and window snapshots** for visual checks:
 
   ```bash
-  psql -U sb -d pictest -p 5432 -f test/cleardb.sql
+  swift/Scripts/seed_demo_pictest.sh /System/Library/Desktop\ Pictures/*.heic
+  swift/.build/debug/PicDB --db pictest --snapshot /tmp/shot.png --snapshot-steps load,select:1
+  make cleardb
   ```
 
-  The cleanup script removes `UT_*` fixtures from the join tables first, then deletes the generated `tags`, `pictures`, and `groups` rows so the schema stays hermetic after database tests.
+  `--snapshot-steps` also takes `tab:groups`, `tab:tags`, `select:N` and
+  `select:N-M`.
+- **Core API:**
 
-Build the docs:
+  ```swift
+  let config = try AppConfiguration.load()
+  try await Repository.withRepository(config.database) { repo in
+      let root = try await repo.addTag(NewTag(identifier: "nature"))
+      let child = try await repo.addTag(NewTag(identifier: "landscape", parentID: root.id))
+      var picture = try await repo.addPicture(NewPicture(identifier: "IMG_1", path: "/p/IMG_1.jpg"))
+      picture.tags = [child]
+      picture = try await repo.savePicture(picture)   // tags: nature, landscape
+      let found = try await repo.pictures(matching: PictureFilter(tagIDs: [root.id]))
+  }
+  ```
 
-```bash
-sphinx-build -b html docs/source docs/build
-```
+  Models: `Tag`, `PictureGroup` and `PictureRecord` (persisted, always with
+  an `id`, value equality), and the drafts `NewTag`, `NewGroup` and
+  `NewPicture`. Errors: `PicDBError`.
 
-## Versioning
-
-PicDB maintains release version metadata in `setup.py`, `docs/source/conf.py`, `picdb/uistatus.py`, and `PicDB.spec`.
-Use `bumpversion` to bump the version and commit the updated files:
-
-```bash
-bumpversion patch
-# or bumpversion minor
-# or bumpversion major
-```
-
-After bumping the version, create a Git tag that matches the new version number:
-
-```bash
-git tag -a v1.3.1 -m "Release v1.3.1"
-git push --tags
-```
-
-## Packaging
-
-The repository includes a PyInstaller spec file (`PicDB.spec`) for creating a macOS application bundle.
-
-Build and packaging workflows are documented in `docs/source/project_setup.rst`.
-Use the helper scripts to create the application bundle and documentation:
-
-- `./builder.sh build` — build the macOS app bundle using PyInstaller
-- `./builder.sh doc` — build source distribution and generate HTML documentation
-- `./create_app.sh` — build the app from the current `PicDB.spec`
-- `./create_app.sh -n` — generate a new PyInstaller spec file from `start_picdb.py`
-
-Alternatively, use Paver commands if configured:
-
-- `paver build`
-- `paver build_app`
-- `paver deploy`
-
-## License
-
-MIT License
-
-## Project
-
-- Repository: https://github.com/stbraun/picdb
-- Author: Stefan Braun
-
-## ER Diagram
-
-The following Mermaid ER diagram shows the main database tables and relationships used by PicDB.
+## Database
 
 ```mermaid
 erDiagram
@@ -170,6 +169,7 @@ erDiagram
          TEXT identifier
          TEXT path
          TEXT description
+         TEXT hash
       }
       TAGS {
          INTEGER id PK
@@ -206,10 +206,24 @@ erDiagram
       GROUPS ||--o{ GROUPS : parent_child
 ```
 
-   Rendered (static) ER diagram
+- **Identifiers** are unique among siblings, at the top level, too; always
+  address entries by `id`.
+- **Assignments** of tags and groups always include the complete ancestor
+  chain.
+- **More:** [docs/db_er.md](docs/db_er.md) has a rendered diagram
+  ([docs/db_er.svg](docs/db_er.svg)), example SQL and notes.
 
-   ![ER diagram](docs/db_er.svg)
+## History
 
-   Detailed documentation
+- **Port:** PicDB was ported from Python/Tkinter to Swift/SwiftUI in 2026.
+  [docs/swift_migration_assessment.md](docs/swift_migration_assessment.md)
+  covers the assessment, the trial results and each phase.
+- **Python removal:** [docs/python_retirement.md](docs/python_retirement.md)
+  is the parity checklist behind the removal of the Python app.
+- **Python code:** `git checkout python-final` brings it back for
+  reference.
 
-   - See [Database ER document](docs/db_er.md) for a rendered diagram, example SQL, and notes.
+## License
+
+MIT License, see [LICENSE.txt](LICENSE.txt). Repository:
+<https://github.com/stbraun/picdb>. Author: Stefan Braun.

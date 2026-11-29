@@ -1,6 +1,9 @@
 # Retiring the Python app
 
-*Status: prepared, not started; all gaps closed (2026-11-29). Written for PicDB 1.12.1.*
+*Status: **done**. The Python app was removed on 2026-11-29; the tag
+`python-final` marks its last state. The checklist below is kept as the
+record of what the Swift app took over. Make targets were renamed when the
+Python ones went away (`make swift-install` is now `make install`, and so on).*
 
 The Swift app (`swift/`) replaces the Python/Tkinter app. Both use the same
 PostgreSQL schema, so they can run side by side until the switch. This
@@ -81,9 +84,11 @@ closed; what remains is checking things by hand (below).
 2. A few days of normal use on `npix`, especially preview speed with large
    originals and the picture list with high max. records.
 
-## 2. Removal plan
+## 2. Removal plan (carried out on 2026-11-29)
 
-Do these in order, each step on its own commit:
+Done in this order. Steps 1 to 6 are complete; step 7 (moving `swift/` to
+the root) was left out. The by-hand checks above were not completed before
+removal.
 
 1. **Merge `swift-port` into `master`.** Both apps then live on `master`.
 2. **Gaps:** none left (all ❌ closed on 2026-11-29). Re-check the

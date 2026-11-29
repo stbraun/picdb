@@ -3,89 +3,118 @@ CLAUDE — Repository Context
 Repository: PicDB
 
 Purpose
-- PicDB is a lightweight Python project for managing and browsing a local picture database.
+- PicDB is a macOS app (Swift/SwiftUI) for managing a picture collection in
+  a PostgreSQL database: hierarchical tags and groups assigned to pictures.
+- It replaced a Python/Tkinter app; the git tag `python-final` holds that
+  code for reference. `docs/swift_migration_assessment.md` documents the port.
 
 Quick facts
-- Location: repository root (this file)
-- Main package: `picdb/`
-- Entry point(s): `start_picdb.py`
-- Packaging: `setup.py`, `Pipfile`
+- Swift package: `swift/` (`swift/Package.swift`), macOS 15+, Swift 6
+- App entry point: `swift/Sources/PicDB/PicDBApp.swift`
+- Build tasks: `Makefile` (`make help`)
 - License: see `LICENSE.txt`
 
 Key modules and responsibilities
-- `picdb/app.py`: application startup and CLI/UI bootstrap
-- `picdb/persistence.py`: persistence layer (DB access)
-- `picdb/picture.py`, `picdb/pictureservices.py`: picture model and services
-- `picdb/tag.py`, `picdb/tagservices.py`: tag model and services
-- `picdb/cache.py`: caching utilities
-- `picdb/u*` modules: UI screens and widgets (e.g., `uipictures.py`, `uistatus.py`)
+- `swift/Sources/PicDBCore/`: models (`Tag`, `PictureGroup`, `PictureRecord`,
+  drafts `New*`), configuration (`Configuration.swift`), database access
+  (`Repository*.swift` on PostgresNIO), hierarchy rules (`Hierarchy.swift`,
+  pure functions), assignment tables (`Assignments.swift`), file helpers
+  (`MediaFiles.swift`), import and rehash (`MediaImport.swift`), image
+  loading (`ImageLoading.swift`), log file (`LogFile.swift`)
+- `swift/Sources/PicDBUI/`: SwiftUI views and view models (`AppModel`,
+  `PicturesModel`, `EntryFilter`, `AssignmentSelection`); the picture list
+  is an `NSTableView` wrapper (`PictureTable.swift`)
+- `swift/Sources/PicDB/`: the app (window, menus, options, logging setup)
+- `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`)
 
 Picture discovery/import
-- `PictureManagement.find_new_pictures()` is the UI entry point for importing
-   unregistered media from a selected folder.
-- The workflow asks whether to recurse into subfolders, skips paths returned by
-   `retrieve_all_picture_paths()`, hashes each candidate, and saves it through
-   `save_picture()`.
-- The filter pane's max-records value limits discovered candidates. Supported
-   extensions are `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`, `.tif`, `.tiff`,
-   `.webp`, `.heic`, `.heif`, `.psd`, `.psb`, `.mp4`, `.mpg`, and `.mov`.
+- `PicturesModel.importNewMedia(from:recursive:)` is the UI entry point for
+  importing unregistered media from a selected folder (Import New Pictures…).
+- `Repository.importNewMedia` skips paths returned by `allPicturePaths()`,
+  takes the first max.-records candidates by path, hashes them in parallel
+  and adds them with `addPicture`.
+- Supported extensions (`MediaFiles.extensions`): `.jpg`, `.jpeg`, `.png`,
+  `.gif`, `.bmp`, `.tif`, `.tiff`, `.webp`, `.heic`, `.heif`, `.psd`,
+  `.psb`, `.mp4`, `.mpg`, and `.mov`.
+
+The repository provides `allPicturePaths()` for bulk path comparison during
+filesystem discovery. Keep this query path-only; do not hydrate complete
+`PictureRecord` values or tags when checking whether files are already
+registered.
+
+Rules for the code
+- Entries are identified by `id`; `identifier` is only unique among
+  siblings. Models use value equality (all fields), so SwiftUI sees edits;
+  compare ids to ask "same entry?".
+- Assignments of tags and groups always include the ancestor chain; use the
+  `Hierarchy` functions and the `Repository` methods (`changeTags`,
+  `setGroups`, ...), never write assignment rows directly.
+- Every repository write runs in one transaction (`transaction`); errors are
+  `PicDBError` (`duplicate`, `hasChildren`, `hierarchy`, ...), shown by the
+  UI through `AppModel.perform`.
+- Bind values as query parameters; only fixed table/column names from the
+  closed enums go into SQL with `\(unescaped:)`.
+- Schema changes need both `scripts/setup_db.sql` and an idempotent
+  `scripts/migrate_*.sql`.
 
 Configuration
-- App config: `picdb/resources/config_app.yaml`
-- Logging config: `picdb/resources/config_log.yaml`
+- Search order: `./picdb_app.yaml`, `~/.picdb/picdb_app.yaml`, then the
+  bundled default `swift/Sources/PicDBCore/Resources/config_app.yaml`
+  (database `pictest`). Options `--db --user --host --port` override.
+- Optional `log:` section (`file`, `level`); default log file
+  `~/.picdb/picdb_swift.log`.
 
 Database & scripts
-- DB setup script: `scripts/setup_db.sql`
+- DB setup script: `scripts/setup_db.sql`; migrations: `scripts/migrate_*.sql`
 - Test DB reset: `test/cleardb.sql`
 
-The persistence layer provides `retrieve_all_picture_paths()` for bulk path
-comparison during filesystem discovery. Keep this query path-only; do not
-hydrate complete `Picture` objects or tags when checking whether files are
-already registered.
-
-Running locally (recommended)
-1. Install dependencies with pipenv:
-
-   pipenv install --dev
-
-2. Run the app:
-
-   pipenv run python start_picdb.py
+Running locally
+- `make run` (or `make run DB=name`) starts the app from the sources.
+- `make install` builds `swift/dist/PicDB.app` and installs it to
+  `~/Applications`.
 
 Tests
-- Use Pipenv to install dependencies and run tests:
+- Run all tests with:
 
-   pipenv install --dev
-   pipenv run pytest -q && psql -U sb -d pictest -p 5432 -f test/cleardb.sql
+   make test
+
+  It runs `swift test` and then `psql -U sb -d pictest -p 5432 -f test/cleardb.sql`.
 - When a test run touches the database, always follow it with:
 
    psql -U sb -d pictest -p 5432 -f test/cleardb.sql
 
-  The cleanup script removes `UT_*` fixtures from the join tables and then removes the generated `tags`, `pictures`, and `groups` rows so database-backed tests stay hermetic.
-- Tests live under `test/`. Run an individual test file with:
+  The cleanup script removes `UT_*` fixtures from the join tables and then
+  removes the generated `tags`, `pictures`, and `groups` rows so
+  database-backed tests stay hermetic.
+- Tests use only the `pictest` database. Fixtures use a per-test prefix
+  (`TestDatabase().name(...)`, `UT_<random>_`) and are deleted after each
+  test, so suites can run in parallel.
+- Tests live under `swift/Tests/`. Run a single suite with:
 
-   pipenv run pytest -q test/test_picture.py
+   cd swift && swift test --filter RepositoryTests
 
 Versioning
-- PicDB uses `bumpversion` to manage release metadata updates.
-- The repository tracks release version metadata in `setup.py`, `docs/source/conf.py`, `PicDB.spec`, and the `.bumpversion.cfg` source of truth (`current_version`).
+- `swift/Config/Version.xcconfig` (`MARKETING_VERSION`,
+  `CURRENT_PROJECT_VERSION`) is the single source of truth.
 - Typical workflow:
 
   ```bash
-  pipenv run bumpversion patch --tag
-  # or pipenv run bumpversion minor --tag
-  # or pipenv run bumpversion major --tag
+  make bump                 # patch
+  make bump PART=minor      # or PART=major, or VERSION=x.y.z
   ```
 
+  It commits the change and tags `swift-vX.Y.Z`.
 
 Notes for assistants (Claude or similar)
-- This repository is self-contained; prefer examining `picdb/` first.
-- Start with `start_picdb.py` and `picdb/app.py` to understand runtime flow.
-- Config and sample DB scripts are in `picdb/resources/` and `scripts/`.
-- Tests provide good examples of expected behaviour for models and persistence.
+- Start with `swift/Sources/PicDB/PicDBApp.swift` and
+  `swift/Sources/PicDBUI/ContentView.swift` to understand the runtime flow.
+- Tests are good examples of expected behaviour (`RepositoryTests` for the
+  database rules, `HierarchyTests` for the hierarchy rules).
+- For visual checks, seed demo data with `swift/Scripts/seed_demo_pictest.sh`
+  and take window snapshots with `--snapshot FILE --snapshot-steps ...`.
 
 Contact / Maintainer
-- See `README.md` or `setup.py` for author metadata.
+- See `README.md` for author metadata.
 
 Database example entries
 - The database schema is defined in `scripts/setup_db.sql`. Below are example SQL snippets showing how to insert common objects and link them together. These are intended as examples for psql or any SQL client against the database (e.g. `npix`).
