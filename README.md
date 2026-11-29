@@ -99,6 +99,7 @@ A separate helper script is also provided for launching the NPix environment:
 - The project uses `pytest`, `hypothesis`, `flake8`, and `pylint` for development.
 - `bumpversion` is used to manage package version updates.
 - Documentation is generated with Sphinx from `docs/source/`.
+- A possible port to Swift/SwiftUI is evaluated in the [Swift migration assessment](docs/swift_migration_assessment.md).
 - Database-backed tests must be followed by:
 
   ```bash
