@@ -18,6 +18,7 @@ struct PicDBApp: App {
         // Started from Terminal or `swift run`, the process is not a regular
         // foreground app yet.
         NSApplication.shared.setActivationPolicy(.regular)
+        Self.useAppIconWhenUnbundled()
         if options.snapshotPath != nil {
             // cacheDisplay draws no window background; light text would vanish.
             NSApplication.shared.appearance = NSAppearance(named: .aqua)
@@ -48,6 +49,21 @@ struct PicDBApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {}  // a single window
+        }
+    }
+
+    /// PicDB.app shows resrc/Icon.icns (the Python app's icon) through its
+    /// Info.plist. `swift run` starts a bare executable without that bundle,
+    /// so the Dock would show a generic icon; take it from the repository
+    /// instead (unbundled runs only happen from a source checkout).
+    private static func useAppIconWhenUnbundled() {
+        guard Bundle.main.bundleURL.pathExtension != "app" else { return }
+        let icon = URL(fileURLWithPath: #filePath)  // swift/Sources/PicDB/PicDBApp.swift
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("resrc/Icon.icns")
+        if let image = NSImage(contentsOf: icon) {
+            NSApplication.shared.applicationIconImage = image
         }
     }
 
