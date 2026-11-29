@@ -197,11 +197,14 @@ where Swift is closest to Python, eases this.
   `str.format` for integer keys and the `LIMIT` value. The values are integers,
   so this is safe today, but the Swift version should bind them as parameters
   (for example `= ANY($3::int[])`).
-- `UNIQUE (identifier, parent)` does not stop duplicate *root* identifiers,
-  because PostgreSQL treats NULLs as distinct. Decide whether this is intended
-  before relying on name lookups in the new UI. On PostgreSQL 15 and later,
-  `UNIQUE NULLS NOT DISTINCT` would change this. That is a schema change and
-  out of scope for the port.
+- *Resolved:* `UNIQUE (identifier, parent)` did not stop duplicate *root*
+  identifiers, because PostgreSQL treats NULLs as distinct. The schema now
+  uses `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+, running on 17).
+  Existing databases are migrated with
+  `scripts/migrate_unique_nulls_not_distinct.sql`. The Swift port can rely on
+  identifiers being unique among siblings, including at the root, and should
+  map a unique violation on insert or rename to a duplicate error, as the
+  Python code does.
 
 ## 5. Gains by motivation
 

@@ -236,9 +236,13 @@ class Persistence:
         reparent_stmts, _, ancestor_keys = self._reparent_assignments(
             series.key, parent, 'groups', 'picture2group', 'picture',
             '"group"')
-        self.execute_in_transaction(
-            [(stmt, (series.name, series.description, parent, series.key))]
-            + reparent_stmts)
+        try:
+            self.execute_in_transaction(
+                [(stmt, (series.name, series.description, parent,
+                         series.key))]
+                + reparent_stmts)
+        except UniqueError as uq_err:
+            raise DuplicateException(series, uq_err)
         _GROUP_CACHE.remove(series.key)
         # Old and new ancestors gained or lost pictures.
         for group_key in ancestor_keys:
@@ -1164,9 +1168,12 @@ class Persistence:
             tag.key, parent, 'tags', 'picture2tag', 'picture', 'tag')
         grp_stmts, group_keys, _ = self._reparent_assignments(
             tag.key, parent, 'tags', 'group2tag', '"group"', 'tag')
-        self.execute_in_transaction(
-            [(stmt, (tag.name, tag.description, parent, tag.key))]
-            + pic_stmts + grp_stmts)
+        try:
+            self.execute_in_transaction(
+                [(stmt, (tag.name, tag.description, parent, tag.key))]
+                + pic_stmts + grp_stmts)
+        except UniqueError as uq_err:
+            raise DuplicateException(tag, uq_err)
         _TAG_CACHE.remove(tag.key)
         for picture_key in picture_keys:
             _PICTURE_CACHE.remove(picture_key)

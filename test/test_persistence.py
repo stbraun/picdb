@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 from picdb.persistence import create_db, DBParameters, get_db, \
-    HasChildrenException, HierarchyException
+    DuplicateException, HasChildrenException, HierarchyException
 from picdb.tag import Tag
 from picdb.picture import Picture
 from picdb.group import Group
@@ -256,6 +256,37 @@ class TestPersistence(object):
 
         tags = get_db().retrieve_tags_for_picture(picture)
         assert {tag.key for tag in tags} == {root_tag.key, second_child.key}
+
+    def test_duplicate_root_tag_is_refused(self):
+        tag = self._new_tag_p()
+        with pytest.raises(DuplicateException):
+            get_db().add_tag(Tag(None, tag.name, ''))
+
+    def test_rename_root_tag_to_existing_root_is_refused(self):
+        tag1 = self._new_tag_p()
+        tag2 = self._new_tag_p()
+        tag2.name = tag1.name
+        with pytest.raises(DuplicateException):
+            get_db().update_tag(tag2)
+
+    def test_same_tag_identifier_below_different_parents_is_allowed(self):
+        parent1 = self._new_tag_p()
+        parent2 = self._new_tag_p()
+        child = self._new_tag_p(parent=parent1)
+        get_db().add_tag(Tag(None, child.name, '', parent2))
+        assert get_db().retrieve_tags_by_name_segment(child.name)
+
+    def test_duplicate_root_group_is_refused(self):
+        group = self._new_grp_p()
+        with pytest.raises(DuplicateException):
+            get_db().add_group(Group(None, group.name, ''))
+
+    def test_rename_root_group_to_existing_root_is_refused(self):
+        group1 = self._new_grp_p()
+        group2 = self._new_grp_p()
+        group2.name = group1.name
+        with pytest.raises(DuplicateException):
+            get_db().update_group(group2)
 
     def test_add_and_retrieve_group(self):
         group1 = self._new_grp_t()

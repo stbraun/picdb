@@ -66,7 +66,7 @@ CREATE TABLE public.tags
   CONSTRAINT tags_primary_key PRIMARY KEY (id),
   CONSTRAINT tags_parent FOREIGN KEY (parent)
   REFERENCES public.tags (id) MATCH SIMPLE,
-  CONSTRAINT tags_uq UNIQUE (identifier, parent)
+  CONSTRAINT tags_uq UNIQUE NULLS NOT DISTINCT (identifier, parent)
 )
   WITH (
   OIDS=FALSE
@@ -110,7 +110,7 @@ CREATE TABLE public.groups
   CONSTRAINT groups_parent FOREIGN KEY (parent)
   REFERENCES public.groups (id) MATCH SIMPLE
   ON UPDATE RESTRICT ON DELETE RESTRICT,
-  CONSTRAINT groups_uq UNIQUE (identifier, parent)
+  CONSTRAINT groups_uq UNIQUE NULLS NOT DISTINCT (identifier, parent)
 )
   WITH (
   OIDS=FALSE
