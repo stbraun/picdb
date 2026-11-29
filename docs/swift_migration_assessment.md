@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: spike done (§9), P0 core done (§10), P1 read-only browser done (§11). Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike (§9), P0 core (§10), P1 browser (§11) and P2 editing (§12) done. Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -412,6 +412,46 @@ Notes:
 - **Not yet in P1:** thumbnails in the list, and a cache for previews.
   Previews load on demand at view size; that is fast enough on demo data
   but still needs a check on the real collection.
+
+## 12. P2 progress (2026-11-29)
+
+The app now edits pictures, tags and groups. Feature list in
+`swift/README.md`.
+
+- **Picture editor:** for one picture, the fields and the tag/group
+  checkboxes. For several pictures, mass assignment, where partly assigned
+  entries show as mixed.
+- **Tags and groups:** create, edit, delete, and move by drag and drop with
+  a confirmation.
+- **Pictures:** delete (optionally moving the files to the Trash), import
+  of new media with parallel hashing, and hash recalculation.
+
+Core additions:
+
+- `changeTags/changeGroups(forPictures:adding:removing:)` and
+  `changeTags(forGroup:…)` change many owners in one transaction. Added
+  entries bring their ancestors; removed entries take their subtree; every
+  other assignment stays. This is Python's `change_groups_for_picture` rule,
+  now used for every editor.
+- The UI's `AssignmentSelection` computes the same result as
+  `Hierarchy.changed`, and a test checks that they agree. So the checkboxes
+  show exactly what saving will store.
+- `importNewMedia` (bounded parallel hashing with progress),
+  `recalculateHash`, and the batch reads `pictures(ids:)` and
+  `groupIDs(forPictures:)`.
+
+Tests: 97 in total. New ones cover mass assignment, hashing and import in
+the core, and the selection model. Another 6 drive `PicturesModel` against
+`pictest`: save, mass assignment, a duplicate path, delete, hash and import.
+
+- **Test isolation:** running the UI model tests in parallel with the
+  repository tests showed that a global `cleardb.sql` after each test
+  deletes the other suite's fixtures. Fixtures now use a per-test prefix and
+  each test cleans up only its own rows (`Tests/Support`).
+- **Untested:** drag and drop, and the create, move and delete buttons of
+  the tag and group tabs. They call repository methods that have tests, but
+  synthetic mouse input does not reach the window, so the view glue has
+  only been checked by building it. Try it by hand.
 
 ## Sources
 

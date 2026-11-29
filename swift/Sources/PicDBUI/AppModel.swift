@@ -16,6 +16,8 @@ public final class AppModel {
     public private(set) var groupsByID: [Int: PictureGroup] = [:]
     public private(set) var tagTree: [TreeNode<Tag>] = []
     public private(set) var groupTree: [TreeNode<PictureGroup>] = []
+    public private(set) var tagParents: Hierarchy.ParentMap = [:]
+    public private(set) var groupParents: Hierarchy.ParentMap = [:]
 
     public struct Counts: Equatable, Sendable {
         public var pictures = 0, tags = 0, groups = 0
@@ -56,18 +58,38 @@ public final class AppModel {
             groupsByID = Dictionary(uniqueKeysWithValues: loadedGroups.map { ($0.id, $0) })
             tagTree = TreeNode.forest(loadedTags)
             groupTree = TreeNode.forest(loadedGroups)
+            tagParents = Self.parents(of: loadedTags)
+            groupParents = Self.parents(of: loadedGroups)
             counts = Counts(pictures: pictures, tags: loadedTags.count, groups: loadedGroups.count)
         }
     }
 
+    /// Reload only the counts of the status bar (after adding or deleting
+    /// pictures).
+    public func reloadCounts() async {
+        await perform {
+            counts.pictures = try await repository.numberOfPictures()
+        }
+    }
+
+    static func parents<Entry: HierarchyEntry>(of entries: [Entry]) -> Hierarchy.ParentMap {
+        var parents: Hierarchy.ParentMap = [:]
+        for entry in entries { if let parent = entry.parentID { parents[entry.id] = parent } }
+        return parents
+    }
+
     /// Run `body`, reporting errors in the alert instead of throwing.
-    public func perform(_ body: () async throws -> Void) async {
+    /// Returns whether `body` succeeded.
+    @discardableResult
+    public func perform(_ body: () async throws -> Void) async -> Bool {
         do {
             try await body()
+            return true
         } catch is CancellationError {
-            // A newer request replaced this one.
+            return false  // a newer request replaced this one
         } catch {
             errorMessage = String(describing: error)
+            return false
         }
     }
 

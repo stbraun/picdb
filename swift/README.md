@@ -5,8 +5,8 @@ Swift/SwiftUI port of PicDB. It uses the same PostgreSQL schema
 The plan and the reasons for it are in
 [`../docs/swift_migration_assessment.md`](../docs/swift_migration_assessment.md).
 
-Current state: **phase P1**, a read-only browser on top of the P0 core, on
-the `swift-port` branch. The trial (spike) is on `swift-spike`.
+Current state: **phase P2**: the app can edit, assign, import and delete,
+on the `swift-port` branch. The trial (spike) is on `swift-spike`.
 
 | Target | Purpose |
 |---|---|
@@ -27,9 +27,11 @@ make swift-build       # or: cd swift && swift build (-c release for timings)
 make swift-test        # runs the tests, then test/cleardb.sql on pictest
 ```
 
-The database tests create `UT_` fixtures in `pictest` and clear them after
-every test. They run serialized; don't run them at the same time as the
-Python tests.
+The database tests create fixtures in `pictest`. Each test uses its own
+`UT_<random>_` prefix and deletes only its own rows afterwards
+(`Tests/Support`), so suites can run in parallel. `make swift-test` runs
+`test/cleardb.sql` at the end. Don't run the Swift tests at the same time as
+the Python tests, whose cleanup removes all `UT_` rows.
 
 ## The app
 
@@ -42,24 +44,40 @@ The configuration is found as in Python: `./picdb_app.yaml`,
 `~/.picdb/picdb_app.yaml`, then the bundled default. The password comes from
 there or from `PGPASSWORD`, never from the command line.
 
-P1 is read-only and covers:
+What the app covers:
 
 - **Pictures:** a filter on path, description and max. records, plus tag and
   group outlines. Click a row's circle to cycle it through *not used* →
   *required* → *excluded*. Excluding an entry also excludes its subtree.
   - The toolbar has Load (⏎ in a filter field), Find (missing files,
-    duplicates, pictures without tags) and Reset (⌘R).
+    duplicates, pictures without tags), Import New Pictures…, Delete… and
+    Reset (⌘R).
   - The list is an `NSTableView`. You can sort by column; double-click opens
-    a picture, and the context menu has Open, Reveal in Finder and Copy Path.
-  - Details show the full tag and group paths.
+    a picture, and the context menu has Open, Reveal in Finder, Copy Path,
+    Recalculate Hash and Delete….
+  - **Editor**, for one picture: identifier, path, description, and
+    tag/group checkboxes.
+  - **Editor**, for several pictures: only the checkboxes. An entry that some
+    of the pictures have shows a dash; clicking it assigns it to all of them.
+  - Checking an entry also checks its ancestors; unchecking it also unchecks
+    its subtree. Save (⌘S) or Revert. Unsaved edits are dropped when the
+    selection changes, as in Python.
+  - **Delete** removes the records, and optionally moves the files to the
+    Trash.
+  - **Import** works like Python's *find new pictures*: choose a folder,
+    with or without subfolders, up to max. records. Files are hashed in
+    parallel with progress, and the imported pictures are listed afterwards.
   - The preview uses ImageIO, with EXIF orientation and color profiles
     applied. MP4 and MOV play inline; for MPG there is a button to open it
     in the default app.
-- **Groups / Tags:** a searchable outline. Details show the description, the
-  number of pictures, the related tags or groups, and the first 200 pictures.
+- **Groups / Tags:** a searchable outline with an editor for identifier and
+  description. You can create new entries at the top level or below the
+  selection, and delete them (refused while an entry has children).
+  - To move an entry, drag it onto another one, or choose "Move to Top
+    Level" from the context menu. Moves ask for confirmation, as in Python.
+  - A group's tags are checkboxes that save at once, as in Python.
+  - Details show the number of pictures and the first 200 of them.
 - **Status bar:** version, database, counts, memory, and a refresh button.
-
-Editing, import and hash recalculation follow in P2.
 
 ### Demo data and window snapshots
 

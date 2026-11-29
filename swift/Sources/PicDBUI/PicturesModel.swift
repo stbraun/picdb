@@ -24,7 +24,7 @@ public enum FilterChoice: Sendable, Equatable {
 public final class PicturesModel {
     /// What the list currently shows.
     public enum Listing: Equatable, Sendable {
-        case empty, filtered, missing, duplicates, untagged
+        case empty, filtered, missing, duplicates, untagged, imported
 
         public var title: String {
             switch self {
@@ -33,6 +33,7 @@ public final class PicturesModel {
             case .missing: "Missing files"
             case .duplicates: "Duplicates (same hash)"
             case .untagged: "Pictures without tags"
+            case .imported: "Imported pictures"
             }
         }
     }
@@ -51,8 +52,31 @@ public final class PicturesModel {
     public private(set) var isLoading = false
     public var selection: Set<Int> = []
 
-    /// Groups of the single selected picture (loaded on selection).
-    public private(set) var selectedGroups: [PictureGroup] = []
+    // Editor for the selection (Python: PictureMetadataEditor). One picture:
+    // fields and assignments; several: assignments only (mass assignment).
+
+    /// Editable fields of a single picture.
+    public struct Draft: Equatable, Sendable {
+        public var identifier: String
+        public var path: String
+        public var description: String
+    }
+
+    public var draft: Draft?
+    public private(set) var baseline: Draft?
+    public var tagSelection = AssignmentSelection.empty
+    public var groupSelection = AssignmentSelection.empty
+    /// Pictures the editor was loaded for (sorted ids).
+    public private(set) var editedIDs: [Int] = []
+    public private(set) var isSaving = false
+
+    public var isDirty: Bool {
+        draft != baseline || tagSelection.hasChanges || groupSelection.hasChanges
+    }
+
+    // Import (Python: find new pictures)
+    public private(set) var importProgress: (done: Int, total: Int)?
+    public private(set) var importReport: ImportReport?
 
     private let app: AppModel
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -117,7 +141,7 @@ public final class PicturesModel {
         groupChoices = [:]
         pictures = []
         selection = []
-        selectedGroups = []
+        resetEditor()
         listing = .empty
         isLoading = false
     }
@@ -130,15 +154,141 @@ public final class PicturesModel {
         groupChoices[id] = FilterChoice.next(after: groupChoices[id])
     }
 
-    /// Load details of the selection; call when `selection` changes.
+    /// Load the editor for the selection; call when `selection` changes.
+    /// Unsaved edits of the previous selection are dropped, as in Python.
     public func selectionChanged() async {
-        selectedGroups = []
-        guard let picture = selectedPicture else { return }
+        let ids = selection.sorted()
+        let pictures = pictures.filter { selection.contains($0.id) }
+        guard !ids.isEmpty else {
+            resetEditor()
+            return
+        }
         await app.perform {
-            let groups = try await app.repository.groups(forPicture: picture.id)
-            if selectedPicture?.id == picture.id { selectedGroups = groups }
+            let groupsByPicture = try await app.repository.groupIDs(forPictures: ids)
+            try Task.checkCancellation()
+            loadEditor(pictures, groupsByPicture: groupsByPicture)
         }
     }
+
+    private func loadEditor(_ pictures: [PictureRecord], groupsByPicture: [Int: Set<Int>]) {
+        editedIDs = pictures.map(\.id).sorted()
+        if pictures.count == 1, let picture = pictures.first {
+            baseline = Draft(identifier: picture.identifier, path: picture.path,
+                             description: picture.description ?? "")
+        } else {
+            baseline = nil
+        }
+        draft = baseline
+        tagSelection = AssignmentSelection(memberSets: pictures.map { Set($0.tags.map(\.id)) })
+        groupSelection = AssignmentSelection(
+            memberSets: pictures.map { groupsByPicture[$0.id] ?? [] })
+    }
+
+    private func resetEditor() {
+        editedIDs = []
+        draft = nil
+        baseline = nil
+        tagSelection = .empty
+        groupSelection = .empty
+    }
+
+    public func toggleTag(_ id: Int) { tagSelection.toggle(id, parents: app.tagParents) }
+    public func toggleGroup(_ id: Int) { groupSelection.toggle(id, parents: app.groupParents) }
+
+    /// Discard unsaved edits.
+    public func revert() async { await selectionChanged() }
+
+    /// Save fields (one picture) and tag/group changes (all edited pictures).
+    public func save() async {
+        let ids = editedIDs
+        guard !ids.isEmpty, isDirty, !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        let repository = app.repository
+        let succeeded = await app.perform {
+            if let draft, draft != baseline, ids.count == 1,
+               var picture = pictures.first(where: { $0.id == ids[0] }) {
+                picture.identifier = draft.identifier
+                picture.path = draft.path
+                picture.description = draft.description
+                try await repository.updatePicture(picture)
+            }
+            try await repository.changeTags(forPictures: ids, adding: tagSelection.adding,
+                                            removing: tagSelection.removing)
+            try await repository.changeGroups(forPictures: ids, adding: groupSelection.adding,
+                                              removing: groupSelection.removing)
+        }
+        await refresh(ids)
+        if succeeded { await selectionChanged() }
+    }
+
+    /// Reload these pictures from the database and update their rows.
+    func refresh(_ ids: [Int]) async {
+        await app.perform {
+            let fresh = try await app.repository.pictures(ids: ids)
+            let byID = Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, $0) })
+            pictures = pictures.map { byID[$0.id] ?? $0 }
+        }
+    }
+
+    /// Delete the selected pictures (Python: delete dialog). Files go to the
+    /// Trash only if asked.
+    public func deleteSelected(moveFilesToTrash: Bool) async {
+        let doomed = pictures.filter { selection.contains($0.id) }
+        var deleted = Set<Int>()
+        await app.perform {
+            for picture in doomed {
+                try await app.repository.deletePicture(picture, moveFileToTrash: moveFilesToTrash)
+                deleted.insert(picture.id)
+            }
+        }
+        pictures.removeAll { deleted.contains($0.id) }
+        selection.subtract(deleted)
+        await app.reloadCounts()
+    }
+
+    /// Recalculate the hashes of the selected pictures. Failures (missing
+    /// or remote files) are collected into one message.
+    public func recalculateHashes() async {
+        let targets = pictures.filter { selection.contains($0.id) }
+        var failures: [String] = []
+        for picture in targets {
+            do {
+                _ = try await app.repository.recalculateHash(of: picture)
+            } catch {
+                failures.append("\(picture.identifier): \(error)")
+            }
+        }
+        await refresh(targets.map(\.id))
+        if !failures.isEmpty {
+            app.errorMessage = "Hash not recalculated for:\n" + failures.joined(separator: "\n")
+        }
+    }
+
+    /// Import new media below `folder` and list what was imported.
+    public func importNewMedia(from folder: String, recursive: Bool) async {
+        guard importProgress == nil else { return }
+        importReport = nil
+        importProgress = (0, 0)
+        defer { importProgress = nil }
+        let limit = max(limit, 0)
+        await app.perform {
+            let report = try await app.repository.importNewMedia(
+                in: folder, recursive: recursive, limit: limit
+            ) { [weak self] done, total in
+                await MainActor.run { self?.importProgress = (done, total) }
+            }
+            importReport = report
+            if !report.imported.isEmpty {
+                pictures = report.imported.sortedByPath()
+                listing = .imported
+                selection = []
+            }
+        }
+        await app.reloadCounts()
+    }
+
+    public func dismissImportReport() { importReport = nil }
 
     private func run(_ listing: Listing,
                      _ fetch: @escaping @Sendable (Repository) async throws -> [PictureRecord]) {

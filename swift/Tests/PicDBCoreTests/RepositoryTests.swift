@@ -1,37 +1,19 @@
 // Database tests against pictest, ported from test/test_persistence.py and
-// test/test_picture_filters.py. Fixtures use UT_ identifiers; after every
-// test, test/cleardb.sql removes them (like the Python teardown_method).
-// Never point these tests at another database.
+// test/test_picture_filters.py. Fixtures carry a per-test UT_ prefix and
+// are removed after every test (like the Python teardown_method); see
+// PicDBTestSupport. Never point these tests at another database.
 
 import Foundation
 import PostgresNIO
 import Testing
 @testable import PicDBCore
-
-enum TestDatabase {
-    static let parameters = DatabaseParameters(name: "pictest", user: "sb")
-
-    static let repositoryRoot = URL(fileURLWithPath: #filePath)  // swift/Tests/PicDBCoreTests/
-        .deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-
-    /// Run test/cleardb.sql with psql, synchronously.
-    static func clear() {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["psql", "-q", "-U", parameters.user, "-d", parameters.name,
-                             "-p", String(parameters.port), "-f",
-                             repositoryRoot.appendingPathComponent("test/cleardb.sql").path]
-        process.standardOutput = FileHandle.nullDevice
-        try? process.run()
-        process.waitUntilExit()
-    }
-}
+import PicDBTestSupport
 
 /// One instance per test: `init` starts a connection pool, `deinit` stops it
-/// and clears the fixtures. Serialized, so cleanups never hit other tests.
+/// and deletes this test's fixtures (by prefix, so parallel suites are safe).
 @Suite(.serialized) final class RepositoryTests {
     let repo = Repository(parameters: TestDatabase.parameters)
+    let db = TestDatabase()
     private let pool: Task<Void, Never>
 
     init() async {
@@ -40,27 +22,25 @@ enum TestDatabase {
 
     deinit {
         pool.cancel()
-        TestDatabase.clear()
+        db.clear()
     }
 
     // MARK: Fixtures
 
-    private func name(_ prefix: String) -> String {
-        prefix + UUID().uuidString.prefix(13)
-    }
+    private func name(_ kind: String) -> String { db.name(kind) }
 
     private func newTag(parent: Tag? = nil, description: String? = "") async throws -> Tag {
-        try await repo.addTag(NewTag(identifier: name("UT_T_"), description: description,
+        try await repo.addTag(NewTag(identifier: name("T"), description: description,
                                      parentID: parent?.id))
     }
 
     private func newGroup(parent: PictureGroup? = nil) async throws -> PictureGroup {
-        try await repo.addGroup(NewGroup(identifier: name("UT_G_"), description: "",
+        try await repo.addGroup(NewGroup(identifier: name("G"), description: "",
                                          parentID: parent?.id))
     }
 
     private func newPicture(description: String? = "") async throws -> PictureRecord {
-        let identifier = name("UT_P_")
+        let identifier = name("P")
         return try await repo.addPicture(NewPicture(identifier: identifier,
                                                     path: "/path/" + identifier,
                                                     description: description))
@@ -97,7 +77,7 @@ enum TestDatabase {
 
     @Test func tagsMatchingSegments() async throws {
         let tag = try await newTag(description: nil)
-        let matches = try await repo.tags(matching: "UT\\_T\\_%")
+        let matches = try await repo.tags(matching: db.prefix + "T%")
         #expect(matches.contains(tag))  // NULL description matches '%'
     }
 
@@ -253,7 +233,7 @@ enum TestDatabase {
     @Test func saveSwitchesBetweenSameNamedSiblingTags() async throws {
         let parent1 = try await newTag()
         let parent2 = try await newTag()
-        let shared = name("UT_T_")
+        let shared = name("T")
         let child1 = try await repo.addTag(NewTag(identifier: shared, parentID: parent1.id))
         let child2 = try await repo.addTag(NewTag(identifier: shared, parentID: parent2.id))
         var picture = try await newPicture()
@@ -303,7 +283,7 @@ enum TestDatabase {
     @Test func duplicatePathIsRefused() async throws {
         let picture = try await newPicture()
         await #expect(throws: PicDBError.duplicate(picture.path)) {
-            try await self.repo.addPicture(NewPicture(identifier: self.name("UT_P_"),
+            try await self.repo.addPicture(NewPicture(identifier: self.name("P"),
                                                       path: picture.path))
         }
     }
@@ -357,8 +337,8 @@ enum TestDatabase {
         var first = try await newPicture()
         var second = try await newPicture()
         let single = try await newPicture()
-        first.hash = "UT_hash"
-        second.hash = "UT_hash"
+        first.hash = db.prefix + "hash"
+        second.hash = db.prefix + "hash"
         try await repo.updatePicture(first)
         try await repo.updatePicture(second)
 
@@ -377,13 +357,13 @@ enum TestDatabase {
     }
 
     @Test func filterAppliesPathDescriptionLimitAndOrder() async throws {
-        let a = try await repo.addPicture(NewPicture(identifier: "UT_P_a", path: "/path/UT_f/a.jpg",
+        let a = try await repo.addPicture(NewPicture(identifier: name("Pa"), path: "/path/\(db.prefix)f/a.jpg",
                                                      description: "beach"))
-        let b = try await repo.addPicture(NewPicture(identifier: "UT_P_b", path: "/path/UT_f/b.jpg",
+        let b = try await repo.addPicture(NewPicture(identifier: name("Pb"), path: "/path/\(db.prefix)f/b.jpg",
                                                      description: "beach"))
-        _ = try await repo.addPicture(NewPicture(identifier: "UT_P_c", path: "/path/UT_f/c.jpg",
+        _ = try await repo.addPicture(NewPicture(identifier: name("Pc"), path: "/path/\(db.prefix)f/c.jpg",
                                                  description: "mountain"))
-        let filter = PictureFilter(path: "/path/UT\\_f/%", description: "%beach%", limit: 10)
+        let filter = PictureFilter(path: "/path/\(db.prefix)f/%", description: "%beach%", limit: 10)
         #expect(try await repo.pictures(matching: filter).map(\.id) == [a.id, b.id])
         var limited = filter
         limited.limit = 1
@@ -402,7 +382,7 @@ enum TestDatabase {
         }
         try await repo.addPicture(both.id, toGroup: group2.id)
 
-        let filter = PictureFilter(path: "/path/UT\\_P\\_%", limit: nil,
+        let filter = PictureFilter(path: "/path/\(db.prefix)P%", limit: nil,
                                    groupIDs: [group1.id, group2.id], tagIDs: [tag.id])
         #expect(try await repo.pictures(matching: filter).map(\.id) == [both.id])
     }
@@ -422,7 +402,7 @@ enum TestDatabase {
         try await repo.insert(.pictureTags, [.init(owner: withSubTag.id, member: subTag.id)],
                               onClient: repo)
 
-        let filter = PictureFilter(path: "/path/UT\\_P\\_%", limit: nil,
+        let filter = PictureFilter(path: "/path/\(db.prefix)P%", limit: nil,
                                    excludedGroupIDs: [rootGroup.id], excludedTagIDs: [rootTag.id])
         #expect(try await repo.pictures(matching: filter).map(\.id) == [plain.id])
     }
@@ -558,7 +538,7 @@ enum TestDatabase {
 
         let withTag = try await repo.groups(withTag: tag.id).map(\.id)
         #expect(withTag.contains(group1.id) && !withTag.contains(group2.id))
-        let filtered = try await repo.groups(matching: "UT\\_G\\_%", allTags: [tag.id])
+        let filtered = try await repo.groups(matching: db.prefix + "G%", allTags: [tag.id])
         #expect(filtered.map(\.id) == [group1.id])
     }
 
@@ -583,6 +563,120 @@ enum TestDatabase {
         try await repo.deleteGroup(group)
         #expect(try await repo.group(id: group.id) == nil)
         #expect(try await groupIDs(ofPicture: picture).isEmpty)
+    }
+
+    // MARK: Mass assignment, hashes, import
+
+    @Test func changeTagsForSeveralPictures() async throws {
+        let root = try await newTag()
+        let child = try await newTag(parent: root)
+        let other = try await newTag()
+        let first = try await newPicture()
+        let second = try await newPicture()
+        try await repo.addTag(child.id, toPicture: first.id)
+        try await repo.addTag(other.id, toPicture: second.id)
+
+        try await repo.changeTags(forPictures: [first.id, second.id],
+                                  adding: [child.id], removing: [other.id])
+        #expect(try await tagIDs(ofPicture: first) == [root.id, child.id])
+        #expect(try await tagIDs(ofPicture: second) == [root.id, child.id])
+
+        // Removing the child keeps the assigned parent.
+        try await repo.changeTags(forPictures: [first.id], adding: [], removing: [child.id])
+        #expect(try await tagIDs(ofPicture: first) == [root.id])
+    }
+
+    @Test func changeGroupsForPicturesAndTagsForGroup() async throws {
+        let root = try await newGroup()
+        let child = try await newGroup(parent: root)
+        let picture = try await newPicture()
+        try await repo.changeGroups(forPictures: [picture.id], adding: [child.id], removing: [])
+        #expect(try await groupIDs(ofPicture: picture) == [root.id, child.id])
+        try await repo.changeGroups(forPictures: [picture.id], adding: [], removing: [root.id])
+        #expect(try await groupIDs(ofPicture: picture).isEmpty)
+
+        let tag = try await newTag()
+        try await repo.changeTags(forGroup: root.id, adding: [tag.id], removing: [])
+        #expect(try await tagIDs(ofGroup: root) == [tag.id])
+    }
+
+    @Test func batchReadsByPictureIDs() async throws {
+        let group = try await newGroup()
+        let tag = try await newTag()
+        let first = try await newPicture()
+        let second = try await newPicture()
+        try await repo.addPicture(first.id, toGroup: group.id)
+        try await repo.addTag(tag.id, toPicture: second.id)
+
+        let pictures = try await repo.pictures(ids: [second.id, first.id, Int(Int32.max)])
+        #expect(pictures.map(\.id) == [first, second].sorted { $0.path < $1.path }.map(\.id))
+        #expect(pictures.first { $0.id == second.id }?.tags == [tag])
+        #expect(try await repo.groupIDs(forPictures: [first.id, second.id]) == [first.id: [group.id]])
+        #expect(try await repo.pictures(ids: []).isEmpty)
+    }
+
+    @Test func recalculateHashOfLocalFile() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(db.prefix + "hash.jpg")
+        try Data("picture contents".utf8).write(to: file)
+        let picture = try await repo.addPicture(NewPicture(identifier: name("P"), path: file.path))
+
+        let updated = try await repo.recalculateHash(of: picture)
+
+        let expected = "48551902ce9f7df17880c3ed98a8e6ab3f91675aa0c8c079ba62c68fd5a219a7"
+        #expect(updated.hash == expected)
+        #expect(try await repo.picture(id: picture.id)?.hash == expected)
+        await #expect(throws: PicDBError.self) {
+            try await self.repo.recalculateHash(of: PictureRecord(id: picture.id, identifier: "x",
+                                                                  path: folder.path + "/gone.jpg"))
+        }
+    }
+
+    @Test func importNewMediaSkipsRegisteredAndUnreadableFiles() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func write(_ name: String) throws -> String {
+            let url = folder.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data(name.utf8).write(to: url)
+            return url.path
+        }
+        let registered = try write(db.prefix + "registered.jpg")
+        let first = try write(db.prefix + "a.jpg")
+        let second = try write("sub/" + db.prefix + "b.png")
+        let locked = try write(db.prefix + "c.heic")
+        _ = try write(db.prefix + "notes.txt")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644],
+                                                       ofItemAtPath: locked) }
+        _ = try await repo.addPicture(NewPicture(identifier: db.prefix + "registered.jpg", path: registered))
+
+        let progress = ProgressLog()
+        let report = try await repo.importNewMedia(in: folder.path, recursive: true, limit: 10) {
+            await progress.record($0, $1)
+        }
+
+        #expect(Set(report.imported.map(\.path)) == [first, second])
+        #expect(report.imported.map(\.identifier).sorted() == [db.prefix + "a.jpg", db.prefix + "b.png"])
+        #expect(report.imported.allSatisfy { $0.hash?.count == 64 })
+        #expect(Array(report.unreadable.keys) == [locked])
+        #expect(!report.limitReached)
+        let last = await progress.last
+        #expect(last?.0 == 3 && last?.1 == 3)
+        #expect(try await repo.picture(path: first) != nil)
+
+        let flat = try await repo.importNewMedia(in: folder.path, recursive: false, limit: 1)
+        #expect(flat.imported.isEmpty)       // UT_a is registered now
+        #expect(flat.limitReached)           // the locked file filled the limit
+    }
+
+    private func temporaryFolder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("picdb-repo-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
     }
 
     // MARK: Transactions
@@ -614,4 +708,9 @@ extension Repository {
                 onClient _: Repository) async throws {
         try await transaction { db in try await insert(assignment, pairs, on: db) }
     }
+}
+
+actor ProgressLog {
+    private(set) var last: (Int, Int)?
+    func record(_ done: Int, _ total: Int) { last = (done, total) }
 }

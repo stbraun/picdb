@@ -88,4 +88,16 @@ import Testing
         #expect(plan.toAdd == [.init(owner: 10, member: 3)])
         #expect(plan.toRemove.isEmpty)
     }
+
+    @Test func subtreeAndChange() {
+        #expect(Hierarchy.subtree(of: [2], in: parents) == [2, 4, 5])
+        #expect(Hierarchy.subtree(of: [6, 3], in: parents) == [3, 6])
+        // Removing 4 keeps the still-assigned parent 2 (and 1); adding 3
+        // brings its ancestor 1.
+        #expect(Hierarchy.changed([1, 2, 4], adding: [3], removing: [4], in: parents) == [1, 2, 3])
+        // Removing 2 takes its subtree; 1 stays because it is assigned.
+        #expect(Hierarchy.changed([1, 2, 4, 5], adding: [], removing: [2], in: parents) == [1])
+        // Adding wins over removing an ancestor of the added entry.
+        #expect(Hierarchy.changed([], adding: [4], removing: [1], in: parents) == [1, 2, 4])
+    }
 }

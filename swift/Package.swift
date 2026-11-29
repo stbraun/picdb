@@ -53,13 +53,19 @@ let package = Package(
             name: "PicDBListBench",
             dependencies: ["PicDBCore"]
         ),
+        // Fixtures with per-test prefixes, shared by the test targets.
+        .target(
+            name: "PicDBTestSupport",
+            dependencies: ["PicDBCore"],
+            path: "Tests/Support"
+        ),
         .testTarget(
             name: "PicDBCoreTests",
-            dependencies: ["PicDBCore"]
+            dependencies: ["PicDBCore", "PicDBTestSupport"]
         ),
         .testTarget(
             name: "PicDBUITests",
-            dependencies: ["PicDBUI", "PicDBCore"]
+            dependencies: ["PicDBUI", "PicDBCore", "PicDBTestSupport"]
         ),
     ]
 )

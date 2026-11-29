@@ -142,6 +142,23 @@ extension Repository {
         }
     }
 
+    /// For each owner: add `adding` (with ancestors), remove `removing` (with
+    /// descendants), keep the rest. One transaction for all owners.
+    func change(_ assignment: Assignment, owners: [Int], adding: Set<Int>, removing: Set<Int>)
+        async throws {
+        guard !owners.isEmpty, !(adding.isEmpty && removing.isEmpty) else { return }
+        try await transaction { db in
+            let parents = try await parentMap(assignment.memberTable, on: db)
+            for owner in owners {
+                let current = try await members(assignment, owner: owner, on: db)
+                let wanted = Hierarchy.changed(current, adding: adding, removing: removing,
+                                               in: parents)
+                try await delete(assignment, pairs(owner: owner, current.subtracting(wanted)), on: db)
+                try await insert(assignment, pairs(owner: owner, wanted.subtracting(current)), on: db)
+            }
+        }
+    }
+
     /// Owners that have `member` assigned, with all their members.
     func ownersWithMembers(_ assignment: Assignment, member: Int, on db: PostgresConnection)
         async throws -> [Int: Set<Int>] {

@@ -42,21 +42,36 @@ public enum Hierarchy {
         return result
     }
 
+    /// `keys` together with all their descendants.
+    public static func subtree<S: Sequence>(of keys: S, in parents: ParentMap) -> Set<Int>
+        where S.Element == Int {
+        var children: [Int: [Int]] = [:]
+        for (child, parent) in parents { children[parent, default: []].append(child) }
+        var result = Set<Int>()
+        var stack = Array(keys)
+        while let current = stack.popLast() {
+            guard result.insert(current).inserted else { continue }
+            stack.append(contentsOf: children[current] ?? [])
+        }
+        return result
+    }
+
+    /// An owner's assignments after adding entries (with their ancestors) and
+    /// removing entries (with their descendants). Everything else stays,
+    /// including ancestors that are still assigned. This is mass assignment
+    /// in the picture editor (change_groups_for_picture in Python).
+    public static func changed(_ current: Set<Int>, adding: Set<Int>, removing: Set<Int>,
+                               in parents: ParentMap) -> Set<Int> {
+        let kept = current.subtracting(subtree(of: removing, in: parents))
+        return closure(of: kept.union(adding), in: parents)
+    }
+
     /// Assignments to delete when `key` is unassigned from an owner that
     /// currently has `assigned`: the assigned part of `key`'s subtree, plus
     /// ancestors of `key` that no remaining assignment still requires.
     public static func keysToRemove(unassigning key: Int, in parents: ParentMap,
                                     assigned: Set<Int>) -> Set<Int> {
-        var children: [Int: [Int]] = [:]
-        for (child, parent) in parents { children[parent, default: []].append(child) }
-
-        var removed = Set<Int>()
-        var stack = [key]
-        while let current = stack.popLast() {
-            guard removed.insert(current).inserted else { continue }
-            stack.append(contentsOf: children[current] ?? [])
-        }
-
+        var removed = subtree(of: [key], in: parents)
         let remaining = assigned.subtracting(removed)
         var current = key
         var seen: Set<Int> = [key]

@@ -158,6 +158,12 @@ extension Repository {
         try await unassign(.groupTags, member: tagID, from: groupID)
     }
 
+    /// Add tags (with ancestors) to the group and remove tags (with subtags).
+    public func changeTags(forGroup groupID: Int, adding: Set<Int>, removing: Set<Int>)
+        async throws {
+        try await change(.groupTags, owners: [groupID], adding: adding, removing: removing)
+    }
+
     /// Set the group's tags to exactly `tagIDs` plus their ancestors
     /// (save_group's tag handling). Returns the resulting tags.
     @discardableResult

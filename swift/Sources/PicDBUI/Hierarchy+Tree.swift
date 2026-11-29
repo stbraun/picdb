@@ -67,8 +67,15 @@ public struct TreeNode<Entry: HierarchyEntry>: Identifiable, Hashable, Sendable 
     public static func filter(_ forest: [TreeNode], matching query: String) -> [TreeNode] {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return forest }
+        return filter(forest) { $0.identifier.localizedCaseInsensitiveContains(needle) }
+    }
+
+    /// The forest reduced to entries satisfying `include`, their subtrees
+    /// and their ancestors.
+    public static func filter(_ forest: [TreeNode], where include: (Entry) -> Bool)
+        -> [TreeNode] {
         func prune(_ node: TreeNode) -> TreeNode? {
-            if node.entry.identifier.localizedCaseInsensitiveContains(needle) { return node }
+            if include(node.entry) { return node }
             let children = (node.children ?? []).compactMap(prune)
             return children.isEmpty ? nil : TreeNode(entry: node.entry, children: children)
         }

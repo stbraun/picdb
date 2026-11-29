@@ -1,11 +1,13 @@
-// The pictures tab: filter pane | picture list | details and preview.
-// Read-only in P1; editing and import follow in P2.
+// The pictures tab: filter pane | picture list | editor and preview.
 
+import AppKit
 import PicDBCore
 import SwiftUI
 
 public struct PicturesView: View {
     @State private var model: PicturesModel
+    @State private var confirmingDelete = false
+    @State private var showingImport = false
     let app: AppModel
     let automation: [String]
 
@@ -21,20 +23,46 @@ public struct PicturesView: View {
                 .frame(minWidth: 260, idealWidth: 300, maxWidth: 420)
             VStack(spacing: 0) {
                 listHeader
-                PictureTable(pictures: model.pictures, selection: $model.selection)
+                PictureTable(pictures: model.pictures, selection: $model.selection,
+                             actions: tableActions)
             }
             .frame(minWidth: 420)
             VSplitView {
-                PictureDetails(model: model, app: app)
-                    .frame(minHeight: 160, idealHeight: 300)
+                PictureEditor(model: model, app: app)
+                    .frame(minHeight: 460, idealHeight: 560)
                 PicturePreview(picture: model.selectedPicture)
-                    .frame(minHeight: 200)
+                    .frame(minHeight: 160)
             }
-            .frame(minWidth: 320, idealWidth: 520)
+            .frame(minWidth: 380, idealWidth: 560)
         }
         .toolbar { toolbar }
         .task(id: model.selection) { await model.selectionChanged() }
         .task { await runAutomation() }
+        .confirmationDialog(deleteTitle, isPresented: $confirmingDelete) {
+            Button("Delete from Database", role: .destructive) {
+                Task { await model.deleteSelected(moveFilesToTrash: false) }
+            }
+            Button("Delete and Move Files to Trash", role: .destructive) {
+                Task { await model.deleteSelected(moveFilesToTrash: true) }
+            }
+        } message: {
+            Text("Tag and group assignments are removed, too. Files stay on disk "
+                 + "unless you move them to the Trash.")
+        }
+        .sheet(isPresented: $showingImport) {
+            ImportSheet(model: model)
+        }
+    }
+
+    private var deleteTitle: String {
+        let count = model.selection.count
+        return "Delete \(count) picture\(count == 1 ? "" : "s")?"
+    }
+
+    private var tableActions: PictureTableActions {
+        PictureTableActions(
+            delete: { confirmingDelete = true },
+            recalculateHash: { Task { await model.recalculateHashes() } })
     }
 
     /// Development-only steps for window snapshots.
@@ -42,12 +70,15 @@ public struct PicturesView: View {
         guard automation.contains("load") else { return }
         model.load()
         while model.isLoading { try? await Task.sleep(for: .milliseconds(50)) }
-        // "select" picks the first row, "select:N" the N-th (0-based).
-        let index = automation.compactMap { step -> Int? in
-            step == "select" ? 0 : step.hasPrefix("select:") ? Int(step.dropFirst(7)) : nil
-        }.first
-        if let index, model.pictures.indices.contains(index) {
-            model.selection = [model.pictures[index].id]
+        // "select" picks the first row, "select:N" the N-th (0-based),
+        // "select:N-M" a range.
+        for step in automation where step == "select" || step.hasPrefix("select:") {
+            let spec = step == "select" ? "0" : String(step.dropFirst(7))
+            let bounds = spec.split(separator: "-").compactMap { Int($0) }
+            guard let first = bounds.first else { continue }
+            let range = first...(bounds.last ?? first)
+            model.selection = Set(range.filter(model.pictures.indices.contains)
+                .map { model.pictures[$0].id })
         }
     }
 
@@ -79,6 +110,13 @@ public struct PicturesView: View {
                 Button("Duplicates") { model.findDuplicates() }
                 Button("Pictures Without Tags") { model.findUntagged() }
             }
+            Button("Import New Pictures…", systemImage: "square.and.arrow.down.on.square") {
+                showingImport = true
+            }
+            .help("Register media files of a folder that are not in the database yet")
+            Button("Delete…", systemImage: "trash") { confirmingDelete = true }
+                .disabled(model.selection.isEmpty)
+                .help("Delete the selected pictures")
             Button("Reset", systemImage: "arrow.counterclockwise") { model.reset() }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Reset filter and list (⌘R)")
@@ -86,54 +124,247 @@ public struct PicturesView: View {
     }
 }
 
-/// Read-only details of the selection (Python: PictureReferenceEditor and
-/// the assigned tags and groups).
-struct PictureDetails: View {
-    let model: PicturesModel
+/// Editor for the selection (Python: PictureMetadataEditor). One picture:
+/// identifier, path, description, tags and groups. Several: tags and groups
+/// for all of them; partly assigned entries show a dash.
+struct PictureEditor: View {
+    @Bindable var model: PicturesModel
     let app: AppModel
 
     var body: some View {
-        Group {
-            if let picture = model.selectedPicture {
-                Form {
-                    LabeledContent("ID", value: String(picture.id))
-                    LabeledContent("Identifier", value: picture.identifier)
-                    LabeledContent("Path") {
-                        Text(picture.path).textSelection(.enabled).lineLimit(3)
-                    }
-                    LabeledContent("Description", value: picture.description ?? "")
-                    LabeledContent("Hash") {
-                        Text(picture.hash ?? "—").font(.caption.monospaced())
-                            .textSelection(.enabled)
-                    }
-                    LabeledContent("Tags") {
-                        NameList(names: picture.tags.map(app.tagPath).sorted())
-                    }
-                    LabeledContent("Groups") {
-                        NameList(names: model.selectedGroups.map(app.groupPath).sorted())
-                    }
+        if model.editedIDs.isEmpty {
+            ContentUnavailableView("No picture selected", systemImage: "info.circle")
+        } else {
+            VStack(spacing: 0) {
+                if let picture = model.selectedPicture, model.draft != nil {
+                    fields(picture)
+                } else {
+                    Text("\(model.editedIDs.count) pictures: changes apply to all of them")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
                 }
-                .formStyle(.grouped)
-            } else if model.selection.count > 1 {
-                ContentUnavailableView("\(model.selection.count) pictures selected",
-                                       systemImage: "photo.stack")
-            } else {
-                ContentUnavailableView("No picture selected", systemImage: "info.circle")
+                HSplitView {
+                    AssignmentOutline(title: "Tags", tree: app.tagTree,
+                                      state: model.tagSelection.state(of:),
+                                      toggle: model.toggleTag)
+                    AssignmentOutline(title: "Groups", tree: app.groupTree,
+                                      state: model.groupSelection.state(of:),
+                                      toggle: model.toggleGroup)
+                }
+                .padding(.horizontal, 10)
+                actionBar
             }
+        }
+    }
+
+    private func fields(_ picture: PictureRecord) -> some View {
+        Form {
+            LabeledContent("ID") {
+                Text(String(picture.id)).textSelection(.enabled)
+            }
+            TextField("Identifier", text: draftBinding(\.identifier))
+            TextField("Path", text: draftBinding(\.path))
+            TextField("Description", text: draftBinding(\.description), axis: .vertical)
+                .lineLimit(1...4)
+            LabeledContent("Hash") {
+                Text(picture.hash ?? "—").font(.caption.monospaced()).textSelection(.enabled)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        // Natural height for the fields; the outlines get the rest.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func draftBinding(_ key: WritableKeyPath<PicturesModel.Draft, String>)
+        -> Binding<String> {
+        Binding(get: { model.draft?[keyPath: key] ?? "" },
+                set: { model.draft?[keyPath: key] = $0 })
+    }
+
+    private var actionBar: some View {
+        HStack {
+            if model.isSaving { ProgressView().controlSize(.small) }
+            Spacer()
+            Button("Revert") { Task { await model.revert() } }
+                .disabled(!model.isDirty || model.isSaving)
+            Button("Save") { Task { await model.save() } }
+                .keyboardShortcut("s", modifiers: .command)
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.isDirty || model.isSaving)
+        }
+        .padding(10)
+    }
+}
+
+/// Tag or group outline with checkboxes for an editor.
+struct AssignmentOutline<Entry: HierarchyEntry>: View {
+    let title: String
+    let tree: [TreeNode<Entry>]
+    let state: (Int) -> CheckState
+    let toggle: (Int) -> Void
+    @State private var query = ""
+    @State private var onlyAssigned = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Toggle("Assigned only", isOn: $onlyAssigned)
+                    .toggleStyle(.checkbox).controlSize(.small)
+                    .help("Show only assigned entries (and their parents)")
+            }
+            TextField("Search \(title.lowercased())", text: $query)
+                .textFieldStyle(.roundedBorder)
+            List(visibleTree, children: \.children) { node in
+                CheckRow(name: node.entry.identifier, state: state(node.id)) {
+                    toggle(node.id)
+                }
+                .help(node.entry.description ?? "")
+            }
+            .listStyle(.bordered(alternatesRowBackgrounds: true))
+        }
+        .frame(minWidth: 180)
+        .padding(.vertical, 6)
+    }
+
+    private var visibleTree: [TreeNode<Entry>] {
+        let searched = TreeNode.filter(tree, matching: query)
+        // While searching, show every match so entries can be assigned.
+        guard onlyAssigned, query.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return searched
+        }
+        return TreeNode.filter(searched) { state($0.id) != .off }
+    }
+}
+
+struct CheckRow: View {
+    let name: String
+    let state: CheckState
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: toggle) {
+                Image(systemName: symbol)
+                    .foregroundStyle(state == .off ? Color.secondary : Color.accentColor)
+                    .frame(width: 16)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("\(name): \(accessibility)")
+            Text(name)
+        }
+    }
+
+    private var symbol: String {
+        switch state {
+        case .on: "checkmark.square.fill"
+        case .mixed: "minus.square.fill"
+        case .off: "square"
+        }
+    }
+
+    private var accessibility: String {
+        switch state {
+        case .on: "assigned"
+        case .mixed: "assigned to some"
+        case .off: "not assigned"
         }
     }
 }
 
-struct NameList: View {
-    let names: [String]
+/// Find new pictures (Python: folder dialog, "search subfolders?" and a
+/// summary message), with progress.
+struct ImportSheet: View {
+    let model: PicturesModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var folder: URL?
+    @State private var recursive = true
 
     var body: some View {
-        if names.isEmpty {
-            Text("—").foregroundStyle(.secondary)
-        } else {
-            Text(names.joined(separator: "\n"))
-                .multilineTextAlignment(.trailing)
-                .textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Import New Pictures").font(.title2.bold())
+            HStack {
+                Text(folder?.path ?? "No folder chosen")
+                    .lineLimit(1).truncationMode(.head)
+                    .foregroundStyle(folder == nil ? .secondary : .primary)
+                Spacer()
+                Button("Choose Folder…", action: chooseFolder)
+            }
+            Toggle("Include subfolders", isOn: $recursive)
+            Text("Imports up to \(model.limit) files not in the database yet (Max. records "
+                 + "of the filter), the first ones by path. Files are hashed for duplicate "
+                 + "detection.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let progress = model.importProgress {
+                ProgressView(value: Double(progress.done),
+                             total: Double(max(progress.total, 1))) {
+                    Text(progress.total == 0 ? "Searching…"
+                         : "Hashing \(progress.done) of \(progress.total)…")
+                }
+            } else if let report = model.importReport {
+                ImportSummary(report: report, limit: model.limit)
+            }
+
+            HStack {
+                Spacer()
+                Button(model.importReport == nil ? "Cancel" : "Done") {
+                    model.dismissImportReport()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                .disabled(model.importProgress != nil)
+                Button("Import") {
+                    guard let folder else { return }
+                    Task { await model.importNewMedia(from: folder.path, recursive: recursive) }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(folder == nil || model.importProgress != nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 520)
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        if panel.runModal() == .OK { folder = panel.url }
+    }
+}
+
+struct ImportSummary: View {
+    let report: ImportReport
+    let limit: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if report.nothingFound {
+                Label("No new pictures found.", systemImage: "checkmark.circle")
+            } else {
+                Label("\(report.imported.count) new pictures imported.",
+                      systemImage: "checkmark.circle.fill")
+                if !report.duplicates.isEmpty {
+                    Label("\(report.duplicates.count) duplicates skipped.",
+                          systemImage: "doc.on.doc")
+                }
+                if !report.unreadable.isEmpty {
+                    Label("\(report.unreadable.count) unreadable files skipped.",
+                          systemImage: "exclamationmark.triangle")
+                        .help(report.unreadable.keys.sorted().joined(separator: "\n"))
+                }
+            }
+            if report.limitReached {
+                Label("Limit of \(limit) reached; more files may exist.",
+                      systemImage: "ellipsis.circle")
+            }
         }
     }
 }

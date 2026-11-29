@@ -173,5 +173,6 @@ func codePointLess(_ lhs: String, _ rhs: String) -> Bool {
 }
 
 extension Array where Element == PictureRecord {
-    func sortedByPath() -> [PictureRecord] { sorted { codePointLess($0.path, $1.path) } }
+    /// Sorted by path in code-point order (Python str order).
+    public func sortedByPath() -> [PictureRecord] { sorted { codePointLess($0.path, $1.path) } }
 }

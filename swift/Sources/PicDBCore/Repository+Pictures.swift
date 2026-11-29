@@ -162,6 +162,34 @@ extension Repository {
         return try await withTags(pictures).sortedByPath()
     }
 
+    /// Pictures with these ids (with tags), sorted by path. Unknown ids are
+    /// skipped.
+    public func pictures(ids: [Int]) async throws -> [PictureRecord] {
+        guard !ids.isEmpty else { return [] }
+        let pictures = try await read { db in
+            try await db.query("""
+                SELECT \(unescaped: Self.pictureColumns) FROM pictures WHERE id = ANY(\(ids))
+                """, logger: logger).pictures()
+        }
+        return try await withTags(pictures).sortedByPath()
+    }
+
+    /// Group ids of many pictures in one query; pictures without groups are
+    /// absent from the result.
+    public func groupIDs(forPictures pictureIDs: [Int]) async throws -> [Int: Set<Int>] {
+        guard !pictureIDs.isEmpty else { return [:] }
+        return try await read { db in
+            let rows = try await db.query("""
+                SELECT picture, "group" FROM picture2group WHERE picture = ANY(\(pictureIDs))
+                """, logger: logger)
+            var result: [Int: Set<Int>] = [:]
+            for try await (picture, group) in rows.decode((Int, Int).self) {
+                result[picture, default: []].insert(group)
+            }
+            return result
+        }
+    }
+
     /// Number of pictures with the tag (directly or as implied ancestor).
     public func numberOfPictures(withTag tagID: Int) async throws -> Int {
         try await read { db in
@@ -247,6 +275,36 @@ extension Repository {
         var saved = picture
         saved.tags = try await tags(forPicture: picture.id)
         return saved
+    }
+
+    /// Mass assignment: add tags (with ancestors) to all pictures and remove
+    /// tags (with their subtags) from all, keeping each picture's other tags.
+    public func changeTags(forPictures pictureIDs: [Int], adding: Set<Int>,
+                           removing: Set<Int>) async throws {
+        try await change(.pictureTags, owners: pictureIDs, adding: adding, removing: removing)
+    }
+
+    /// Mass assignment of groups; see `changeTags(forPictures:adding:removing:)`.
+    public func changeGroups(forPictures pictureIDs: [Int], adding: Set<Int>,
+                             removing: Set<Int>) async throws {
+        try await change(.pictureGroups, owners: pictureIDs, adding: adding, removing: removing)
+    }
+
+    /// Hash the picture's file again and save it (Recalculate hash).
+    ///
+    /// - Throws: `.invalidFile` for remote references or missing files.
+    @discardableResult
+    public func recalculateHash(of picture: PictureRecord) async throws -> PictureRecord {
+        let url = try MediaFiles.localFileURL(for: picture.path)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw PicDBError.invalidFile("File not found: \(url.path)")
+        }
+        var updated = picture
+        updated.hash = try await Task.detached(priority: .userInitiated) {
+            try MediaFiles.hash(contentsOf: url.path)
+        }.value
+        try await updatePicture(updated)
+        return updated
     }
 
     /// Assign a tag and its ancestors to a picture.

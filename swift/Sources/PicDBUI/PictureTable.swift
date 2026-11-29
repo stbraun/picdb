@@ -5,13 +5,28 @@ import AppKit
 import PicDBCore
 import SwiftUI
 
+/// Optional context-menu actions on the selection.
+public struct PictureTableActions {
+    public var delete: (@MainActor () -> Void)?
+    public var recalculateHash: (@MainActor () -> Void)?
+
+    public init(delete: (@MainActor () -> Void)? = nil,
+                recalculateHash: (@MainActor () -> Void)? = nil) {
+        self.delete = delete
+        self.recalculateHash = recalculateHash
+    }
+}
+
 public struct PictureTable: NSViewRepresentable {
     let pictures: [PictureRecord]
     @Binding var selection: Set<Int>
+    var actions = PictureTableActions()
 
-    public init(pictures: [PictureRecord], selection: Binding<Set<Int>>) {
+    public init(pictures: [PictureRecord], selection: Binding<Set<Int>>,
+                actions: PictureTableActions = PictureTableActions()) {
         self.pictures = pictures
         _selection = selection
+        self.actions = actions
     }
 
     struct Column {
@@ -62,6 +77,7 @@ public struct PictureTable: NSViewRepresentable {
     public func updateNSView(_ scroll: NSScrollView, context: Context) {
         let coordinator = context.coordinator
         coordinator.selection = $selection
+        coordinator.actions = actions
         coordinator.update(pictures: pictures, selection: selection)
     }
 
@@ -69,6 +85,7 @@ public struct PictureTable: NSViewRepresentable {
     public final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate,
         NSMenuDelegate {
         var selection: Binding<Set<Int>>
+        var actions = PictureTableActions()
         weak var table: NSTableView?
         private var source: [PictureRecord] = []
         private var rows: [PictureRecord] = []
@@ -170,13 +187,52 @@ public struct PictureTable: NSViewRepresentable {
         func makeMenu() -> NSMenu {
             let menu = NSMenu()
             menu.delegate = self
+            return menu
+        }
+
+        /// Built when the menu opens, so it reflects the current actions.
+        public func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
             menu.addItem(withTitle: "Open", action: #selector(openClicked), keyEquivalent: "")
             menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealClicked),
                          keyEquivalent: "")
             menu.addItem(withTitle: "Copy Path", action: #selector(copyPathClicked),
                          keyEquivalent: "")
+            if actions.recalculateHash != nil || actions.delete != nil {
+                menu.addItem(.separator())
+            }
+            if actions.recalculateHash != nil {
+                menu.addItem(withTitle: "Recalculate Hash", action: #selector(hashClicked),
+                             keyEquivalent: "")
+            }
+            if actions.delete != nil {
+                menu.addItem(withTitle: "Delete…", action: #selector(deleteClicked),
+                             keyEquivalent: "")
+            }
             for item in menu.items { item.target = self }
-            return menu
+        }
+
+        /// Context-menu actions apply to the selection; a right-click outside
+        /// it selects the clicked row first, as in Finder.
+        private func selectClickedRow() {
+            guard let table else { return }
+            let clicked = table.clickedRow
+            if clicked >= 0, !table.selectedRowIndexes.contains(clicked) {
+                table.selectRowIndexes([clicked], byExtendingSelection: false)
+                if rows.indices.contains(clicked) { selection.wrappedValue = [rows[clicked].id] }
+            }
+        }
+
+        @objc func hashClicked() {
+            selectClickedRow()
+            let action = actions.recalculateHash
+            Task { @MainActor in action?() }
+        }
+
+        @objc func deleteClicked() {
+            selectClickedRow()
+            let action = actions.delete
+            Task { @MainActor in action?() }
         }
 
         /// The clicked row if it is outside the selection, else the selection.
