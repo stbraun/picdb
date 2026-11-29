@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: spike (§9), P0 core (§10), P1 browser (§11) and P2 editing (§12) done. Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike (§9), P0–P2 (§10–12) done; P3 packaging done, Python retirement prepared (§13). Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -452,6 +452,47 @@ the core, and the selection model. Another 6 drive `PicturesModel` against
   the tag and group tabs. They call repository methods that have tests, but
   synthetic mouse input does not reach the window, so the view glue has
   only been checked by building it. Try it by hand.
+
+## 13. P3 progress (2026-11-29)
+
+Decisions:
+
+- **Signing:** ad hoc and local. There is no Developer ID certificate on
+  this Mac, and the Python app was not signed either.
+- **Versioning:** xcconfig instead of bumpversion for the Swift app.
+- **Python app:** prepared for retirement, not removed.
+- **Install:** the Swift app replaces `~/Applications/PicDB.app`.
+
+Done:
+
+- **Packaging:** `make swift-app` builds `swift/dist/PicDB.app` with the
+  following:
+  - `Info.plist` from `swift/Packaging/Info.plist`, versioned from
+    `swift/Config/Version.xcconfig`
+  - icon (`resrc/Icon.icns`) and default configuration in
+    `Contents/Resources`
+  - an ad-hoc signature that passes `codesign --verify --strict`
+
+  `make swift-install` copies the app to `~/Applications`. The packaged app
+  was started and showed its bundle version.
+- **Config lookup:** the default configuration comes from the app bundle
+  first. SwiftPM's resource bundle would have to sit at the top level of
+  the `.app`, which code signing rejects.
+- **Versioning:** `agvtool` needs an Xcode project, and this is a plain
+  Swift package. So `swift/Scripts/bump_version.sh` (`make swift-bump`) does
+  the same on the xcconfig file: new marketing version, next build number,
+  commit, tag `swift-vX.Y.Z`. It was tested in a throwaway clone. The Swift
+  version file is no longer in `.bumpversion.cfg`.
+- **Tools:** the missing, duplicate and untagged listings were already in
+  place since P1. The picture list now has a Hash column, so duplicates sort
+  together.
+- **Retirement:** `docs/python_retirement.md` holds the parity checklist and
+  the removal plan. The remaining gaps are the following:
+  - tag and group filters (pattern, description, limit, tags)
+  - a log file
+  - a Swift replacement for `update_picture_hashes.py`
+  - a replacement for `start_npix.sh`
+  - a manual check of drag and drop and of create, move and delete
 
 ## Sources
 

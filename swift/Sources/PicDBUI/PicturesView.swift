@@ -189,7 +189,12 @@ struct PictureEditor: View {
             Spacer()
             Button("Revert") { Task { await model.revert() } }
                 .disabled(!model.isDirty || model.isSaving)
-            Button("Save") { Task { await model.save() } }
+            Button("Save") {
+                Task {
+                    await commitPendingEdits()
+                    await model.save()
+                }
+            }
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(.borderedProminent)
                 .disabled(!model.isDirty || model.isSaving)

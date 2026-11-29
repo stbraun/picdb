@@ -28,3 +28,4 @@ build_flymake.sh
 # Swift package build output
 /swift/.build/
 /swift/.swiftpm/
+/swift/dist/

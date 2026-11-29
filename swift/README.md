@@ -5,8 +5,9 @@ Swift/SwiftUI port of PicDB. It uses the same PostgreSQL schema
 The plan and the reasons for it are in
 [`../docs/swift_migration_assessment.md`](../docs/swift_migration_assessment.md).
 
-Current state: **phase P2**: the app can edit, assign, import and delete,
-on the `swift-port` branch. The trial (spike) is on `swift-spike`.
+Current state: **phase P3**: the app is feature-complete for daily use and
+can be packaged, on the `swift-port` branch. The Python app stays until it is
+retired; see [`../docs/python_retirement.md`](../docs/python_retirement.md).
 
 | Target | Purpose |
 |---|---|
@@ -32,6 +33,31 @@ The database tests create fixtures in `pictest`. Each test uses its own
 (`Tests/Support`), so suites can run in parallel. `make swift-test` runs
 `test/cleardb.sql` at the end. Don't run the Swift tests at the same time as
 the Python tests, whose cleanup removes all `UT_` rows.
+
+## Packaging, install and version
+
+```bash
+make swift-app        # swift/dist/PicDB.app: release build, ad-hoc signed
+make swift-install    # ... and install it as ~/Applications/PicDB.app
+                      # (replaces the Python app; `make install` puts it back)
+make swift-bump       # 1.2.3 -> 1.2.4; PART=minor|major or VERSION=x.y.z
+```
+
+- **Version:** `swift/Config/Version.xcconfig` (`MARKETING_VERSION`,
+  `CURRENT_PROJECT_VERSION`) is the single source of the Swift app's
+  version. `build_app.sh` writes it into `Info.plist`, and the app reads it
+  from there; unpackaged runs show "dev".
+- **Bumping:** `make swift-bump` works like `agvtool`. It changes the
+  marketing version, raises the build number, commits, and tags
+  `swift-vX.Y.Z`. It refuses a dirty working tree. The Python app keeps its
+  bumpversion versioning until it is retired.
+- **Signing:** ad hoc only, which is enough on this Mac. Distributing to
+  other Macs needs a Developer ID certificate and notarization.
+- **Which database:** started from Finder, the app uses the configuration
+  file. Without `~/.picdb/picdb_app.yaml` that is the bundled default,
+  `pictest`. For `npix`, either put `db: {name: npix, ...}` into that file
+  (the Python app reads it, too), or start it with
+  `open -a PicDB --args --db npix`.
 
 ## The app
 

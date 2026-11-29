@@ -57,6 +57,7 @@ struct StatusBar: View {
     var body: some View {
         HStack(spacing: 16) {
             Text("PicDB \(PicDBVersion.current)")
+                .help(PicDBVersion.build.map { "Build \($0)" } ?? "Not packaged")
             Text("\(app.parameters.name) on \(app.parameters.host):\(String(app.parameters.port))")
                 .help("Database user \(app.parameters.user)")
             Spacer()

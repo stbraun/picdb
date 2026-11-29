@@ -43,6 +43,8 @@ public struct PictureTable: NSViewRepresentable {
         Column(id: "tags", title: "Tags", width: 240) {
             $0.tags.map(\.identifier).sorted().joined(separator: ", ")
         },
+        // Short form; duplicates (same hash) stand out when sorted by it.
+        Column(id: "hash", title: "Hash", width: 110) { String(($0.hash ?? "").prefix(12)) },
     ]
 
     public func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
@@ -95,8 +97,8 @@ public struct PictureTable: NSViewRepresentable {
 
         func update(pictures: [PictureRecord], selection ids: Set<Int>) {
             guard let table else { return }
-            // Reload when content changed (ids, or edited fields).
-            if pictures != source || !zip(pictures, source).allSatisfy(Self.sameContent) {
+            // Reload when content changed (value equality covers edits).
+            if pictures != source {
                 source = pictures
                 rows = sorted(pictures, by: table.sortDescriptors)
                 table.reloadData()
@@ -105,11 +107,6 @@ public struct PictureTable: NSViewRepresentable {
                 rows.indices.contains(index) ? rows[index].id : nil
             })
             if current != ids { select(ids) }
-        }
-
-        private static func sameContent(_ a: PictureRecord, _ b: PictureRecord) -> Bool {
-            a.identifier == b.identifier && a.path == b.path && a.description == b.description
-                && a.tags.map(\.id) == b.tags.map(\.id)
         }
 
         private func select(_ ids: Set<Int>) {

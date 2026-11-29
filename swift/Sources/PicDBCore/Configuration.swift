@@ -67,10 +67,18 @@ public struct AppConfiguration: Sendable, Equatable {
         for url in searchPaths where FileManager.default.fileExists(atPath: url.path) {
             return try parse(String(contentsOf: url, encoding: .utf8), source: url)
         }
-        guard let url = Bundle.module.url(forResource: "config_app", withExtension: "yaml") else {
-            throw Error.invalidDocument(nil)
-        }
+        guard let url = bundledDefault else { throw Error.invalidDocument(nil) }
         return try parse(String(contentsOf: url, encoding: .utf8), source: nil)
+    }
+
+    /// The default shipped with the app: Contents/Resources of PicDB.app
+    /// (copied there by build_app.sh), else SwiftPM's resource bundle for
+    /// `swift run` and tests. The app must not rely on Bundle.module: that
+    /// bundle would have to sit at the top level of PicDB.app, which code
+    /// signing rejects, and the accessor crashes when it is missing.
+    static var bundledDefault: URL? {
+        Bundle.main.url(forResource: "config_app", withExtension: "yaml")
+            ?? Bundle.module.url(forResource: "config_app", withExtension: "yaml")
     }
 
     public static func parse(_ yaml: String, source: URL? = nil) throws -> AppConfiguration {

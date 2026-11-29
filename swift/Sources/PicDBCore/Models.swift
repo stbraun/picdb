@@ -1,11 +1,13 @@
 // Domain models, mirroring picdb/entity.py, tag.py, group.py and picture.py.
 //
-// Persisted entities always carry their database `id`. As in the Python
-// code (Entity.__eq__), identity is the id alone: identifiers are only
-// unique among siblings, so two tags may share a name under different
-// parents. (Python's Picture compares by path, which is unique, so id
-// equality is equivalent for persisted pictures.) Entities that are not
-// saved yet are separate draft types (NewTag, NewGroup, NewPicture).
+// Persisted entities always carry their database `id`, which is their
+// identity (`Identifiable`): identifiers are only unique among siblings, so
+// two tags may share a name under different parents. Code that asks "is
+// this the same entry?" compares ids. Equality (`==`) is value equality over
+// all fields, unlike Python's Entity.__eq__ (key only): SwiftUI decides by
+// `==` whether a view's input changed, and id-only equality hid edits such
+// as a new description from the editor and the outline. Entities that are
+// not saved yet are separate draft types (NewTag, NewGroup, NewPicture).
 //
 // Hierarchies are expressed by `parentID` instead of object references,
 // which keeps the models plain `Sendable` values.
@@ -25,9 +27,6 @@ public struct Tag: Identifiable, Hashable, Sendable {
         self.description = description
         self.parentID = parentID
     }
-
-    public static func == (lhs: Tag, rhs: Tag) -> Bool { lhs.id == rhs.id }
-    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 public struct PictureGroup: Identifiable, Hashable, Sendable {
@@ -42,9 +41,6 @@ public struct PictureGroup: Identifiable, Hashable, Sendable {
         self.description = description
         self.parentID = parentID
     }
-
-    public static func == (lhs: PictureGroup, rhs: PictureGroup) -> Bool { lhs.id == rhs.id }
-    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 public struct PictureRecord: Identifiable, Hashable, Sendable {
@@ -65,9 +61,6 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
         self.hash = hash
         self.tags = tags
     }
-
-    public static func == (lhs: PictureRecord, rhs: PictureRecord) -> Bool { lhs.id == rhs.id }
-    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 // MARK: Drafts for entities that are not saved yet

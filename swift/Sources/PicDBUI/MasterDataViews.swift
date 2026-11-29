@@ -127,8 +127,16 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
         }
     }
 
+    /// Identifier and description, like the Python tree's two columns.
     private func row(_ entry: Entry) -> some View {
-        Text(entry.identifier)
+        HStack {
+            Text(entry.identifier)
+            Spacer(minLength: 12)
+            Text(entry.description ?? "")
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
             .help(entry.description ?? "")
             .draggable(String(entry.id))
             .dropDestination(for: String.self) { items, _ in
@@ -214,20 +222,41 @@ struct EntryForm<Entry: HierarchyEntry>: View {
     let operations: EntryOperations<Entry>
     let saved: (Int) -> Void
     let cancelled: () -> Void
-    @State private var identifier = ""
-    @State private var description = ""
+    @State private var identifier: String
+    @State private var description: String
     @State private var saving = false
 
+    /// The fields take the entry's values once, when the form is created
+    /// for an entry (`.id(entry.id)` in the browser); Revert reloads them.
+    init(entry: Entry?, parent: Entry?, app: AppModel, operations: EntryOperations<Entry>,
+         saved: @escaping (Int) -> Void, cancelled: @escaping () -> Void) {
+        self.entry = entry
+        self.parent = parent
+        self.app = app
+        self.operations = operations
+        self.saved = saved
+        self.cancelled = cancelled
+        _identifier = State(initialValue: entry?.identifier ?? "")
+        _description = State(initialValue: entry?.description ?? "")
+    }
+
     var body: some View {
-        Form {
-            if let entry {
-                LabeledContent("ID") { Text(String(entry.id)).textSelection(.enabled) }
-            } else {
-                Text("New \(operations.noun)").font(.headline)
+        VStack(spacing: 0) {
+            Form {
+                if let entry {
+                    LabeledContent("ID") { Text(String(entry.id)).textSelection(.enabled) }
+                } else {
+                    Text("New \(operations.noun)").font(.headline)
+                }
+                LabeledContent("Parent", value: parent?.identifier ?? "— (top level)")
+                TextField("Identifier", text: $identifier)
+                // Single line, like the Python editor's entry field.
+                TextField("Description", text: $description)
             }
-            LabeledContent("Parent", value: parent?.identifier ?? "— (top level)")
-            TextField("Identifier", text: $identifier)
-            TextField("Description", text: $description, axis: .vertical).lineLimit(1...3)
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
+            // Buttons outside the Form, in a bar of their own.
             HStack {
                 Spacer()
                 if entry == nil {
@@ -240,10 +269,9 @@ struct EntryForm<Entry: HierarchyEntry>: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!isDirty || saving || identifier.trimmed.isEmpty)
             }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 10)
         }
-        .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear(perform: load)
     }
 
     private var isDirty: Bool {
@@ -256,12 +284,13 @@ struct EntryForm<Entry: HierarchyEntry>: View {
     }
 
     private func save() {
-        let values = EntryOperations<Entry>.NewEntry(
-            identifier: identifier.trimmed, description: description,
-            parentID: entry?.parentID ?? parent?.id)
         saving = true
         Task {
             defer { saving = false }
+            await commitPendingEdits()  // read the values only after this
+            let values = EntryOperations<Entry>.NewEntry(
+                identifier: identifier.trimmed, description: description,
+                parentID: entry?.parentID ?? parent?.id)
             var createdID: Int?
             let succeeded = await app.perform {
                 if let entry {
@@ -271,7 +300,12 @@ struct EntryForm<Entry: HierarchyEntry>: View {
                 }
             }
             await app.reloadMasterData()
-            if succeeded { saved(createdID ?? entry?.id ?? 0) }
+            if succeeded {
+                // Show exactly what was stored (e.g. trimmed identifier).
+                identifier = values.identifier
+                description = values.description ?? ""
+                saved(createdID ?? entry?.id ?? 0)
+            }
         }
     }
 }
@@ -296,7 +330,7 @@ public struct TagsView: View {
         }
     }
 
-    private var operations: EntryOperations<Tag> {
+    var operations: EntryOperations<Tag> {
         let repository = app.repository
         return EntryOperations(
             noun: "tag",
@@ -332,7 +366,7 @@ public struct GroupsView: View {
         }
     }
 
-    private var operations: EntryOperations<PictureGroup> {
+    var operations: EntryOperations<PictureGroup> {
         let repository = app.repository
         return EntryOperations(
             noun: "group",

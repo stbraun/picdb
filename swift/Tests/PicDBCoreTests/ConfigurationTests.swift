@@ -67,12 +67,15 @@ import Testing
 }
 
 @Suite struct ModelTests {
-    @Test func identityIsTheDatabaseID() {
+    @Test func identityIsTheIDEqualityIsTheValue() {
         let a = Tag(id: 1, identifier: "x", description: nil, parentID: nil)
-        let b = Tag(id: 1, identifier: "renamed", description: "d", parentID: 7)
-        let c = Tag(id: 2, identifier: "x", description: nil, parentID: nil)
-        #expect(a == b)
-        #expect(a != c)
-        #expect(Set([a, b, c]).count == 2)
+        let renamed = Tag(id: 1, identifier: "renamed", description: "d", parentID: 7)
+        // Same entry (id), but a changed value: SwiftUI must see a change.
+        #expect(a.id == renamed.id)
+        #expect(a != renamed)
+        #expect(a == Tag(id: 1, identifier: "x"))
+        let twin = Tag(id: 2, identifier: "x")  // same name, other parent/entry
+        #expect(a != twin)
+        #expect(Set([a, renamed, twin]).count == 3)
     }
 }

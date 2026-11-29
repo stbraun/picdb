@@ -17,7 +17,8 @@ VERSION ?=
 PART    ?= patch
 
 .PHONY: help deps run test cleardb lint build install uninstall docs bump clean \
-        swift-build swift-test swift-run
+        swift-build swift-test swift-run swift-app swift-install swift-uninstall \
+        swift-bump
 
 help:
 	@echo "make deps       install dependencies with pipenv (including dev)"
@@ -35,6 +36,12 @@ help:
 	@echo "make swift-build  build the Swift port (swift/)"
 	@echo "make swift-test   run the Swift tests, then clean the test database"
 	@echo "make swift-run    start the Swift app (DB=name to override the database)"
+	@echo "make swift-app    build swift/dist/$(APP).app (release, ad-hoc signed)"
+	@echo "make swift-install  build it and install it as $(APPDIR)/$(APP).app,"
+	@echo "                  replacing the Python app there (make install restores it)"
+	@echo "make swift-uninstall  remove $(APPDIR)/$(APP).app"
+	@echo "make swift-bump   raise the Swift app version: PART=major|minor|patch"
+	@echo "                  (default patch) or VERSION=1.2.3; commits and tags"
 
 deps:
 	pipenv install --dev
@@ -54,6 +61,22 @@ swift-build:
 
 swift-run:
 	cd swift && swift run PicDB $(if $(DB),--db $(DB))
+
+swift-app:
+	swift/Scripts/build_app.sh
+
+# Installs at the same place as the Python app (`make install`), replacing it.
+swift-install: swift-app
+	mkdir -p $(APPDIR)
+	rm -rf $(APPDIR)/$(APP).app
+	cp -R swift/dist/$(APP).app $(APPDIR)/
+	@echo "Installed Swift $(APP) $$(sed -n 's/^MARKETING_VERSION = //p' swift/Config/Version.xcconfig) to $(APPDIR)"
+
+swift-uninstall:
+	rm -rf $(APPDIR)/$(APP).app
+
+swift-bump:
+	swift/Scripts/bump_version.sh $(if $(VERSION),$(VERSION),$(PART))
 
 swift-test:
 	@cd swift && swift test; status=$$?; cd ..; \
@@ -102,5 +125,5 @@ bump:
 	echo "Version $(CURRENT) -> $$(sed -n 's/^current_version = \(.*\)/\1/p' $(VERSION_FILE))"
 
 clean:
-	rm -rf build dist picdb.egg-info reports .coverage .pytest_cache docs/build
+	rm -rf build dist picdb.egg-info reports .coverage .pytest_cache docs/build swift/dist
 	find picdb test scripts -name __pycache__ -type d -prune -exec rm -rf {} +

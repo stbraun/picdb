@@ -61,3 +61,4 @@ struct PicDBApp: App {
         NSApplication.shared.terminate(nil)
     }
 }
+
