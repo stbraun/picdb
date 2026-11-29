@@ -6,7 +6,8 @@
 
 **Recommendation: go, but as an incremental side-by-side port that starts with
 a time-boxed spike.** Decide whether to continue after the spike answers two
-open questions: PSD preview fidelity, and list performance at 50k rows.
+open questions: PSD preview fidelity, and list performance at the largest
+max-records values you actually use.
 
 Why the port is feasible:
 
@@ -140,18 +141,22 @@ If the results differ, the fallbacks are:
 3. Use QuickLook's `QLThumbnailGenerator`. This has the same composite
    limitation, but it is better at very large files.
 
-### 4.2 Large picture lists (medium)
+### 4.2 Picture list performance (low)
 
-The configuration allows a 50k-picture cache. Developers report that SwiftUI
-`Table` and `List` on macOS slow down at row counts in the thousands. The
-results vary by OS release, and there was a regression in macOS 15.5. Common
-advice for large tables is `NSTableView`, wrapped in
-`NSViewControllerRepresentable`.
+The picture list is always capped by the filter pane's max-records value
+(default 500, `FilteredTreeView.limit_default` in `picdb/uimasterdata.py:577`).
+The `cache.pictures: 50000` setting only sizes the in-memory LRU cache in the
+persistence layer and never reaches the UI.
 
-**Mitigation:** always apply the existing max-records filter, use stable `Int`
-identifiers, and keep row views cheap. Benchmark early in the spike with
-50k rows on the current macOS. Keep an `NSTableView` fallback behind the same
-view-model interface.
+Developers report that SwiftUI `Table` and `List` on macOS slow down at row
+counts in the thousands. The results vary by OS release, and there was a
+regression in macOS 15.5. At the default of 500 rows this should not matter.
+It could only matter if the limit is raised a lot.
+
+**Mitigation:** keep the max-records cap, use stable `Int` identifiers, and
+keep row views cheap. In the spike, benchmark at the default limit and at the
+highest limit you actually use. Fall back to `NSTableView` (wrapped in
+`NSViewControllerRepresentable`) only if that benchmark fails.
 
 ### 4.3 Hierarchy semantics (medium)
 
@@ -229,7 +234,7 @@ new to SwiftUI. Weeks are focused full-time equivalents.
 
 | Phase | Scope | Weeks |
 |---|---|---:|
-| Spike (go/no-go) | PostgresNIO connection, read pictures and tags, PSD test (§4.1), 50k-row table benchmark (§4.2) | 1 |
+| Spike (go/no-go) | PostgresNIO connection, read pictures and tags, PSD test (§4.1), picture-list benchmark at realistic max-records values (§4.2) | 1 |
 | P0 Core | `PicDBCore` SPM package: models, repository, services, config, LRU cache, ported DB tests | 3–4 |
 | P1 Read-only browser | App shell, tags, groups and pictures views, filters (include and exclude), preview, video, status bar | 3–5 |
 | P2 Editing | Editors, assignment picker, mass assignment, reparenting by drag-and-drop, delete, import (`find_new_pictures`), hash recalculation | 4–6 |
@@ -239,8 +244,8 @@ new to SwiftUI. Weeks are focused full-time equivalents.
 ## 7. Proposed roadmap (if go)
 
 1. **Spike** in a throwaway branch. Exit criteria: PSD results are acceptable
-   (or a fallback is chosen), and the picture list scrolls smoothly at 50k
-   rows with either `Table` or `NSTableView`.
+   (or a fallback is chosen), and the picture list scrolls smoothly at the
+   highest max-records value you use, with either `Table` or `NSTableView`.
 2. **P0: `PicDBCore`.** Port `test_persistence.py`, `test_group.py`,
    `test_picture.py`, `test_cache.py` and `test_db_parameters.py` first, then
    implement until they pass against `pictest`. Pure hierarchy functions get
