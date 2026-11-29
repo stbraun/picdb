@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: assessment only, no decision taken yet. Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike done (see §9); its results support the go. Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -118,7 +118,7 @@ That leaves two third-party packages, down from five runtime dependencies.
 
 ## 4. Risks and open issues
 
-### 4.1 PSD/PSB fidelity (high)
+### 4.1 PSD/PSB fidelity (high → resolved by the spike, §9.2)
 
 `psd-tools` *renders* a composite from the layers, including for 16-bit
 files. ImageIO, and therefore Finder and Quick Look, only reads the
@@ -141,7 +141,7 @@ If the results differ, the fallbacks are:
 3. Use QuickLook's `QLThumbnailGenerator`. This has the same composite
    limitation, but it is better at very large files.
 
-### 4.2 Picture list performance (low)
+### 4.2 Picture list performance (low → decided by the spike: `NSTableView`, §9.3)
 
 The picture list is always capped by the filter pane's max-records value
 (default 500, `FilteredTreeView.limit_default` in `picdb/uimasterdata.py:577`).
@@ -276,6 +276,81 @@ shared, or move it to a new repository when the Python app is retired.
 - **Move to SQLite or SwiftData at the same time.** Rejected for now: it
   would require a data migration, break the shared-database coexistence, and
   make the existing SQL scripts obsolete. It can be revisited after P3.
+
+## 9. Spike results (2026-11-29)
+
+Code: `swift/` (package `PicDB`: `PicDBCore`, `picdb-spike`,
+`PicDBListBench`), branch `swift-spike`. Machine: Intel iMac, macOS 26.7,
+Swift 6.3.3, PostgreSQL 17.12. Release builds.
+
+### 9.1 Database access (PostgresNIO 1.33)
+
+The connection works with the existing configuration and trust
+authentication. The SQL from `persistence.py` was ported nearly verbatim,
+with all values bound as parameters. The Swift reads return **the same 500
+pictures, tags and order** as `retrieve_filtered_pictures('%', '%', 500, [], [])`,
+checked with an order-sensitive fingerprint.
+
+| Read (65k pictures, 290 tags, 521 groups) | Python | Swift |
+|---|---:|---:|
+| `retrieve_all_picture_paths()` | 176 ms | 73 ms |
+| Filtered pictures, limit 500, with batch tag hydration | 133 ms | 11 ms |
+
+Lessons for P0:
+- Python's `Picture` sorts by **path in code-point order** (`Picture.__lt__`),
+  not by identifier, and not in the database collation's order. Swift's
+  `String <` normalizes Unicode, so the port compares `unicodeScalars`.
+  A unit test covers this.
+- SwiftUI exports its own `Group` and `Picture`-like types, so the model
+  names clash in UI code. P0 should pick clash-free names, for example
+  `PictureGroup`, or qualify them as `PicDBCore.Group`.
+- Persisted models carry a non-optional `id`. Unsaved entities will get
+  separate draft types instead of an optional `id`.
+
+### 9.2 PSD previews
+
+All **87 PSD files** referenced in the picture collection (there are no PSB
+files) were decoded by ImageIO and compared with the Python app's preview code
+(`_open_image_for_display`: psd-tools composite plus ICC conversion).
+
+- **87 of 87 SAME:** identical size, mean RGB difference ≤ 0.8/255, and no
+  pixels differing by more than 24/255.
+- **ImageIO is usually much faster:** 2–10 times faster on all but the
+  smallest files (for example 2.7 s compared with 15.7 s at 21 MP). On the
+  two smallest files (≤ 0.5 MP) Python was slightly faster: 0.04–0.13 s
+  compared with 0.10–0.16 s. These times are for full-resolution decoding.
+
+All files in this collection contain the composite image. No fallback is
+needed. Files saved without *Maximize Compatibility* would still show
+Photoshop's placeholder image, so the "not supported" handling stays.
+
+### 9.3 Picture list
+
+Synthetic `UT_` data was seeded into `pictest` (`swift/Scripts/seed_bench_pictest.sql`).
+The test jumps 25 rows every 16 ms. That is a worst case, because each step
+brings a fresh screen of rows. The values below are the main-thread time per
+step (p50 / p95 / max) and the time to display after loading.
+
+| Rows | SwiftUI `Table` | `NSTableView` |
+|---:|---|---|
+| 500 (default limit) | 48 / 57 / 57 ms, display 161 ms | 31 / 38 / 38 ms, display 66 ms |
+| 5,000 | 52 / 55 / 64 ms, display 203 ms | 33 / 45 / 324 ms*, display 63 ms |
+| 20,000 | 68 / 77 / 106 ms, display 446 ms | 29 / 34 / 47 ms, display 57 ms |
+
+\* a single outlier; p95 is unaffected.
+
+SwiftUI `Table` costs 2–3 times more per step, gets slower as rows increase,
+and logs an AppKit warning ("reentrant operation in its NSTableView
+delegate"). `NSTableView` stays flat. **Decision: use `NSTableView`, wrapped
+in `NSViewRepresentable`, for the picture list.** The wrapper is about 100
+lines and already exists in `PicDBListBench`. Use SwiftUI for everything
+else, including the tag and group lists, which are much smaller.
+
+### 9.4 Verdict
+
+**Go.** Both open risks are resolved, and the database layer is already
+faster than Python. The next step is P0: `PicDBCore` with writes,
+hierarchy maintenance, caches, and the ported DB tests against `pictest`.
 
 ## Sources
 
