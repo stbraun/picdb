@@ -40,7 +40,6 @@ sed -e "s/\$(MARKETING_VERSION)/$version/" -e "s/\$(CURRENT_PROJECT_VERSION)/$bu
     "$swift_dir/Packaging/Info.plist" > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 cp "$root/resrc/Icon.icns" "$app/Contents/Resources/Icon.icns"
-cp "$swift_dir/Sources/PicDBCore/Resources/config_app.yaml" "$app/Contents/Resources/"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
 codesign --force --sign - --timestamp=none "$app"

@@ -6,8 +6,8 @@
 //   app is still in use it keeps picdb.log, so the apps never rotate each
 //   other's file.
 // - Console: warnings and errors to stderr.
-// - Settings: the optional `log:` section of picdb_app.yaml
-//   (`file`, `level`: trace, debug, info, notice, warning, error, critical).
+// - Settings: log file and level (trace, debug, info, notice, warning,
+//   error, critical) in the app's Settings window; see Settings.swift.
 // - Line format as in Python:
 //   time label LEVEL file function:line - message
 

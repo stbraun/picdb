@@ -27,9 +27,7 @@ let package = Package(
                 .product(name: "PostgresNIO", package: "postgres-nio"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Yams", package: "Yams"),
-            ],
-            // Copy of picdb/resources/config_app.yaml, the last-resort default.
-            resources: [.copy("Resources/config_app.yaml")]
+            ]
         ),
         // SwiftUI views and view models of the app (testable without the app).
         .target(

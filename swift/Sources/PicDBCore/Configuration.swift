@@ -1,5 +1,6 @@
-// Application configuration, mirroring picdb/config.py and
-// DBParameters.from_configuration in picdb/persistence.py.
+// Application configuration: database parameters and log settings. Stored
+// in the macOS settings (Settings.swift); the YAML format of the Python app
+// (picdb/config.py) is only read to import an existing file once.
 
 import Foundation
 import Logging
@@ -33,21 +34,18 @@ public struct DatabaseParameters: Sendable, Equatable {
     }
 }
 
-/// Subset of config_app.yaml used by the Swift port.
 public struct AppConfiguration: Sendable, Equatable {
     public var database: DatabaseParameters
-    public var cacheSizes: CacheSizes
-    /// Optional `log:` section (`file`, `level`); see LogFile.swift.
-    public var log = LogSettings()
+    /// Log file and level; see LogFile.swift.
+    public var log: LogSettings
 
-    public struct CacheSizes: Sendable, Equatable {
-        public var tags = 1000
-        public var pictures = 50000
-        public var groups = 1000
+    public init(database: DatabaseParameters, log: LogSettings = LogSettings()) {
+        self.database = database
+        self.log = log
     }
 
-    /// Same search order as config.CONFIG_PATH; the bundled default comes last.
-    public static var searchPaths: [URL] {
+    /// YAML files of the Python era, imported once (config.CONFIG_PATH order).
+    public static var legacyPaths: [URL] {
         [URL(fileURLWithPath: "picdb_app.yaml"),
          FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".picdb/picdb_app.yaml")]
@@ -67,25 +65,7 @@ public struct AppConfiguration: Sendable, Equatable {
         }
     }
 
-    /// Load the first existing file from `searchPaths`, else the bundled default.
-    public static func load(searchPaths: [URL] = searchPaths) throws -> AppConfiguration {
-        for url in searchPaths where FileManager.default.fileExists(atPath: url.path) {
-            return try parse(String(contentsOf: url, encoding: .utf8), source: url)
-        }
-        guard let url = bundledDefault else { throw Error.invalidDocument(nil) }
-        return try parse(String(contentsOf: url, encoding: .utf8), source: nil)
-    }
-
-    /// The default shipped with the app: Contents/Resources of PicDB.app
-    /// (copied there by build_app.sh), else SwiftPM's resource bundle for
-    /// `swift run` and tests. The app must not rely on Bundle.module: that
-    /// bundle would have to sit at the top level of PicDB.app, which code
-    /// signing rejects, and the accessor crashes when it is missing.
-    static var bundledDefault: URL? {
-        Bundle.main.url(forResource: "config_app", withExtension: "yaml")
-            ?? Bundle.module.url(forResource: "config_app", withExtension: "yaml")
-    }
-
+    /// Parse a picdb_app.yaml document (`db:` and optional `log:` sections).
     public static func parse(_ yaml: String, source: URL? = nil) throws -> AppConfiguration {
         guard let root = try Yams.load(yaml: yaml) as? [String: Any],
               let db = root["db"] as? [String: Any] else {
@@ -98,16 +78,9 @@ public struct AppConfiguration: Sendable, Equatable {
         let password = (db["passwd"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let host = (db["host"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "127.0.0.1"
 
-        var sizes = CacheSizes()
-        if let cache = root["cache"] as? [String: Any] {
-            sizes.tags = cache["tags"] as? Int ?? sizes.tags
-            sizes.pictures = cache["pictures"] as? Int ?? sizes.pictures
-            sizes.groups = cache["groups"] as? Int ?? sizes.groups
-        }
         var configuration = AppConfiguration(
             database: DatabaseParameters(name: name, user: user, password: password,
-                                         host: host, port: port),
-            cacheSizes: sizes)
+                                         host: host, port: port))
         if let log = root["log"] as? [String: Any] {
             if let file = log["file"] as? String, !file.isEmpty {
                 configuration.log.file = (file as NSString).expandingTildeInPath

@@ -63,7 +63,7 @@ final class BenchModel {
     func load() async {
         status = "Loading \(limit) ..."
         do {
-            var params = try AppConfiguration.load().database
+            var params = try AppSettings.load().database
             if let name = options.database { params.name = name }
             let limit = self.limit
             let start = ContinuousClock.now

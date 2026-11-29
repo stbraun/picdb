@@ -12,13 +12,9 @@ import Testing
               port: 5432
             cache:
               tags: 10
-              pictures: 20
             """)
         #expect(config.database == DatabaseParameters(
             name: "pictest", user: "sb", password: nil, host: "127.0.0.1", port: 5432))
-        #expect(config.cacheSizes.tags == 10)
-        #expect(config.cacheSizes.pictures == 20)
-        #expect(config.cacheSizes.groups == 1000)  // default kept
     }
 
     @Test func emptyPasswordAndHostMeanNotConfigured() throws {
@@ -41,11 +37,6 @@ import Testing
         #expect(configured.effectivePassword(environment: ["PGPASSWORD": "env"]) == "secret")
         #expect(unset.effectivePassword(environment: ["PGPASSWORD": "env"]) == "env")
         #expect(unset.effectivePassword(environment: [:]) == nil)
-    }
-
-    @Test func bundledDefaultTargetsTestDatabase() throws {
-        let config = try AppConfiguration.load(searchPaths: [])
-        #expect(config.database.name == "pictest")
     }
 }
 

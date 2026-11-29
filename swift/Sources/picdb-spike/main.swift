@@ -252,7 +252,7 @@ struct Options {
 
     /// Configured parameters, with the database name optionally overridden.
     func databaseParameters() throws -> DatabaseParameters {
-        var params = try AppConfiguration.load().database
+        var params = try AppSettings.load().database
         if let name = value("db") { params.name = name }
         return params
     }

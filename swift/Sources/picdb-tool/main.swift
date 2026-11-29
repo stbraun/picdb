@@ -5,8 +5,8 @@
 //
 // hash-all hashes the file of every picture (or of those whose path matches
 // the SQL LIKE pattern) and stores the SHA-256. Unreadable files are skipped
-// and listed. Database settings come from the configuration file, like the
-// app; arguments override them. The password comes from the configuration
+// and listed. Database settings are the app's (PicDB > Settings); arguments
+// override them. The password comes from the Keychain entry the app stores,
 // or PGPASSWORD, never from the command line.
 
 import Foundation
@@ -36,7 +36,7 @@ struct PicDBTool {
     }
 
     static func hashAll(_ args: [String]) async throws {
-        let configuration = try AppConfiguration.load()
+        let configuration = try AppSettings.load()
         // Log to the app's log file; only warnings on the console.
         PicDBLogging.bootstrap(configuration.log)
         var parameters = configuration.database

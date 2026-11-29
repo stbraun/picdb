@@ -16,7 +16,8 @@ Quick facts
 
 Key modules and responsibilities
 - `swift/Sources/PicDBCore/`: models (`Tag`, `PictureGroup`, `PictureRecord`,
-  drafts `New*`), configuration (`Configuration.swift`), database access
+  drafts `New*`), configuration (`Configuration.swift`, stored by
+  `Settings.swift`), database access
   (`Repository*.swift` on PostgresNIO), hierarchy rules (`Hierarchy.swift`,
   pure functions), assignment tables (`Assignments.swift`), file helpers
   (`MediaFiles.swift`), import and rehash (`MediaImport.swift`), image
@@ -58,11 +59,18 @@ Rules for the code
   `scripts/migrate_*.sql`.
 
 Configuration
-- Search order: `./picdb_app.yaml`, `~/.picdb/picdb_app.yaml`, then the
-  bundled default `swift/Sources/PicDBCore/Resources/config_app.yaml`
-  (database `pictest`). Options `--db --user --host --port` override.
-- Optional `log:` section (`file`, `level`); default log file
+- Edited in PicDB > Settings… (⌘,, `SettingsView`), stored by
+  `AppSettings` in the defaults domain `io.github.stbraun.picdb`; the
+  password in the Keychain (service `io.github.stbraun.picdb`).
+  `picdb-tool` and the dev tools read the same settings.
+- With nothing stored, `./picdb_app.yaml` or `~/.picdb/picdb_app.yaml`
+  (Python-era YAML) is imported once; else database `pictest`.
+- Options `--db --user --host --port` override for one session; saving in
+  Settings reconnects with the stored values.
+- Log file and level take effect on restart; default log file
   `~/.picdb/picdb_swift.log`.
+- Tests never touch these settings: `TestDatabase.parameters` (pictest),
+  `SettingsTests` use their own defaults suite and an in-memory password store.
 
 Database & scripts
 - DB setup script: `scripts/setup_db.sql`; migrations: `scripts/migrate_*.sql`

@@ -1,4 +1,5 @@
-// PicDB for macOS. Options as in picdb/app.py:
+// PicDB for macOS. Database and log settings: PicDB > Settings… (⌘,).
+// Options as in picdb/app.py override the database for this session:
 //   PicDB [--db NAME] [--user USER] [--host HOST] [--port PORT]
 // Development: --snapshot FILE.png [--snapshot-delay SECONDS]
 //              [--snapshot-steps tab:groups,load,select]
@@ -13,6 +14,9 @@ import SwiftUI
 struct PicDBApp: App {
     @State private var app: AppModel?
     @State private var startupError: String?
+    /// Command-line database options still in effect (until Settings saves).
+    @State private var overrides: String?
+    @State private var activeLog: LogSettings?
     private let options = LaunchOptions(arguments: Array(CommandLine.arguments.dropFirst()))
 
     init() {
@@ -25,16 +29,18 @@ struct PicDBApp: App {
             NSApplication.shared.appearance = NSAppearance(named: .aqua)
         }
         do {
-            let configuration = try AppConfiguration.load()
+            let configuration = try AppSettings.load()
             // Before any Logger is created (AppModel's repository has one).
             PicDBLogging.bootstrap(configuration.log)
+            _activeLog = State(initialValue: configuration.log)
+            _overrides = State(initialValue: options.databaseOverrides)
             let parameters = options.databaseParameters(from: configuration)
             Logger(label: "picdb").info(
                 "PicDB \(PicDBVersion.current) started: database \(parameters.name) on \(parameters.host):\(parameters.port)")
             _app = State(initialValue: AppModel(parameters: parameters))
         } catch {
             PicDBLogging.bootstrap(LogSettings())
-            Logger(label: "picdb").error("Cannot read the configuration: \(error)")
+            Logger(label: "picdb").error("Cannot read the settings: \(error)")
             _startupError = State(initialValue: String(describing: error))
         }
     }
@@ -44,18 +50,39 @@ struct PicDBApp: App {
             Group {
                 if let app {
                     ContentView(app: app, automation: options.snapshotSteps)
-                        .task { await app.start() }
+                        .id(ObjectIdentifier(app))  // fresh views after reconnecting
+                        .task(id: ObjectIdentifier(app)) { await app.start() }
                 } else {
-                    ContentUnavailableView("Cannot read the configuration",
-                                           systemImage: "exclamationmark.triangle",
-                                           description: Text(startupError ?? ""))
-                        .frame(minWidth: 500, minHeight: 300)
+                    ContentUnavailableView {
+                        Label("Cannot read the settings", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(startupError ?? "")
+                    } actions: {
+                        SettingsLink { Text("Open Settings…") }
+                    }
+                    .frame(minWidth: 500, minHeight: 300)
                 }
             }
             .task { await snapshotIfRequested() }
             .onAppear { NSApplication.shared.activate() }
         }
         .commands { PicDBCommands() }
+
+        Settings {
+            SettingsView(overrides: overrides, activeLog: activeLog) { configuration in
+                reconnect(configuration.database)
+            }
+        }
+    }
+
+    /// Replace the model with one on `parameters`; the window starts it.
+    private func reconnect(_ parameters: DatabaseParameters) {
+        app?.stop()
+        app = AppModel(parameters: parameters)
+        overrides = nil
+        startupError = nil
+        Logger(label: "picdb").info(
+            "Reconnecting: database \(parameters.name) on \(parameters.host):\(parameters.port)")
     }
 
     /// PicDB.app shows resrc/Icon.icns (the Python app's icon) through its

@@ -94,6 +94,8 @@ typealias Tag = PicDBCore.Tag
         #expect(parameters.port == 5433)
         #expect(parameters.user == "sb")
         #expect(options.snapshotSteps == ["load", "select:3"])
+        #expect(options.databaseOverrides == "--db npix --port 5433")
+        #expect(LaunchOptions(arguments: ["--snapshot", "x.png"]).databaseOverrides == nil)
     }
 }
 

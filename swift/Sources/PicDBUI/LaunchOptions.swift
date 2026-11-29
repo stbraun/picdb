@@ -1,5 +1,5 @@
 // Command-line options of the app, as in picdb/app.py (--db, --user,
-// --host, --port; the password comes from the configuration or PGPASSWORD,
+// --host, --port; the password comes from the settings or PGPASSWORD,
 // never from the command line). Plus a debug snapshot for development.
 
 import AppKit
@@ -33,6 +33,14 @@ public struct LaunchOptions: Equatable, Sendable {
             default: break  // e.g. -NSDocumentRevisionsDebugMode from Xcode
             }
         }
+    }
+
+    /// The database options given, e.g. "--db npix --port 5433"; nil if none.
+    public var databaseOverrides: String? {
+        let given = [("--db", database), ("--user", user), ("--host", host),
+                     ("--port", port.map(String.init))]
+            .compactMap { option, value in value.map { "\(option) \($0)" } }
+        return given.isEmpty ? nil : given.joined(separator: " ")
     }
 
     /// Configured parameters with command-line overrides applied.

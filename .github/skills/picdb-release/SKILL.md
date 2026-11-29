@@ -22,8 +22,7 @@ user-invocable: true
   - release build of the `PicDB` product
   - `Info.plist` from `swift/Packaging/Info.plist`, with the versions from
     the xcconfig
-  - `resrc/Icon.icns` and the default `config_app.yaml` into
-    `Contents/Resources`
+  - `resrc/Icon.icns` into `Contents/Resources`
   - ad-hoc `codesign` and `codesign --verify --strict`
 - `make install` copies it to `~/Applications/PicDB.app`, and
   `make uninstall` removes it.

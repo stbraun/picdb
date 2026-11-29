@@ -58,22 +58,17 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    psql -U sb -d <database> -p 5432 -f scripts/migrate_unique_nulls_not_distinct.sql
    ```
 
-2. Configure the database in `~/.picdb/picdb_app.yaml`. PicDB looks for
-   `./picdb_app.yaml`, then `~/.picdb/picdb_app.yaml`, then its bundled
-   default (`pictest`):
-
-   ```yaml
-   db:
-     user: sb
-     name: mypics
-     host: 127.0.0.1
-     port: 5432
-     # passwd: only if needed; PGPASSWORD works, too
-   # log: {file: ~/.picdb/picdb_swift.log, level: info}
-   ```
+2. Configure the database in **PicDB > Settings…** (⌘,): database, user,
+   password (optional, kept in the Keychain; PGPASSWORD works, too), host
+   and port, plus log file and level. **Test Connection** checks them;
+   **Save and Reconnect** stores them and switches the open window to that
+   database. On the first start, an existing `~/.picdb/picdb_app.yaml` (or
+   `./picdb_app.yaml`) of the Python app is imported once; without one,
+   PicDB starts on `pictest`.
 
    The command-line options `--db`, `--user`, `--host` and `--port`
-   override the file. A password is never given on the command line.
+   override the settings for one session. A password is never given on the
+   command line.
 
 3. Build and install the app:
 
@@ -91,7 +86,7 @@ make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
 ```
 
 - **Opening the app:** from Finder or the Dock, PicDB opens the database
-  from the configuration file. `make open` runs
+  from its settings. `make open` runs
   `swift/Scripts/open_picdb.sh`, which opens a new instance so that `--db`
   applies even if PicDB is already running.
 - **`hash-all`** runs `picdb-tool hash-all [DATABASE] [--path PATTERN]
@@ -145,7 +140,7 @@ make help      # all targets
 - **Core API:**
 
   ```swift
-  let config = try AppConfiguration.load()
+  let config = try AppSettings.load()   // the app's settings
   try await Repository.withRepository(config.database) { repo in
       let root = try await repo.addTag(NewTag(identifier: "nature"))
       let child = try await repo.addTag(NewTag(identifier: "landscape", parentID: root.id))
