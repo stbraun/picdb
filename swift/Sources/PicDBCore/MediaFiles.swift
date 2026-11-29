@@ -87,7 +87,7 @@ public enum MediaFiles {
 
     /// Lower-cased extension without the dot, following os.path.splitext:
     /// leading dots do not start an extension (".jpg" has none).
-    static func fileExtension(of name: String) -> String? {
+    public static func fileExtension(of name: String) -> String? {
         let trimmed = name.drop(while: { $0 == "." })
         guard let dot = trimmed.lastIndex(of: ".") else { return nil }
         return String(trimmed[trimmed.index(after: dot)...]).lowercased()

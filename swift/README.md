@@ -5,15 +5,18 @@ Swift/SwiftUI port of PicDB. It uses the same PostgreSQL schema
 The plan and the reasons for it are in
 [`../docs/swift_migration_assessment.md`](../docs/swift_migration_assessment.md).
 
-Current state: **phase P0**, the core library without UI, on the
-`swift-port` branch. The trial (spike) is on `swift-spike`.
+Current state: **phase P1**, a read-only browser on top of the P0 core, on
+the `swift-port` branch. The trial (spike) is on `swift-spike`.
 
 | Target | Purpose |
 |---|---|
+| `PicDB` | The macOS app: pictures, groups and tags tabs above a status bar |
+| `PicDBUI` | Its SwiftUI views and view models (picture list on `NSTableView`) |
 | `PicDBCore` | Models, configuration (same YAML search path as Python), `Repository` on PostgresNIO with reads, writes and the tag/group hierarchy rules, file helpers (hashing, missing files, import scan), ImageIO image loading |
 | `picdb-spike` | Command-line probes: database reads and timings, PSD decoding compared with the Python preview |
 | `PicDBListBench` | SwiftUI window for measuring picture-list performance, with SwiftUI `Table` or AppKit `NSTableView` |
 | `PicDBCoreTests` | Swift Testing tests: pure rules and files, plus database tests against `pictest` |
+| `PicDBUITests` | View-model logic: trees, filter criteria, launch options |
 
 Requirements: Xcode 26 / Swift 6, macOS 15 or later.
 
@@ -27,6 +30,46 @@ make swift-test        # runs the tests, then test/cleardb.sql on pictest
 The database tests create `UT_` fixtures in `pictest` and clear them after
 every test. They run serialized; don't run them at the same time as the
 Python tests.
+
+## The app
+
+```bash
+make swift-run              # database from the configuration (pictest by default)
+make swift-run DB=npix      # or: swift run PicDB --db npix [--user U] [--host H] [--port P]
+```
+
+The configuration is found as in Python: `./picdb_app.yaml`,
+`~/.picdb/picdb_app.yaml`, then the bundled default. The password comes from
+there or from `PGPASSWORD`, never from the command line.
+
+P1 is read-only and covers:
+
+- **Pictures:** a filter on path, description and max. records, plus tag and
+  group outlines. Click a row's circle to cycle it through *not used* →
+  *required* → *excluded*. Excluding an entry also excludes its subtree.
+  - The toolbar has Load (⏎ in a filter field), Find (missing files,
+    duplicates, pictures without tags) and Reset (⌘R).
+  - The list is an `NSTableView`. You can sort by column; double-click opens
+    a picture, and the context menu has Open, Reveal in Finder and Copy Path.
+  - Details show the full tag and group paths.
+  - The preview uses ImageIO, with EXIF orientation and color profiles
+    applied. MP4 and MOV play inline; for MPG there is a button to open it
+    in the default app.
+- **Groups / Tags:** a searchable outline. Details show the description, the
+  number of pictures, the related tags or groups, and the first 200 pictures.
+- **Status bar:** version, database, counts, memory, and a refresh button.
+
+Editing, import and hash recalculation follow in P2.
+
+### Demo data and window snapshots
+
+```bash
+# from the repository root: UT_ demo records in pictest pointing at real files
+swift/Scripts/seed_demo_pictest.sh /System/Library/Desktop\ Pictures/*.heic
+# development: PNG of the window after some UI steps, then quit
+swift/.build/debug/PicDB --snapshot /tmp/shot.png --snapshot-steps load,select:1
+psql -U sb -d pictest -p 5432 -f test/cleardb.sql
+```
 
 ## Core API at a glance
 

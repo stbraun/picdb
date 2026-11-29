@@ -162,6 +162,23 @@ extension Repository {
         return try await withTags(pictures).sortedByPath()
     }
 
+    /// Number of pictures with the tag (directly or as implied ancestor).
+    public func numberOfPictures(withTag tagID: Int) async throws -> Int {
+        try await read { db in
+            try await db.query("SELECT count(*) FROM picture2tag WHERE tag = \(tagID)",
+                               logger: logger).collect(Int.self).first ?? 0
+        }
+    }
+
+    /// Number of pictures in the group (directly or via a subgroup).
+    public func numberOfPictures(inGroup groupID: Int) async throws -> Int {
+        try await read { db in
+            try await db.query(
+                "SELECT count(*) FROM picture2group WHERE \"group\" = \(groupID)",
+                logger: logger).collect(Int.self).first ?? 0
+        }
+    }
+
     public func tags(forPicture pictureID: Int) async throws -> [Tag] {
         try await read { db in
             try await db.query("""

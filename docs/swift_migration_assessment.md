@@ -1,6 +1,6 @@
 # PicDB: Swift migration assessment
 
-*Status: spike done (see §9), P0 core in progress (see §10). Written 2026-11-29 against PicDB 1.12.1.*
+*Status: spike done (§9), P0 core done (§10), P1 read-only browser done (§11). Written 2026-11-29 against PicDB 1.12.1.*
 
 ## 1. Summary and recommendation
 
@@ -386,6 +386,32 @@ Deliberate differences from the plan and from Python:
 - **Deleting a picture's file** moves it to the Trash instead of removing it.
 - **Ordering:** lists are always deterministic. Picture lists are sorted by
   path in code-point order, and tags and groups by id.
+
+## 11. P1 progress (2026-11-29)
+
+The `PicDB` app is a read-only browser with the three tabs of the Python app
+and the status bar (details in `swift/README.md`). Window snapshots on demo
+data in `pictest` confirmed the following:
+
+- The filter, list and details work. The preview handles HEIC, EXIF-rotated
+  JPEG and missing files, and video plays inline.
+- The group and tag outlines show details and their pictures.
+- The status bar shows the counts.
+
+There are 81 tests: 10 new ones cover the view-model logic, and two cover the
+new count queries.
+
+Notes:
+
+- **SwiftUI `VideoPlayer` crashes** in an SPM executable unless AVKit is
+  linked explicitly. `PicDBUI` now links it.
+- **Swift Testing exports `Tag`**, which clashes with the model in test files.
+  A file-level `typealias Tag = PicDBCore.Tag` solves it.
+- **No cache statistics** in the status bar, since there are no entity
+  caches (§10). Memory is the physical footprint, as in Activity Monitor.
+- **Not yet in P1:** thumbnails in the list, and a cache for previews.
+  Previews load on demand at view size; that is fast enough on demo data
+  but still needs a check on the real collection.
 
 ## Sources
 

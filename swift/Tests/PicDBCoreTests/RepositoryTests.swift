@@ -34,9 +34,8 @@ enum TestDatabase {
     let repo = Repository(parameters: TestDatabase.parameters)
     private let pool: Task<Void, Never>
 
-    init() {
-        let repo = self.repo
-        pool = Task { await repo.run() }
+    init() async {
+        pool = await repo.startPool()
     }
 
     deinit {
@@ -234,6 +233,21 @@ enum TestDatabase {
         #expect(try await repo.picture(id: picture.id)?.tags == [tag])
         try await repo.removeTag(tag.id, fromPicture: picture.id)
         #expect(try await repo.picture(id: picture.id)?.tags == [])
+    }
+
+    @Test func pictureCountsForTagAndGroupIncludeImpliedAncestors() async throws {
+        let rootTag = try await newTag()
+        let childTag = try await newTag(parent: rootTag)
+        let rootGroup = try await newGroup()
+        let childGroup = try await newGroup(parent: rootGroup)
+        for _ in 0..<2 {
+            let picture = try await newPicture()
+            try await repo.addTag(childTag.id, toPicture: picture.id)
+            try await repo.addPicture(picture.id, toGroup: childGroup.id)
+        }
+        #expect(try await repo.numberOfPictures(withTag: rootTag.id) == 2)
+        #expect(try await repo.numberOfPictures(inGroup: rootGroup.id) == 2)
+        #expect(try await repo.numberOfPictures(withTag: Int(Int32.max)) == 0)
     }
 
     @Test func saveSwitchesBetweenSameNamedSiblingTags() async throws {

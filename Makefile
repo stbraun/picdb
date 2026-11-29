@@ -17,7 +17,7 @@ VERSION ?=
 PART    ?= patch
 
 .PHONY: help deps run test cleardb lint build install uninstall docs bump clean \
-        swift-build swift-test
+        swift-build swift-test swift-run
 
 help:
 	@echo "make deps       install dependencies with pipenv (including dev)"
@@ -34,6 +34,7 @@ help:
 	@echo "make clean      remove build output, caches and reports"
 	@echo "make swift-build  build the Swift port (swift/)"
 	@echo "make swift-test   run the Swift tests, then clean the test database"
+	@echo "make swift-run    start the Swift app (DB=name to override the database)"
 
 deps:
 	pipenv install --dev
@@ -50,6 +51,9 @@ test:
 # Swift port (see swift/README.md). Its database tests use pictest, too.
 swift-build:
 	cd swift && swift build
+
+swift-run:
+	cd swift && swift run PicDB $(if $(DB),--db $(DB))
 
 swift-test:
 	@cd swift && swift test; status=$$?; cd ..; \

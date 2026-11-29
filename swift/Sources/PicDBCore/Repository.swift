@@ -36,9 +36,28 @@ public struct Repository: Sendable {
     }
 
     /// Run the connection pool. Must be running while queries are issued;
-    /// cancel the surrounding task to shut the pool down.
+    /// cancel the surrounding task to shut the pool down. Prefer
+    /// `startPool()`, which waits until the pool task has started.
     public func run() async {
         await client.run()
+    }
+
+    /// Start the connection pool in a background task; cancel the returned
+    /// task to shut it down.
+    ///
+    /// Returns once that task has begun, right before it enters
+    /// `PostgresClient.run()`, which marks the client as running in its first
+    /// statement. Queries issued before that only work after a delay, and
+    /// PostgresNIO warns "run() hasn't been called yet". Starting the task
+    /// and querying at once lost that race regularly.
+    public func startPool() async -> Task<Void, Never> {
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let pool = Task.detached { [client] in
+            signal.finish()
+            await client.run()
+        }
+        for await _ in started {}
+        return pool
     }
 
     /// Run `body` with the connection pool running, then shut it down.
@@ -47,11 +66,9 @@ public struct Repository: Sendable {
         _ body: @Sendable (Repository) async throws -> Result
     ) async throws -> Result {
         let repository = Repository(parameters: parameters)
-        return try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask { await repository.run() }
-            defer { group.cancelAll() }
-            return try await body(repository)
-        }
+        let pool = await repository.startPool()
+        defer { pool.cancel() }
+        return try await body(repository)
     }
 
     // MARK: Connections, transactions and errors

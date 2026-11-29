@@ -7,7 +7,9 @@ let package = Package(
     name: "PicDB",
     platforms: [.macOS(.v15)],
     products: [
+        .executable(name: "PicDB", targets: ["PicDB"]),
         .library(name: "PicDBCore", targets: ["PicDBCore"]),
+        .library(name: "PicDBUI", targets: ["PicDBUI"]),
         .executable(name: "picdb-spike", targets: ["picdb-spike"]),
         .executable(name: "PicDBListBench", targets: ["PicDBListBench"]),
     ],
@@ -28,6 +30,19 @@ let package = Package(
             // Copy of picdb/resources/config_app.yaml, the last-resort default.
             resources: [.copy("Resources/config_app.yaml")]
         ),
+        // SwiftUI views and view models of the app (testable without the app).
+        .target(
+            name: "PicDBUI",
+            dependencies: ["PicDBCore"],
+            // SwiftUI's VideoPlayer needs AVKit loaded at runtime; autolinking
+            // alone does not pull it into the executable.
+            linkerSettings: [.linkedFramework("AVKit")]
+        ),
+        // The macOS app: window, menus, command-line options.
+        .executableTarget(
+            name: "PicDB",
+            dependencies: ["PicDBUI", "PicDBCore"]
+        ),
         // Command-line probes for the go/no-go spike (DB access, PSD previews).
         .executableTarget(
             name: "picdb-spike",
@@ -41,6 +56,10 @@ let package = Package(
         .testTarget(
             name: "PicDBCoreTests",
             dependencies: ["PicDBCore"]
+        ),
+        .testTarget(
+            name: "PicDBUITests",
+            dependencies: ["PicDBUI", "PicDBCore"]
         ),
     ]
 )

@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+@testable import PicDBCore
+@testable import PicDBUI
+
+// Swift Testing exports its own `Tag` (test tags); these tests mean the model.
+typealias Tag = PicDBCore.Tag
+
+@Suite struct TreeTests {
+    let tags = [
+        Tag(id: 1, identifier: "nature"),
+        Tag(id: 2, identifier: "landscape", parentID: 1),
+        Tag(id: 3, identifier: "Animals", parentID: 1),
+        Tag(id: 4, identifier: "photo10"),
+        Tag(id: 5, identifier: "photo9"),
+        Tag(id: 6, identifier: "orphan", parentID: 99),
+    ]
+
+    @Test func forestSortsSiblingsLikeFinder() {
+        let forest = TreeNode.forest(tags)
+        #expect(forest.map(\.entry.identifier) == ["nature", "orphan", "photo9", "photo10"])
+        #expect(forest[0].children?.map(\.entry.identifier) == ["Animals", "landscape"])
+        #expect(forest[1].children == nil)  // leaves have nil children for List(children:)
+    }
+
+    @Test func cyclesStillShowEveryEntry() {
+        let cyclic = [Tag(id: 1, identifier: "a", parentID: 2), Tag(id: 2, identifier: "b", parentID: 1)]
+        let forest = TreeNode.forest(cyclic)
+        var ids: [Int] = []
+        func walk(_ nodes: [TreeNode<Tag>]) { for n in nodes { ids.append(n.id); walk(n.children ?? []) } }
+        walk(forest)
+        #expect(Set(ids) == [1, 2])
+        #expect(ids.count == 2)
+    }
+
+    @Test func searchKeepsAncestorsOfMatches() {
+        let forest = TreeNode.forest(tags)
+        let found = TreeNode.filter(forest, matching: "LAND")
+        #expect(found.map(\.entry.identifier) == ["nature"])
+        #expect(found[0].children?.map(\.entry.identifier) == ["landscape"])
+        #expect(TreeNode.filter(forest, matching: "  ").count == forest.count)
+        #expect(TreeNode.filter(forest, matching: "zzz").isEmpty)
+    }
+
+    @Test func pathOfEntry() {
+        let byID = Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0) })
+        #expect(hierarchyPath(of: tags[1], in: byID) == "nature / landscape")
+        #expect(hierarchyPath(of: tags[5], in: byID) == "orphan")
+    }
+}
+
+@Suite @MainActor struct PicturesModelTests {
+    let model = PicturesModel(app: AppModel(parameters: DatabaseParameters(name: "pictest",
+                                                                           user: "sb")))
+
+    @Test func choicesCycleNoneIncludeExclude() {
+        #expect(FilterChoice.next(after: nil) == .include)
+        #expect(FilterChoice.next(after: .include) == .exclude)
+        #expect(FilterChoice.next(after: .exclude) == nil)
+    }
+
+    @Test func criteriaBecomeRepositoryFilter() {
+        model.pathPattern = "%/2024/%"
+        model.descriptionPattern = ""
+        model.limit = 50
+        model.cycleChoice(forTag: 7)                               // include
+        model.cycleChoice(forTag: 8); model.cycleChoice(forTag: 8) // exclude
+        model.cycleChoice(forGroup: 3)
+        #expect(model.filter == PictureFilter(path: "%/2024/%", description: "%", limit: 50,
+                                              groupIDs: [3], tagIDs: [7],
+                                              excludedGroupIDs: [], excludedTagIDs: [8]))
+    }
+
+    @Test func resetRestoresDefaults() {
+        model.pathPattern = "x"
+        model.limit = 3
+        model.cycleChoice(forGroup: 1)
+        model.selection = [5]
+        model.reset()
+        #expect(model.filter == PictureFilter())
+        #expect(model.selection.isEmpty)
+        #expect(model.listing == .empty)
+    }
+}
+
+@Suite struct LaunchOptionsTests {
+    @Test func overridesConfiguration() throws {
+        let options = LaunchOptions(arguments: ["--db", "npix", "--port", "5433",
+                                                "-NSDocumentRevisionsDebugMode", "YES",
+                                                "--snapshot-steps", "load,select:3"])
+        let configured = try AppConfiguration.parse("db: {user: sb, name: pictest, port: 5432}")
+        let parameters = options.databaseParameters(from: configured)
+        #expect(parameters.name == "npix")
+        #expect(parameters.port == 5433)
+        #expect(parameters.user == "sb")
+        #expect(options.snapshotSteps == ["load", "select:3"])
+    }
+}
+
+@Suite struct PreviewKindTests {
+    @Test func kindsByExtension() {
+        #expect(PreviewKind.of(path: "/a/b.HEIC") == .image)
+        #expect(PreviewKind.of(path: "/a/b.psd") == .image)
+        #expect(PreviewKind.of(path: "/a/b.MOV") == .video)
+        #expect(PreviewKind.of(path: "/a/b.mp4") == .video)
+        #expect(PreviewKind.of(path: "/a/b.mpg") == .unsupported)
+        #expect(PreviewKind.of(path: "/a/README") == .image)  // ImageIO decides
+    }
+
+    @Test func memoryIsFormatted() {
+        #expect(MemoryUsage.format(bytes: 48 * 1024 * 1024) == "48 MB")
+    }
+}

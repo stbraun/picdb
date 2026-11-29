@@ -1,0 +1,114 @@
+// Filter pane of the pictures tab (Python: PictureFilteredTreeView with a
+// tag and a group Selector). Each tag/group row cycles none → include →
+// exclude with one click.
+
+import PicDBCore
+import SwiftUI
+
+struct FilterPane: View {
+    @Bindable var model: PicturesModel
+    let app: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Form {
+                TextField("Path", text: $model.pathPattern, prompt: Text("%"))
+                    .help("SQL LIKE pattern on the path, e.g. %/2024/%")
+                TextField("Description", text: $model.descriptionPattern, prompt: Text("%"))
+                    .help("SQL LIKE pattern on the description")
+                TextField("Max. records", value: $model.limit, format: .number)
+                    .frame(maxWidth: 160)
+            }
+            .onSubmit { model.load() }
+
+            HierarchyChooser(title: "Tags", tree: app.tagTree,
+                             choices: model.tagChoices,
+                             cycle: model.cycleChoice(forTag:))
+            HierarchyChooser(title: "Groups", tree: app.groupTree,
+                             choices: model.groupChoices,
+                             cycle: model.cycleChoice(forGroup:))
+        }
+        .padding(10)
+    }
+}
+
+/// An outline of tags or groups with an include/exclude control per row.
+struct HierarchyChooser<Entry: HierarchyEntry>: View {
+    let title: String
+    let tree: [TreeNode<Entry>]
+    let choices: [Int: FilterChoice]
+    let cycle: (Int) -> Void
+    @State private var query = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Text(summary).font(.caption).foregroundStyle(.secondary)
+            }
+            TextField("Search \(title.lowercased())", text: $query)
+                .textFieldStyle(.roundedBorder)
+            List(TreeNode.filter(tree, matching: query), children: \.children) { node in
+                ChoiceRow(name: node.entry.identifier, choice: choices[node.id]) {
+                    cycle(node.id)
+                }
+                .help(node.entry.description ?? "")
+            }
+            .listStyle(.bordered(alternatesRowBackgrounds: true))
+            .frame(minHeight: 120)
+        }
+    }
+
+    private var summary: String {
+        let included = choices.values.filter { $0 == .include }.count
+        let excluded = choices.values.filter { $0 == .exclude }.count
+        return [included > 0 ? "\(included) required" : nil,
+                excluded > 0 ? "\(excluded) excluded" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+struct ChoiceRow: View {
+    let name: String
+    let choice: FilterChoice?
+    let cycle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: cycle) {
+                Image(systemName: symbol)
+                    .foregroundStyle(color)
+                    .frame(width: 16)
+            }
+            .buttonStyle(.borderless)
+            .help("Click to cycle: not used → required → excluded")
+            .accessibilityLabel(accessibility)
+            Text(name).strikethrough(choice == .exclude)
+        }
+    }
+
+    private var symbol: String {
+        switch choice {
+        case nil: "circle"
+        case .include: "checkmark.circle.fill"
+        case .exclude: "minus.circle.fill"
+        }
+    }
+
+    private var color: Color {
+        switch choice {
+        case nil: .secondary
+        case .include: .green
+        case .exclude: .red
+        }
+    }
+
+    private var accessibility: String {
+        switch choice {
+        case nil: "\(name): not used"
+        case .include: "\(name): required"
+        case .exclude: "\(name): excluded"
+        }
+    }
+}

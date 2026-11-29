@@ -1,0 +1,78 @@
+// Application state shared by all tabs: the database connection, master
+// data (all tags and groups) and the status bar figures.
+
+import Foundation
+import Observation
+import PicDBCore
+
+@MainActor @Observable
+public final class AppModel {
+    public let repository: Repository
+    public var parameters: DatabaseParameters { repository.parameters }
+
+    public private(set) var tags: [Tag] = []
+    public private(set) var groups: [PictureGroup] = []
+    public private(set) var tagsByID: [Int: Tag] = [:]
+    public private(set) var groupsByID: [Int: PictureGroup] = [:]
+    public private(set) var tagTree: [TreeNode<Tag>] = []
+    public private(set) var groupTree: [TreeNode<PictureGroup>] = []
+
+    public struct Counts: Equatable, Sendable {
+        public var pictures = 0, tags = 0, groups = 0
+    }
+    public private(set) var counts = Counts()
+
+    /// Last error, shown as an alert. Set to nil to dismiss.
+    public var errorMessage: String?
+
+    @ObservationIgnored private var pool: Task<Void, Never>?
+
+    public init(parameters: DatabaseParameters) {
+        repository = Repository(parameters: parameters)
+    }
+
+    /// Start the connection pool and load master data.
+    public func start() async {
+        if pool == nil {
+            pool = await repository.startPool()
+        }
+        await reloadMasterData()
+    }
+
+    public func stop() {
+        pool?.cancel()
+        pool = nil
+    }
+
+    public func reloadMasterData() async {
+        await perform {
+            async let tags = repository.allTags()
+            async let groups = repository.allGroups()
+            async let pictureCount = repository.numberOfPictures()
+            let (loadedTags, loadedGroups, pictures) = try await (tags, groups, pictureCount)
+            self.tags = loadedTags
+            self.groups = loadedGroups
+            tagsByID = Dictionary(uniqueKeysWithValues: loadedTags.map { ($0.id, $0) })
+            groupsByID = Dictionary(uniqueKeysWithValues: loadedGroups.map { ($0.id, $0) })
+            tagTree = TreeNode.forest(loadedTags)
+            groupTree = TreeNode.forest(loadedGroups)
+            counts = Counts(pictures: pictures, tags: loadedTags.count, groups: loadedGroups.count)
+        }
+    }
+
+    /// Run `body`, reporting errors in the alert instead of throwing.
+    public func perform(_ body: () async throws -> Void) async {
+        do {
+            try await body()
+        } catch is CancellationError {
+            // A newer request replaced this one.
+        } catch {
+            errorMessage = String(describing: error)
+        }
+    }
+
+    public func tagPath(_ tag: Tag) -> String { hierarchyPath(of: tag, in: tagsByID) }
+    public func groupPath(_ group: PictureGroup) -> String {
+        hierarchyPath(of: group, in: groupsByID)
+    }
+}
