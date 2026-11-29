@@ -24,8 +24,8 @@ user-invocable: true
     the xcconfig
   - `resrc/Icon.icns` into `Contents/Resources`
   - ad-hoc `codesign` and `codesign --verify --strict`
-- `make install` copies it to `~/Applications/PicDB.app`, and
-  `make uninstall` removes it.
+- `make install` copies it to `~/Applications/PicDB.app` and builds
+  `picdb-tool` into `~/.local/bin`; `make uninstall` removes both.
 - The app reads its version from `Info.plist` (`PicDBVersion`); unpackaged
   runs show "dev".
 - Distributing beyond this Mac needs a Developer ID certificate and

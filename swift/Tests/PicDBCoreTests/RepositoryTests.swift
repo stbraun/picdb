@@ -644,6 +644,48 @@ import PicDBTestSupport
         #expect(Array(report.skipped.keys) == [missing.path])
     }
 
+    @Test func verifyPictureHashesListsModifiedFilesOnly() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func write(_ name: String, _ contents: String) throws -> URL {
+            let url = folder.appendingPathComponent(db.prefix + name)
+            try Data(contents.utf8).write(to: url)
+            return url
+        }
+        let expected = "48551902ce9f7df17880c3ed98a8e6ab3f91675aa0c8c079ba62c68fd5a219a7"
+        let same = try write("same.jpg", "picture contents")
+        let changed = try write("changed.jpg", "picture contents")
+        let unchanged = try await repo.addPicture(NewPicture(identifier: name("P"), path: same.path,
+                                                             hash: expected.uppercased()))
+        // A file:// reference is resolved like the other file checks.
+        _ = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                 path: same.absoluteString + "?x", hash: expected))
+        let modified = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                            path: changed.path, hash: expected))
+        let unhashed = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                            path: try write("new.jpg", "x").path))
+        let missing = try await repo.addPicture(NewPicture(
+            identifier: name("P"), path: folder.appendingPathComponent("gone.jpg").path,
+            hash: expected))
+        try Data("edited contents".utf8).write(to: changed)
+
+        let progress = ProgressLog()
+        let report = try await repo.verifyPictureHashes(
+            pathPattern: "%" + folder.lastPathComponent + "%") { await progress.record($0, $1) }
+
+        #expect(report.modified.map(\.id) == [modified.id])
+        #expect(report.modified.first?.storedHash == expected)
+        #expect(report.modified.first?.currentHash == (try MediaFiles.hash(contentsOf: changed.path)))
+        #expect(report.verified == 2)
+        #expect(report.unhashed == [unhashed.path])
+        #expect(Array(report.unreadable.keys) == [missing.path])
+        let last = await progress.last
+        #expect(last?.0 == 3 && last?.1 == 3)  // same, changed, gone; asURL shares a file
+        // Nothing is written.
+        #expect(try await repo.picture(id: modified.id)?.hash == expected)
+        #expect(try await repo.picture(id: unchanged.id)?.hash == expected.uppercased())
+    }
+
     @Test func recalculateHashOfLocalFile() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -134,6 +134,7 @@ public struct PicturesView: View {
                 .help("Load pictures matching the filter (⌘L, ⏎ in a filter field)")
             Menu("Find", systemImage: "magnifyingglass") {
                 Button("Missing Files (⇧⌘M)") { model.findMissing() }
+                Button("Modified Files (⇧⌘H)") { model.findModified() }
                 Button("Duplicates (⇧⌘D)") { model.findDuplicates() }
                 Button("Pictures Without Tags (⇧⌘U)") { model.findUntagged() }
             }

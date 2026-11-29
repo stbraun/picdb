@@ -148,6 +148,19 @@ import PicDBTestSupport
         #expect(model.notice == nil)
     }
 
+    @Test func findModifiedListsChangedFiles() async throws {
+        var changed = try await picture(file: "before")
+        changed = try await repo.recalculateHash(of: changed)
+        let kept = try await repo.recalculateHash(of: try await picture(file: "kept"))
+        try Data("after".utf8).write(to: URL(fileURLWithPath: changed.path))
+        model.findModified()
+        #expect(model.activity != nil)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.listing == .modified)
+        #expect(model.pictures.contains { $0.id == changed.id })
+        #expect(!model.pictures.contains { $0.id == kept.id })
+    }
+
     @Test func emptySearchResultShowsNotice() async throws {
         model.limit = 0
         model.findUntagged()

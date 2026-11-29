@@ -82,6 +82,9 @@ public struct PicDBCommands: Commands {
             Button("Find Missing Files") { model?.findMissing() }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(inactive)
+            Button("Find Modified Files") { model?.findModified() }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                .disabled(inactive)
             Button("Find Duplicates") { model?.findDuplicates() }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(inactive)

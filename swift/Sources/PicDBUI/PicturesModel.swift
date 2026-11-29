@@ -24,13 +24,14 @@ public enum FilterChoice: Sendable, Equatable {
 public final class PicturesModel {
     /// What the list currently shows.
     public enum Listing: Equatable, Sendable {
-        case empty, filtered, missing, duplicates, untagged, imported
+        case empty, filtered, missing, modified, duplicates, untagged, imported
 
         public var title: String {
             switch self {
             case .empty: "No pictures loaded"
             case .filtered: "Filtered pictures"
             case .missing: "Missing files"
+            case .modified: "Modified files (hash differs)"
             case .duplicates: "Duplicates (same hash)"
             case .untagged: "Pictures without tags"
             case .imported: "Imported pictures"
@@ -139,6 +140,19 @@ public final class PicturesModel {
             return try await MediaFiles.missing(all) { done, total in
                 await report(Activity(title: "Checking files…", done: done, total: total))
             }
+        }
+    }
+
+    /// Pictures whose files no longer match their stored hashes. Pictures
+    /// without a hash and missing files are not listed.
+    public func findModified() {
+        run(.modified, activity: "Loading pictures…",
+            whenEmpty: Notice(title: "No Modified Files",
+                              message: "The files of all hashed pictures match their hashes.")) { repo, report in
+            let result = try await repo.verifyPictureHashes { done, total in
+                await report(Activity(title: "Checking hashes…", done: done, total: total))
+            }
+            return try await repo.pictures(ids: result.modified.map(\.id))
         }
     }
 

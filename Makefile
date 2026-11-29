@@ -3,6 +3,8 @@
 
 APP          := PicDB
 APPDIR       ?= $(HOME)/Applications
+BINDIR       ?= $(HOME)/.local/bin
+TOOL         := picdb-tool
 VERSION_FILE := swift/Config/Version.xcconfig
 CURRENT      := $(shell sed -n 's/^MARKETING_VERSION = //p' $(VERSION_FILE))
 
@@ -15,7 +17,7 @@ TEST_DB_PORT ?= 5432
 VERSION ?=
 PART    ?= patch
 
-.PHONY: help build run test cleardb app install uninstall open hash-all bump clean
+.PHONY: help build run test cleardb app install uninstall open hash-all verify-hashes bump clean
 
 help:
 	@echo "make build      build the Swift package (debug)"
@@ -23,11 +25,14 @@ help:
 	@echo "make test       run the tests, then clean the test database"
 	@echo "make cleardb    remove test fixtures (UT_*) from $(TEST_DB_NAME)"
 	@echo "make app        build swift/dist/$(APP).app (release, ad-hoc signed)"
-	@echo "make install    build it and install it as $(APPDIR)/$(APP).app"
-	@echo "make uninstall  remove $(APPDIR)/$(APP).app"
+	@echo "make install    build it and install it as $(APPDIR)/$(APP).app,"
+	@echo "                and $(TOOL) as $(BINDIR)/$(TOOL)"
+	@echo "make uninstall  remove $(APPDIR)/$(APP).app and $(BINDIR)/$(TOOL)"
 	@echo "make open       open the installed app on DB=name (default npix)"
 	@echo "make hash-all   hash all picture files of DB=name (default: configured);"
 	@echo "                PATH_PATTERN='%/2024/%' limits it"
+	@echo "make verify-hashes  list pictures whose file differs from the stored hash"
+	@echo "                (DB=name, PATH_PATTERN as for hash-all; changes nothing)"
 	@echo "make bump       raise the version ($(CURRENT)): PART=major|minor|patch"
 	@echo "                (default patch) or VERSION=1.2.3; commits and tags"
 	@echo "make clean      remove build output"
@@ -55,15 +60,25 @@ install: app
 	rm -rf $(APPDIR)/$(APP).app
 	cp -R swift/dist/$(APP).app $(APPDIR)/
 	@echo "Installed $(APP) $(CURRENT) to $(APPDIR)"
+	cd swift && swift build -c release --product $(TOOL)
+	mkdir -p $(BINDIR)
+	install -m 755 "$$(cd swift && swift build -c release --show-bin-path)/$(TOOL)" $(BINDIR)/$(TOOL)
+	@echo "Installed $(TOOL) to $(BINDIR)"
 
 uninstall:
 	rm -rf $(APPDIR)/$(APP).app
+	rm -f $(BINDIR)/$(TOOL)
 
 open:
 	swift/Scripts/open_picdb.sh $(DB)
 
 hash-all:
 	cd swift && swift run -c release picdb-tool hash-all $(DB) $(if $(PATH_PATTERN),--path '$(PATH_PATTERN)')
+
+# Exit status 1 only means modified pictures were found (listed above).
+verify-hashes:
+	cd swift && swift run -c release picdb-tool verify-hashes $(DB) $(if $(PATH_PATTERN),--path '$(PATH_PATTERN)') \
+		|| [ $$? -eq 1 ]
 
 # Changes $(VERSION_FILE), commits and tags swift-vX.Y.Z. Refuses to run on a
 # dirty working tree.

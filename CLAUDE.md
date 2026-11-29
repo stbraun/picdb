@@ -20,7 +20,8 @@ Key modules and responsibilities
   `Settings.swift`), database access
   (`Repository*.swift` on PostgresNIO), hierarchy rules (`Hierarchy.swift`,
   pure functions), assignment tables (`Assignments.swift`), file helpers
-  (`MediaFiles.swift`), import and rehash (`MediaImport.swift`), image
+  (`MediaFiles.swift`), import, rehash and hash verification
+  (`MediaImport.swift`), image
   loading (`ImageLoading.swift`), log file (`LogFile.swift`)
 - `swift/Sources/PicDBUI/`: SwiftUI views and view models (`AppModel`,
   `PicturesModel`, `EntryFilter`, `AssignmentSelection`); the picture list
@@ -33,7 +34,8 @@ Key modules and responsibilities
 - Help window (Help > PicDB Help, ⌘?): text in
   `swift/Sources/PicDBUI/HelpContent.swift`; update it with UI changes
   (menus, shortcuts, context menu). `HelpTests` checks the shortcut table.
-- `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`)
+- `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`,
+  `verify-hashes`)
 
 Picture discovery/import
 - `PicturesModel.importNewMedia(from:recursive:)` is the UI entry point for
@@ -86,7 +88,7 @@ Database & scripts
 Running locally
 - `make run` (or `make run DB=name`) starts the app from the sources.
 - `make install` builds `swift/dist/PicDB.app` and installs it to
-  `~/Applications`.
+  `~/Applications`, and installs `picdb-tool` to `~/.local/bin`.
 
 Tests
 - Run all tests with:

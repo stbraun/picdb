@@ -72,7 +72,8 @@ extension Repository {
 
 extension MediaFiles {
     /// SHA-256 of many files, `parallelism` at a time. Results are keyed by
-    /// path; `progress` gets (done, total) after each file.
+    /// path; `progress` gets (done, total) after each file. When the task is
+    /// cancelled, no further files are started and the result is partial.
     public static func hashes(
         of paths: [String], parallelism: Int = 4,
         progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }
@@ -81,7 +82,7 @@ extension MediaFiles {
         await withTaskGroup(of: (String, Result<String, Error>).self) { group in
             var next = paths.makeIterator()
             func submit() {
-                guard let path = next.next() else { return }
+                guard !Task.isCancelled, let path = next.next() else { return }
                 group.addTask(priority: .userInitiated) {
                     (path, Result { try MediaFiles.hash(contentsOf: path) })
                 }
@@ -153,6 +154,102 @@ extension Repository {
             report.updated += batch.count
         }
         logger.info("Rehashed pictures: \(report.updated) updated, \(report.skipped.count) skipped")
+        return report
+    }
+}
+
+/// A picture whose file no longer matches its stored hash.
+public struct ModifiedPicture: Sendable, Equatable {
+    public var id: Int
+    public var path: String
+    public var storedHash: String
+    public var currentHash: String
+
+    public init(id: Int, path: String, storedHash: String, currentHash: String) {
+        self.id = id
+        self.path = path
+        self.storedHash = storedHash
+        self.currentHash = currentHash
+    }
+}
+
+public struct HashVerificationReport: Sendable, Equatable {
+    /// Pictures whose file hash differs from the stored one, sorted by path.
+    public var modified: [ModifiedPicture] = []
+    /// Number of pictures whose file matches the stored hash.
+    public var verified = 0
+    /// Paths of pictures without a stored hash (not checked).
+    public var unhashed: [String] = []
+    /// Path and reason of files that could not be hashed (missing, remote,
+    /// unreadable).
+    public var unreadable: [String: String] = [:]
+    public init() {}
+}
+
+extension Repository {
+    /// Hash the files of all pictures whose path matches the LIKE pattern
+    /// and compare them with the stored hashes, without changing anything.
+    /// Pictures without a stored hash are listed as unhashed, files that
+    /// cannot be read as unreadable. Hashing runs outside any transaction.
+    ///
+    /// - Parameters:
+    ///   - parallelism: files hashed at the same time.
+    ///   - progress: called with (done, total) after each file.
+    /// - Throws: `CancellationError` when the task is cancelled.
+    public func verifyPictureHashes(
+        pathPattern: String = "%", parallelism: Int = 4,
+        progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }
+    ) async throws -> HashVerificationReport {
+        let rows = try await read { db in
+            var rows: [(Int, String, String?)] = []
+            let result = try await db.query(
+                "SELECT id, path, hash FROM pictures WHERE path LIKE \(pathPattern) ORDER BY id",
+                logger: logger)
+            for try await row in result.decode((Int, String, String?).self) { rows.append(row) }
+            return rows
+        }
+        var report = HashVerificationReport()
+        var local: [String: [(id: Int, path: String, hash: String)]] = [:]  // file path -> pictures
+        for (id, stored, hash) in rows {
+            guard let hash, !hash.isEmpty else {
+                report.unhashed.append(stored)
+                continue
+            }
+            do {
+                local[try MediaFiles.localFileURL(for: stored).path, default: []]
+                    .append((id, stored, hash))
+            } catch {
+                report.unreadable[stored] = MediaFiles.reason(error)
+            }
+        }
+        let hashes = await MediaFiles.hashes(of: local.keys.sorted(), parallelism: parallelism,
+                                             progress: progress)
+        try Task.checkCancellation()
+        for (path, result) in hashes {
+            switch result {
+            case .success(let current):
+                for picture in local[path, default: []] {
+                    if picture.hash.lowercased() == current {
+                        report.verified += 1
+                    } else {
+                        report.modified.append(ModifiedPicture(
+                            id: picture.id, path: picture.path,
+                            storedHash: picture.hash, currentHash: current))
+                    }
+                }
+            case .failure(let error):
+                report.unreadable[path] = MediaFiles.reason(error)
+            }
+        }
+        report.modified.sort { codePointLess($0.path, $1.path) }
+        report.unhashed.sort(by: codePointLess)
+        logger.info("""
+            Verified picture hashes: \(report.verified) unchanged, \(report.modified.count) modified, \
+            \(report.unhashed.count) without hash, \(report.unreadable.count) unreadable
+            """)
+        for picture in report.modified {
+            logger.warning("Modified picture \(picture.id): \(picture.path)")
+        }
         return report
     }
 }

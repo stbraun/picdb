@@ -74,7 +74,7 @@ closed; what remains is checking things by hand (below).
 |---|:-:|---|
 | `scripts/*.sql` (setup, migrations, repair) | ✅ | Plain SQL; they stay |
 | `test/cleardb.sql` | ✅ | Used by the Swift tests; stays |
-| `scripts/update_picture_hashes.py` | ✅ | `picdb-tool hash-all [DATABASE] [--path PATTERN] [--jobs N]` (`make swift-hash-all DB=…`), hashing in parallel |
+| `scripts/update_picture_hashes.py` | ✅ | `picdb-tool hash-all [DATABASE] [--path PATTERN] [--jobs N]` (`make hash-all DB=…`), hashing in parallel |
 | `scripts/start_npix.sh` | ✅ | `swift/Scripts/open_picdb.sh [DATABASE]` (`make swift-open DB=…`), default `npix`; the default database is set in PicDB > Settings (formerly `~/.picdb/picdb_app.yaml`) |
 
 ### Still to verify by hand

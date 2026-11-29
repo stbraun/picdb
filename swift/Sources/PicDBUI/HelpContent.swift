@@ -65,6 +65,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("Find", [
                 "The **Find** menu in the toolbar and the **Pictures** menu offer searches over the whole database:",
                 "• **Missing Files** (⇧⌘M): pictures whose file no longer exists.",
+                "• **Modified Files** (⇧⌘H): pictures whose file no longer matches its stored hash, for example after editing it. Every file is read, so this takes a while. Pictures without a hash and missing files are not listed; **Recalculate Hash** accepts the new contents.",
                 "• **Duplicates** (⇧⌘D): pictures with the same content hash.",
                 "• **Pictures Without Tags** (⇧⌘U): up to Max. records untagged pictures.",
                 "A progress bar shows while a search runs; **Cancel** (Esc) stops it and keeps the previous list. When a search finds nothing, a message says so.",
@@ -194,6 +195,7 @@ enum HelpContent {
             Shortcut(keys: "⌘L  or  Return", action: "Load pictures matching the filter"),
             Shortcut(keys: "⌘R", action: "Reset filter and list"),
             Shortcut(keys: "⇧⌘M", action: "Find missing files"),
+            Shortcut(keys: "⇧⌘H", action: "Find modified files"),
             Shortcut(keys: "⇧⌘D", action: "Find duplicates"),
             Shortcut(keys: "⇧⌘U", action: "Find pictures without tags"),
             Shortcut(keys: "⌘I", action: "Import new pictures"),

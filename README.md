@@ -85,6 +85,7 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
 
    ```bash
    make install    # builds swift/dist/PicDB.app, installs ~/Applications/PicDB.app
+                   # and picdb-tool as ~/.local/bin/picdb-tool
    ```
 
 ## Usage
@@ -94,6 +95,7 @@ make open DB=npix          # open the installed app on another database
 make run DB=pictest        # run from the sources (debug build)
 make hash-all DB=npix      # hash every picture file and store it
 make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
+make verify-hashes DB=npix # list pictures whose file changed since hashing
 ```
 
 - **Opening the app:** from Finder or the Dock, PicDB opens the database
@@ -102,6 +104,14 @@ make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
   applies even if PicDB is already running.
 - **`hash-all`** runs `picdb-tool hash-all [DATABASE] [--path PATTERN]
   [--jobs N]`. It lists skipped files with the reason.
+- **`verify-hashes`** runs `picdb-tool verify-hashes` with the same
+  arguments. It changes nothing: it prints `id<TAB>path` of every picture
+  whose file no longer matches its stored hash, reports unreadable files and
+  pictures without a hash on stderr, and exits with status 1 if it found
+  modified pictures. In the app, **Find Modified Files** (⇧⌘H) lists them.
+- **`picdb-tool`** is installed by `make install` to `~/.local/bin`
+  (`BINDIR=…` changes it), so e.g. `picdb-tool verify-hashes npix` works
+  from any shell. The make targets above run it from the sources instead.
 - **Log file:** `~/.picdb/picdb_swift.log`, rotated at 10 MB with three
   backups. Warnings and errors also go to stderr. The app logs its start,
   imports, deletions and every error it shows.
@@ -121,7 +131,7 @@ make help      # all targets
 | `PicDB` | The macOS app: scenes (main window, Settings, Help), command-line options, logging setup |
 | `PicDBUI` | SwiftUI views and view models, menu commands, Settings and Help; the picture list uses `NSTableView` |
 | `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, ImageIO loading, log file |
-| `picdb-tool` | Maintenance commands (`hash-all`) |
+| `picdb-tool` | Maintenance commands (`hash-all`, `verify-hashes`) |
 | `PicDBCoreTests`, `PicDBUITests` | Swift Testing: pure rules, database tests against `pictest`, view models, the editor in a hosted window |
 | `picdb-spike`, `PicDBListBench` | Measurement tools from the port's trial phase |
 
