@@ -6,6 +6,7 @@
 # Editors and tools
 model/
 .idea/dataSources.local.xml
+.vscode/
 .idea/dataSources/
 *.sublime-workspace
 build_flymake.sh
