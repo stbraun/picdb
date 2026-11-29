@@ -26,6 +26,12 @@ user-invocable: true
     (overlay with Cancel) and an empty result through `notice`
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`.
+- Tag and group trees everywhere (tabs, `FilterPane`, `PictureEditor`):
+  `HierarchyOutline`, an `NSOutlineView` wrapper with SwiftUI rows hosted in
+  the cells, optional selection, context menu (`OutlineMenuItem`), ⌫ and
+  drag-to-move. Folding is kept in `OutlineFolding` (`TreeOutline.swift`,
+  with `FoldButton`): a full tree starts folded, a reduced one (search,
+  filter, "assigned only") unfolded.
 - Menu bar: `PicDBCommands` (`Commands.swift`). Each tab publishes a
   command context with `.focusedSceneValue` only while it is the active tab
   (`isActive`), so other tabs' commands are disabled.
@@ -40,8 +46,14 @@ user-invocable: true
 - **Checkboxes:** `AssignmentSelection` mirrors `Hierarchy.changed`.
   Checking adds the ancestors, unchecking removes the subtree, and a mixed
   state shows an entry only some of several owners have.
-- **`NSTableView` wrapper:** never change the table from inside its delegate
-  callbacks. Defer selection writes and re-sorts to the next main-loop turn.
+- **`NSTableView`/`NSOutlineView` wrappers:** never change the table from
+  inside its delegate callbacks. Defer selection, folding and re-sort writes
+  to the next main-loop turn. Don't use SwiftUI `List` for trees: inserting
+  rows makes AppKit log "reentrant operation in its NSTableView delegate".
+- **Hosted rows:** `NSTableView` only passes clicks to cell views that accept
+  them; `RowHostingView.takesClicks` lets checkbox rows get them, while
+  selectable rows leave them to the outline. Pin hosted views to the full
+  cell height, or they cannot be clicked.
 - **Save buttons:** call `commitPendingEdits()` before reading form fields.
   `EntryForm` takes its values in `init` and keeps `.id(entry.id)`.
 - **Confirmations:** deletes and moves ask first (`confirmationDialog`), as

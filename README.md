@@ -14,7 +14,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Filter** on path and description (SQL `LIKE` patterns) and max.
     records, plus tag and group outlines where each entry is *not used*,
     *required* or *excluded* (excluding an entry also excludes its subtree).
-    The toolbar finds missing files, duplicates (same SHA-256) and pictures
+    The toolbar finds missing files, modified files (the file no longer
+    matches its stored SHA-256), duplicates (same SHA-256) and pictures
     without tags, with a progress bar and Cancel, and says so when nothing
     is found.
   - **List** with sortable columns (identifier, path, description).
@@ -36,13 +37,16 @@ a Python/Tkinter app. That code was removed after the port; the git tag
 - **Tags and groups:** an outline with descriptions, a quick search, and a
   filter: identifier and description patterns and max. records, plus
   required tags for groups.
+  - Every tag and group outline folds: triangles, ⌥-click for a subtree,
+    ← →, and an Expand All / Collapse All button. Search results and
+    assigned entries are shown unfolded.
   - Create, edit and delete entries. Entries with children cannot be
     deleted.
   - Move an entry by dragging it onto another one, after a confirmation.
   - A group's tags are edited in its editor.
 - **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘3 for
-  the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘D/⇧⌘U for the Find
-  functions, ⌘I to import, ⌘N for a new tag or group, ⌫ to delete.
+  the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
+  Find functions, ⌘I to import, ⌘N for a new tag or group, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
   log file, with a connection test; saving reconnects at once.
 - **Help** (⌘?): a searchable help window, including all shortcuts.

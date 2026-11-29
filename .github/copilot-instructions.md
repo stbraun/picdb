@@ -20,8 +20,10 @@ PostgreSQL database. The former Python app is gone; the git tag
 ## UI Architecture
 - Views and view models live in `swift/Sources/PicDBUI`; the app target only
   wires them up.
-- The picture list is an `NSTableView` wrapper (`PictureTable`); other lists
-  are SwiftUI outlines built from `TreeNode`.
+- The picture list is an `NSTableView` wrapper (`PictureTable`); the tag and
+  group trees are an `NSOutlineView` wrapper (`HierarchyOutline`, fed by
+  `TreeNode`, folding state `OutlineFolding`). Don't use SwiftUI `List` for
+  them: inserting rows makes AppKit log reentrancy warnings.
 - Report errors through `AppModel.perform`, which shows an alert and logs.
 - Menu-bar commands and shortcuts are in `Commands.swift`; the active tab
   publishes its actions as focused scene values.
