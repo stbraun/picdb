@@ -20,8 +20,11 @@ PostgreSQL database. The former Python app is gone; the git tag
 ## UI Architecture
 - Views and view models live in `swift/Sources/PicDBUI`; the app target only
   wires them up.
-- The picture list is an `NSTableView` wrapper (`PictureTable`); the tag and
-  group trees are an `NSOutlineView` wrapper (`HierarchyOutline`, fed by
+- The picture list is an `NSTableView` wrapper (`PictureTable`) or a
+  thumbnail grid on `NSCollectionView` (`PictureGrid`); both subclass
+  `PictureListCoordinator` (`PictureList.swift`), which owns selection,
+  sort order, context menu, Quick Look and list keys, so new list functions
+  go there. The tag and group trees are an `NSOutlineView` wrapper (`HierarchyOutline`, fed by
   `TreeNode`, folding state `OutlineFolding`). Don't use SwiftUI `List` for
   them: inserting rows makes AppKit log reentrancy warnings.
 - Report errors through `AppModel.perform`, which shows an alert and logs.

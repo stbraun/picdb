@@ -1,6 +1,6 @@
 ---
 name: picdb-ui
-description: 'Develop, debug, and enhance PicDB UI components in SwiftUI (with AppKit where needed). Use when modifying the pictures, groups or tags tabs, the picture table and its context menu, outlines and filters, editors and assignment checkboxes, menus and keyboard shortcuts, the Settings or Help window, confirmation dialogs, drag and drop, previews, or error reporting.'
+description: 'Develop, debug, and enhance PicDB UI components in SwiftUI (with AppKit where needed). Use when modifying the pictures, groups or tags tabs, the picture table, thumbnails and their context menu, outlines and filters, editors and assignment checkboxes, menus and keyboard shortcuts, the Settings or Help window, confirmation dialogs, drag and drop, previews, or error reporting.'
 user-invocable: true
 ---
 
@@ -17,11 +17,21 @@ user-invocable: true
   - `PicturesModel` holds the filter criteria, the list, and the editor
     state (`Draft`, `AssignmentSelection` for tags and groups)
   - it also does save, delete, recalculate hash and import
-  - `PicturesView` with `FilterPane`, `PictureTable` (an `NSTableView`
-    wrapper), `PictureEditor` and `PicturePreview`
-  - `PictureTable` also owns the context menu (Open, Open With, Quick Look,
-    Reveal, Copy Path, Recalculate Hash, Delete) and the list keys (Space,
-    ⌘↓, ⌫); `PictureTableView` drives the Quick Look panel
+  - `PicturesView` with `FilterPane`, the picture list, `PictureEditor` and
+    `PicturePreview`
+  - the list is `PictureTable` (an `NSTableView` wrapper) or `PictureGrid`
+    (thumbnails on `NSCollectionView`, from `QLThumbnailGenerator`, cached
+    in `Thumbnails`), switched by `PictureListMode` (⌥⌘1/⌥⌘2, stored with
+    `@AppStorage`)
+  - both coordinators subclass `PictureListCoordinator`
+    (`PictureList.swift`): selection sync, sort order (kept in
+    `PictureListHandle`), the context menu (Open, Open With, Quick Look,
+    Reveal, Copy Path, Recalculate Hash, Delete), Home/End and paging, and
+    `focus()` (Go to Picture List ⌥⌘F, after Load). Keys go through
+    `handlePictureListKey` (Space, ⌘↓, ⌫, Home/End, ⌥↑/⌥↓, Page Up/Down,
+    ⌃F/⌃B); `QuickLookController` drives the Quick Look panel. Add list
+    functions there so both views get them; `PictureListKeysTests` covers
+    paging and Home/End
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
