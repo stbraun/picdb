@@ -35,7 +35,9 @@ user-invocable: true
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
-  `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`.
+  `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`;
+  their `PictureSample` shows the first pictures as table or thumbnails
+  (`PictureListModeControls`, choice shared by both tabs).
 - Tag and group trees everywhere (tabs, `FilterPane`, `PictureEditor`):
   `HierarchyOutline`, an `NSOutlineView` wrapper with SwiftUI rows hosted in
   the cells, optional selection, context menu (`OutlineMenuItem`), ⌫ and
