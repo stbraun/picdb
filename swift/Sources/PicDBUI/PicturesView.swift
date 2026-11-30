@@ -313,7 +313,17 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
         let searched = TreeNode.filter(tree, matching: query)
         // While searching, show every match so entries can be assigned.
         guard onlyAssigned, !isSearching else { return searched }
-        return TreeNode.filter(searched) { state($0.id) != .off }
+        // Only the assigned entries, not their whole subtrees: assignments
+        // include the ancestors, so a root would bring in all its children.
+        var assigned = Set<Int>()
+        func collect(_ nodes: [TreeNode<Entry>]) {
+            for node in nodes {
+                if state(node.id) != .off { assigned.insert(node.id) }
+                collect(node.children ?? [])
+            }
+        }
+        collect(searched)
+        return TreeNode.filter(searched, keeping: assigned)
     }
 }
 
