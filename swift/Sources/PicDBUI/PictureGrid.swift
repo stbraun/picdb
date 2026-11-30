@@ -192,7 +192,8 @@ final class PictureGridView: NSCollectionView, PictureListView {
     override func keyDown(with event: NSEvent) {
         clickedIndex = -1
         if !handlePictureListKey(event, quickLook: quickLook, open: openSelection,
-                                 delete: deleteSelection, jump: jump) {
+                                 delete: deleteSelection, jump: jump,
+                                 page: scrollPage(down:)) {
             super.keyDown(with: event)
         }
     }

@@ -56,6 +56,22 @@ public struct PictureListActions {
 
 extension PictureListView {
     func showQuickLook() { quickLook.show() }
+
+    /// Page Down/Up, ⌃F/⌃B: scroll by the visible height, keeping a small
+    /// overlap; the selection stays.
+    func scrollPage(down: Bool) {
+        guard let scroll = enclosingScrollView, let document = scroll.documentView else { return }
+        let clip = scroll.contentView
+        let height = clip.bounds.height
+        let step = max(height - scroll.verticalPageScroll, height / 2)
+        // Both list views are flipped: y grows downwards.
+        let maxY = max(0, document.frame.height - height)
+        var origin = clip.bounds.origin
+        origin.y = min(max(origin.y + (down ? step : -step), 0), maxY)
+        guard origin.y != clip.bounds.origin.y else { return NSSound.beep() }
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+    }
 }
 
 /// Columns of the table; the first sort descriptor's key names one.
@@ -330,14 +346,23 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
 
 /// Keys of the picture list, as in Finder: Space toggles Quick Look, ⌘↓
 /// opens, ⌫/⌘⌫/⌦ delete; Home/End and ⌥↑/⌥↓ jump to the first or last
-/// picture (with ⇧ extending the selection). Returns whether the key was
-/// handled.
+/// picture (with ⇧ extending the selection); Page Down/Up and ⌃F/⌃B
+/// scroll one page. Returns whether the key was handled.
 @MainActor
 func handlePictureListKey(_ event: NSEvent, quickLook: QuickLookController,
                           open: () -> Void, delete: () -> Void,
-                          jump: (_ toEnd: Bool, _ extending: Bool) -> Void) -> Bool {
+                          jump: (_ toEnd: Bool, _ extending: Bool) -> Void,
+                          page: (_ down: Bool) -> Void) -> Bool {
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
     switch (event.specialKey, modifiers) {
+    case (.pageDown?, []):
+        page(true)
+    case (nil, .control) where event.charactersIgnoringModifiers == "f":
+        page(true)
+    case (.pageUp?, []):
+        page(false)
+    case (nil, .control) where event.charactersIgnoringModifiers == "b":
+        page(false)
     case (.home?, []), (.home?, .shift), (.upArrow?, .option), (.upArrow?, [.option, .shift]):
         jump(false, modifiers.contains(.shift))
     case (.end?, []), (.end?, .shift), (.downArrow?, .option), (.downArrow?, [.option, .shift]):
