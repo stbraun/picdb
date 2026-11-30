@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import PicDBCore
 @testable import PicDBUI
@@ -205,5 +207,74 @@ typealias Tag = PicDBCore.Tag
                          "⇧⌘R", "⌥⌘C", "⌘N", "⇧⌘N", "⌘,", "⌘?"] {
             #expect(keys.contains(shortcut), "\(shortcut) missing from the shortcut table")
         }
+    }
+}
+
+/// Page Down/Up and Home/End on an offscreen picture table.
+@MainActor @Suite struct PictureListKeysTests {
+    final class Box { var ids: Set<Int> = [] }
+
+    let box = Box()
+    let table = PictureTableView(frame: .zero)
+    let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+    let coordinator: PictureTable.Coordinator
+
+    init() {
+        let box = box
+        coordinator = PictureTable.Coordinator(
+            selection: Binding(get: { box.ids }, set: { box.ids = $0 }),
+            handle: PictureListHandle())
+        table.addTableColumn(NSTableColumn(identifier: .init("identifier")))
+        table.rowHeight = 20
+        table.dataSource = coordinator
+        table.delegate = coordinator
+        coordinator.table = table
+        scroll.documentView = table
+        let pictures = (1...100).map {
+            PictureRecord(id: $0, identifier: "P\($0)", path: String(format: "/p/%03d.jpg", $0))
+        }
+        coordinator.update(pictures: pictures, selection: [])
+        scroll.layoutSubtreeIfNeeded()
+    }
+
+    private var selected: [Int] { Array(table.selectedRowIndexes) }
+
+    private func isVisible(_ row: Int) -> Bool {
+        table.visibleRect.intersects(table.rect(ofRow: row))
+    }
+
+    @Test func pageDownMovesTheSelectionAlong() {
+        coordinator.select([3])  // row 2
+        coordinator.page(down: true)
+        let row = try! #require(selected.first)
+        #expect(selected.count == 1)
+        #expect(row > 2)
+        #expect(isVisible(row))
+        #expect(!isVisible(2))
+    }
+
+    @Test func pagingStopsAtTheEnds() {
+        for _ in 0..<30 { coordinator.page(down: true) }
+        #expect(selected == [99])
+        #expect(isVisible(99))
+        for _ in 0..<30 { coordinator.page(down: false) }
+        #expect(selected == [0])
+        #expect(isVisible(0))
+    }
+
+    @Test func pageDownWithoutSelectionStartsAtTheTop() {
+        coordinator.page(down: true)
+        let row = try! #require(selected.first)
+        #expect(isVisible(row))
+        #expect(row > 0)
+    }
+
+    @Test func homeAndEndJumpAndExtend() {
+        coordinator.select([51])  // row 50
+        coordinator.jump(toEnd: true, extending: true)
+        #expect(selected == Array(50...99))
+        coordinator.jump(toEnd: false, extending: false)
+        #expect(selected == [0])
+        #expect(isVisible(0))
     }
 }

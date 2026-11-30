@@ -55,6 +55,7 @@ public struct PictureTable: NSViewRepresentable {
         table.jump = { [weak coordinator] in
             coordinator?.jump(toEnd: $0, extending: $1)
         }
+        table.page = { [weak coordinator] in coordinator?.page(down: $0) }
         coordinator.table = table
         handle.view = table
 
@@ -204,6 +205,8 @@ final class PictureTableView: NSTableView, PictureListView {
     var deleteSelection: () -> Void = {}
     /// Home/End: to the first (false) or last (true) picture; extending.
     var jump: (Bool, Bool) -> Void = { _, _ in }
+    /// Page Down (true) or Up (false), moving the selection along.
+    var page: (Bool) -> Void = { _ in }
     let quickLook = QuickLookController()
 
     override init(frame frameRect: NSRect) {
@@ -216,10 +219,19 @@ final class PictureTableView: NSTableView, PictureListView {
         quickLook.owner = self
     }
 
+    func itemFrame(at index: Int) -> NSRect? {
+        (0..<numberOfRows).contains(index) ? rect(ofRow: index) : nil
+    }
+
+    func itemIndexes(in rect: NSRect) -> [Int] {
+        let range = rows(in: rect)
+        return Array(range.location..<(range.location + range.length))
+    }
+
     override func keyDown(with event: NSEvent) {
         if !handlePictureListKey(event, quickLook: quickLook, open: openSelection,
                                  delete: deleteSelection, jump: jump,
-                                 page: scrollPage(down:)) {
+                                 page: page) {
             super.keyDown(with: event)
         }
     }

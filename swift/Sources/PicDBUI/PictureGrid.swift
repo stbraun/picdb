@@ -56,6 +56,7 @@ public struct PictureGrid: NSViewRepresentable {
         grid.jump = { [weak coordinator] in
             coordinator?.jump(toEnd: $0, extending: $1)
         }
+        grid.page = { [weak coordinator] in coordinator?.page(down: $0) }
         grid.menuOpening = { [weak coordinator] in coordinator?.markMenuTarget() }
         coordinator.grid = grid
         handle.view = grid
@@ -156,6 +157,8 @@ final class PictureGridView: NSCollectionView, PictureListView {
     var deleteSelection: () -> Void = {}
     /// Home/End: to the first (false) or last (true) picture; extending.
     var jump: (Bool, Bool) -> Void = { _, _ in }
+    /// Page Down (true) or Up (false), moving the selection along.
+    var page: (Bool) -> Void = { _ in }
     var menuOpening: () -> Void = {}
     let quickLook = QuickLookController()
     /// The item the last context menu was opened on, or -1 (NSTableView's
@@ -189,11 +192,22 @@ final class PictureGridView: NSCollectionView, PictureListView {
         return super.menu(for: event)
     }
 
+    func itemFrame(at index: Int) -> NSRect? {
+        guard (0..<numberOfItems(inSection: 0)).contains(index) else { return nil }
+        return layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame
+    }
+
+    func itemIndexes(in rect: NSRect) -> [Int] {
+        (collectionViewLayout?.layoutAttributesForElements(in: rect) ?? [])
+            .filter { $0.representedElementCategory == .item }
+            .compactMap { $0.indexPath?.item }
+    }
+
     override func keyDown(with event: NSEvent) {
         clickedIndex = -1
         if !handlePictureListKey(event, quickLook: quickLook, open: openSelection,
                                  delete: deleteSelection, jump: jump,
-                                 page: scrollPage(down:)) {
+                                 page: page) {
             super.keyDown(with: event)
         }
     }

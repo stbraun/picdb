@@ -52,25 +52,32 @@ public struct PictureListActions {
 /// An AppKit view showing the picture list.
 @MainActor protocol PictureListView: NSView {
     var quickLook: QuickLookController { get }
+    /// Frame of a row or thumbnail in view coordinates.
+    func itemFrame(at index: Int) -> NSRect?
+    /// Rows or thumbnails intersecting `rect`.
+    func itemIndexes(in rect: NSRect) -> [Int]
 }
 
 extension PictureListView {
     func showQuickLook() { quickLook.show() }
 
-    /// Page Down/Up, ⌃F/⌃B: scroll by the visible height, keeping a small
-    /// overlap; the selection stays.
-    func scrollPage(down: Bool) {
-        guard let scroll = enclosingScrollView, let document = scroll.documentView else { return }
+    /// Scroll by the visible height, keeping a small overlap. Returns the
+    /// distance scrolled (negative upwards), 0 at the start or end.
+    func scrollPage(down: Bool) -> CGFloat {
+        guard let scroll = enclosingScrollView else { return 0 }
         let clip = scroll.contentView
-        let height = clip.bounds.height
-        let step = max(height - scroll.verticalPageScroll, height / 2)
-        // Both list views are flipped: y grows downwards.
-        let maxY = max(0, document.frame.height - height)
-        var origin = clip.bounds.origin
-        origin.y = min(max(origin.y + (down ? step : -step), 0), maxY)
-        guard origin.y != clip.bounds.origin.y else { return NSSound.beep() }
+        let bounds = clip.bounds
+        let step = max(bounds.height - scroll.verticalPageScroll, bounds.height / 2)
+        // Both list views are flipped: y grows downwards. The clip view
+        // knows the limits, including content insets (the table header).
+        var target = bounds
+        target.origin.y += down ? step : -step
+        let origin = clip.constrainBoundsRect(target).origin
+        guard origin.y != bounds.origin.y else { return 0 }
         clip.scroll(to: origin)
         scroll.reflectScrolledClipView(clip)
+        let start = bounds.origin.y
+        return clip.bounds.origin.y - start
     }
 }
 
@@ -210,6 +217,55 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
         viewSelectionChanged()
     }
 
+    /// Page Down/Up, ⌃F/⌃B: scroll one page and move the selection along,
+    /// so it stays at the same place on screen (Finder's list view). Without
+    /// a visible selection the first visible picture is the starting point;
+    /// at the start or end of the list the first or last picture is selected.
+    func page(down: Bool) {
+        guard let view = listView, !rows.isEmpty else { return NSSound.beep() }
+        func center(_ frame: NSRect) -> NSPoint { NSPoint(x: frame.midX, y: frame.midY) }
+        let before = view.visibleRect
+        let current = selectedIndexes
+        let lead = down ? current.last : current.first
+        let reference: NSPoint
+        if let lead, let frame = view.itemFrame(at: lead), before.intersects(frame) {
+            reference = center(frame)
+        } else if let first = view.itemIndexes(in: before).min(),
+                  let frame = view.itemFrame(at: first) {
+            reference = center(frame)
+        } else {
+            reference = NSPoint(x: before.midX, y: before.midY)
+        }
+        let distance = view.scrollPage(down: down)
+        var target: Int
+        if distance == 0 {
+            target = down ? rows.count - 1 : 0
+            if current == [target] { return NSSound.beep() }
+        } else {
+            // The picture now under the reference point, or the nearest one.
+            let point = NSPoint(x: reference.x, y: reference.y + distance)
+            let candidates = view.itemIndexes(in: view.visibleRect)
+            target = candidates.min { a, b in
+                distanceSquared(view.itemFrame(at: a), point)
+                    < distanceSquared(view.itemFrame(at: b), point)
+            } ?? (down ? rows.count - 1 : 0)
+        }
+        // Scrolled only a little at the end: never leave the selection
+        // where it was.
+        if current == [target] { target = down ? rows.count - 1 : 0 }
+        applyingSelection = true
+        setSelectedIndexes([target])
+        applyingSelection = false
+        scrollTo(index: target)
+        viewSelectionChanged()
+    }
+
+    private func distanceSquared(_ frame: NSRect?, _ point: NSPoint) -> CGFloat {
+        guard let frame else { return .greatestFiniteMagnitude }
+        let dx = frame.midX - point.x, dy = frame.midY - point.y
+        return dx * dx + dy * dy
+    }
+
     /// Context-menu actions apply to the selection; a right-click outside
     /// it selects the clicked row first, as in Finder.
     func selectClickedRow() {
@@ -347,7 +403,8 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
 /// Keys of the picture list, as in Finder: Space toggles Quick Look, ⌘↓
 /// opens, ⌫/⌘⌫/⌦ delete; Home/End and ⌥↑/⌥↓ jump to the first or last
 /// picture (with ⇧ extending the selection); Page Down/Up and ⌃F/⌃B
-/// scroll one page. Returns whether the key was handled.
+/// scroll one page and move the selection along. Returns whether the key
+/// was handled.
 @MainActor
 func handlePictureListKey(_ event: NSEvent, quickLook: QuickLookController,
                           open: () -> Void, delete: () -> Void,
