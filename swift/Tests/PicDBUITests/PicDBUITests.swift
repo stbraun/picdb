@@ -70,6 +70,18 @@ typealias Tag = PicDBCore.Tag
         #expect(folding.setting([2], open: true, reduced: true).isOpen(2, reduced: true))
     }
 
+    /// One click on a triangle reports the entry and the children
+    /// NSOutlineView reopens with it; each change keeps the earlier ones.
+    @MainActor @Test func foldingChangesOfOneClickAccumulate() async {
+        final class Box { var value = OutlineFolding(folded: [1, 2]) }
+        let box = Box()
+        let binding = Binding(get: { box.value }, set: { box.value = $0 })
+        binding.set([1], open: true, reduced: true)
+        binding.set([2], open: true, reduced: true)
+        for _ in 0..<10 where !box.value.folded.isEmpty { await Task.yield() }
+        #expect(box.value.isOpen(1, reduced: true) && box.value.isOpen(2, reduced: true))
+    }
+
     @Test func pathOfEntry() {
         let byID = Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0) })
         #expect(hierarchyPath(of: tags[1], in: byID) == "nature / landscape")

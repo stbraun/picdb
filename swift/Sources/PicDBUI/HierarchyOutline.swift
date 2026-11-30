@@ -185,7 +185,9 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
                 if !outline.isItemExpanded(item) { outline.expandItem(item) }
                 applyFolding(item.children)
             } else if outline.isItemExpanded(item) {
-                outline.collapseItem(item)
+                // With the children: NSOutlineView would reopen them with
+                // the entry, although they are folded here.
+                outline.collapseItem(item, collapseChildren: true)
             }
         }
     }

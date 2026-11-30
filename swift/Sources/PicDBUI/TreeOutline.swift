@@ -39,12 +39,16 @@ struct OutlineFolding: Equatable {
 
 extension Binding where Value == OutlineFolding {
     /// Unfold or fold `ids` on the next main-loop turn, if that changes
-    /// anything.
+    /// anything. The change is applied to the state of that turn, not
+    /// computed now: one click can report several entries (unfolding an
+    /// entry also reopens its unfolded children), and precomputed states
+    /// would overwrite each other, so the clicked entry closed again.
     @MainActor func set(_ ids: Set<Int>, open: Bool, reduced: Bool) {
-        let new = wrappedValue.setting(ids, open: open, reduced: reduced)
-        guard new != wrappedValue else { return }
         let binding = self
-        Task { @MainActor in binding.wrappedValue = new }
+        Task { @MainActor in
+            let new = binding.wrappedValue.setting(ids, open: open, reduced: reduced)
+            if new != binding.wrappedValue { binding.wrappedValue = new }
+        }
     }
 
     /// Forget what was folded in a reduced tree, e.g. for a new search.
