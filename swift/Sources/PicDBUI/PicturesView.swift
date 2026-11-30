@@ -49,6 +49,7 @@ public struct PicturesView: View {
         .toolbar { toolbar }
         .focusedSceneValue(\.picturesCommands, isActive ? commands : nil)
         .task(id: model.selection) { await model.selectionChanged() }
+        .onChange(of: model.filteredLoads) { focusList() }
         .task { await runAutomation() }
         .confirmationDialog(deleteTitle, isPresented: $confirmingDelete) {
             Button("Delete from Database", role: .destructive) {
@@ -85,7 +86,14 @@ public struct PicturesView: View {
             importPictures: { showingImport = true },
             delete: { if !model.selection.isEmpty { confirmingDelete = true } },
             quickLook: { listHandle.view?.showQuickLook() },
-            listMode: $listMode)
+            listMode: $listMode,
+            focusList: focusList)
+    }
+
+    /// Keyboard focus to the table or thumbnails. Waits for the current
+    /// SwiftUI update, so the list already shows the latest pictures.
+    private func focusList() {
+        Task { @MainActor in listHandle.coordinator?.focus() }
     }
 
     /// Table or thumbnails; both share selection, menu and keys.

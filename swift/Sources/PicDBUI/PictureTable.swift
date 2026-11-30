@@ -58,6 +58,7 @@ public struct PictureTable: NSViewRepresentable {
         table.page = { [weak coordinator] in coordinator?.page(down: $0) }
         coordinator.table = table
         handle.view = table
+        handle.coordinator = coordinator
 
         let scroll = NSScrollView()
         scroll.documentView = table
@@ -71,6 +72,7 @@ public struct PictureTable: NSViewRepresentable {
         coordinator.selection = $selection
         coordinator.actions = actions
         handle.view = coordinator.table
+        handle.coordinator = coordinator
         coordinator.update(pictures: pictures, selection: selection)
     }
 

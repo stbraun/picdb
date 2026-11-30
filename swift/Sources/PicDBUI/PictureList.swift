@@ -44,6 +44,7 @@ public struct PictureListActions {
 /// thumbnails.
 @MainActor final class PictureListHandle {
     weak var view: (any PictureListView)?
+    weak var coordinator: PictureListCoordinator?
     /// The table's column sort; the thumbnails use the same order.
     var sortDescriptors: [NSSortDescriptor] = []
     init() {}
@@ -198,6 +199,19 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
             return rows.indices.contains(clicked) ? [rows[clicked]] : []
         }
         return selected.compactMap { rows.indices.contains($0) ? rows[$0] : nil }
+    }
+
+    /// Go to Picture List (⌥⌘F), and after Load Pictures: keyboard focus
+    /// to the list; without a selection the first picture (top left in the
+    /// thumbnails) is selected, else the selection is scrolled into view.
+    func focus() {
+        guard let view = listView else { return }
+        view.window?.makeFirstResponder(view)
+        if let first = selectedIndexes.first {
+            scrollTo(index: first)
+        } else if !rows.isEmpty {
+            jump(toEnd: false, extending: false)
+        }
     }
 
     /// Home/End (⌥↑/⌥↓): select the first or last picture and scroll to

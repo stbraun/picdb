@@ -60,6 +60,7 @@ public struct PictureGrid: NSViewRepresentable {
         grid.menuOpening = { [weak coordinator] in coordinator?.markMenuTarget() }
         coordinator.grid = grid
         handle.view = grid
+        handle.coordinator = coordinator
 
         let scroll = NSScrollView()
         scroll.documentView = grid
@@ -72,6 +73,7 @@ public struct PictureGrid: NSViewRepresentable {
         coordinator.selection = $selection
         coordinator.actions = actions
         handle.view = coordinator.grid
+        handle.coordinator = coordinator
         if coordinator.thumbnailSize != thumbnailSize, let grid = coordinator.grid {
             coordinator.thumbnailSize = thumbnailSize
             (grid.collectionViewLayout as? NSCollectionViewFlowLayout)?.itemSize =

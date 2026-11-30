@@ -64,6 +64,9 @@ public final class PicturesModel {
     public private(set) var pictures: [PictureRecord] = []
     public private(set) var listing: Listing = .empty
     public private(set) var isLoading = false
+    /// Counts finished Load Pictures runs, so the view can move the focus
+    /// to the list afterwards.
+    public private(set) var filteredLoads = 0
     public private(set) var activity: Activity?
     public var notice: Notice?
     public var selection: Set<Int> = []
@@ -379,6 +382,7 @@ public final class PicturesModel {
                 self.listing = listing
                 selection = selection.intersection(result.map(\.id))
                 if result.isEmpty { notice = whenEmpty }
+                if listing == .filtered { filteredLoads += 1 }
             }
             if !Task.isCancelled {
                 isLoading = false

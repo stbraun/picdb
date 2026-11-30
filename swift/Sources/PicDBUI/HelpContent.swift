@@ -61,7 +61,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Path** and **Description** are SQL LIKE patterns: `%` matches any text, `_` a single character. `%/2024/%` finds every path containing */2024/*. A picture without a description counts as having an empty one.",
                 "**Max. records** limits how many pictures are loaded.",
                 "Click a tag or group in the filter to cycle it: **required** (the picture must have it) → **excluded** (pictures with it, or with an entry below it, are left out) → not used. The heading shows how many are required and excluded.",
-                "**Load Pictures** (⌘L, or Return in a filter field) shows the matching pictures. **Reset** (⌘R) restores the default filter and empties the list. **Edit Filter** (⌘F) jumps to the Path field.",
+                "**Load Pictures** (⌘L, or Return in a filter field) shows the matching pictures and moves the keyboard focus to the list, selecting the first picture if none is selected. **Reset** (⌘R) restores the default filter and empties the list. **Edit Filter** (⌘F) jumps to the Path field.",
             ]),
             HelpSection("Find", [
                 "The **Find** menu in the toolbar and the **Pictures** menu offer searches over the whole database:",
@@ -73,6 +73,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("The list", [
                 "The list shows the pictures as a **table** or as **thumbnails**: switch with the buttons above the list or with **View › Pictures as Table** (⌥⌘1) and **Pictures as Thumbnails** (⌥⌘2). The slider next to the buttons sets the thumbnail size.",
+                "**Go to Picture List** (⌥⌘F) moves the keyboard focus to the list; without a selection it selects the first picture (the top-left thumbnail).",
                 "**Home** and **End** (or ⌥↑ and ⌥↓; fn← and fn→ on laptops) jump to the first and last picture; with ⇧ they extend the selection to there. **Page Down** and **Page Up** (or ⌃F and ⌃B; fn↓ and fn↑ on laptops) scroll one page; the selection moves along and keeps its place on screen.",
                 "Click a column header to sort; the thumbnails use the same order. Select several pictures with ⌘-click or ⇧-click, or drag a frame around thumbnails. Selection, context menu, Quick Look and keys work the same in both views.",
                 "A thumbnail with a warning sign belongs to a missing file; a globe marks a web address.",
@@ -192,6 +193,7 @@ enum HelpContent {
         ShortcutGroup(title: "Window", entries: [
             Shortcut(keys: "⌘1  ⌘2  ⌘3", action: "Pictures, Groups, Tags tab"),
             Shortcut(keys: "⌘F", action: "Edit the filter or search field"),
+            Shortcut(keys: "⌥⌘F", action: "Go to the picture list (selects the first picture)"),
             Shortcut(keys: "⌥⌘1  ⌥⌘2", action: "Pictures as table, as thumbnails"),
             Shortcut(keys: "⌘,", action: "Settings"),
             Shortcut(keys: "⌘?", action: "PicDB Help"),

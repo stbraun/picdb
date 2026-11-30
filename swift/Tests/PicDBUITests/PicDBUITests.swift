@@ -203,7 +203,7 @@ typealias Tag = PicDBCore.Tag
 
     @Test func shortcutTableListsTheMenuShortcuts() {
         let keys = HelpContent.shortcuts.flatMap(\.entries).map(\.keys).joined(separator: " ")
-        for shortcut in ["⌘1", "⌘F", "⌥⌘1", "⌥⌘2", "⌘L", "⌘R", "⇧⌘M", "⇧⌘H", "⇧⌘D", "⇧⌘U", "⌘I", "⌘O", "⌘Y",
+        for shortcut in ["⌘1", "⌘F", "⌥⌘F", "⌥⌘1", "⌥⌘2", "⌘L", "⌘R", "⇧⌘M", "⇧⌘H", "⇧⌘D", "⇧⌘U", "⌘I", "⌘O", "⌘Y",
                          "⇧⌘R", "⌥⌘C", "⌘N", "⇧⌘N", "⌘,", "⌘?"] {
             #expect(keys.contains(shortcut), "\(shortcut) missing from the shortcut table")
         }

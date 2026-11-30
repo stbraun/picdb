@@ -11,6 +11,7 @@ struct PicturesCommandContext {
     let delete: () -> Void
     let quickLook: () -> Void
     let listMode: Binding<PictureListMode>
+    let focusList: () -> Void
 }
 
 /// What the tags or groups tab offers to the menu bar.
@@ -60,6 +61,9 @@ public struct PicDBCommands: Commands {
             }
             .keyboardShortcut("f")
             .disabled(pictures == nil && hierarchy == nil)
+            Button("Go to Picture List") { pictures?.focusList() }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(pictures == nil)
             Divider()
             listModeButton(.table, key: "1")
             listModeButton(.thumbnails, key: "2")

@@ -22,7 +22,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     description) or as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both
     share order, selection, context menu and keys. Double-click opens a
     picture; Home/End (⌥↑/⌥↓) jump to the first or last picture, Page
-    Down/Up (⌃F/⌃B) scroll one page, moving the selection along. The context menu has Open, Open With
+    Down/Up (⌃F/⌃B) scroll one page, moving the selection along.
+    **Go to Picture List** (⌥⌘F) and Load Pictures move the keyboard
+    focus to the list, selecting the first picture if none is selected. The context menu has Open, Open With
     (registered apps, default first), Quick Look (also Space), Reveal in
     Finder, Copy Path, Recalculate Hash and Delete.
   - **Editor**, for one picture: identifier, path, description, and
