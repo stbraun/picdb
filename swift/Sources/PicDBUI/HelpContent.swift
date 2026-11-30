@@ -119,7 +119,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .tagsAndGroups: [
             HelpSection("Creating and editing", [
                 "**New** (⌘N) creates a top-level entry, **New Below Selection** (⇧⌘N) a child of the selected one. Identifiers must be unique among siblings only: *2024* can exist below several parents.",
-                "Select an entry to edit its identifier and description. The details show its full path, how many pictures have it, and sample pictures.",
+                "Select an entry to edit its identifier and description. The details show its full path, how many pictures have it, and sample pictures, as a table or as thumbnails (switch with the buttons above them; the Tags and Groups tabs share the choice, independent of the Pictures tab). They have the same context menu and keys as the picture list.",
                 "For a group, you can also assign tags; they are saved at once.",
             ]),
             HelpSection("Moving", [

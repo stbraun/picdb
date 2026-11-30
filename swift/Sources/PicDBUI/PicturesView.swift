@@ -141,29 +141,7 @@ public struct PicturesView: View {
             if model.isLoading { ProgressView().controlSize(.small) }
             Spacer()
             Text(countText).foregroundStyle(.secondary).monospacedDigit()
-            if listMode == .thumbnails {
-                Slider(value: $thumbnailSize, in: 64...256) {
-                    Text("Thumbnail size")
-                } minimumValueLabel: {
-                    Image(systemName: "photo").imageScale(.small)
-                } maximumValueLabel: {
-                    Image(systemName: "photo").imageScale(.large)
-                }
-                .labelsHidden()
-                .controlSize(.small)
-                .frame(width: 120)
-                .help("Thumbnail size")
-            }
-            Picker("View", selection: $listMode) {
-                ForEach(PictureListMode.allCases, id: \.self) { mode in
-                    Image(systemName: mode.symbol)
-                        .help("Show as \(mode.title.lowercased())")
-                        .tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            PictureListModeControls(mode: $listMode, thumbnailSize: $thumbnailSize)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

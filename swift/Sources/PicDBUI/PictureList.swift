@@ -27,6 +27,41 @@ public enum PictureListMode: String, CaseIterable, Sendable {
     }
 }
 
+/// Table/thumbnails switch, with the thumbnail size slider while thumbnails
+/// show. Above the picture list and the tag and group pictures.
+struct PictureListModeControls: View {
+    @Binding var mode: PictureListMode
+    @Binding var thumbnailSize: Double
+
+    var body: some View {
+        HStack {
+            if mode == .thumbnails {
+                Slider(value: $thumbnailSize, in: 64...256) {
+                    Text("Thumbnail size")
+                } minimumValueLabel: {
+                    Image(systemName: "photo").imageScale(.small)
+                } maximumValueLabel: {
+                    Image(systemName: "photo").imageScale(.large)
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 120)
+                .help("Thumbnail size")
+            }
+            Picker("View", selection: $mode) {
+                ForEach(PictureListMode.allCases, id: \.self) { mode in
+                    Image(systemName: mode.symbol)
+                        .help("Show as \(mode.title.lowercased())")
+                        .tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+}
+
 /// Optional context-menu actions on the selection.
 public struct PictureListActions {
     public var delete: (@MainActor () -> Void)?

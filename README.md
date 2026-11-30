@@ -49,6 +49,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     deleted.
   - Move an entry by dragging it onto another one, after a confirmation.
   - A group's tags are edited in its editor.
+  - The details show an entry's path, picture count and first pictures,
+    as a table or as thumbnails.
 - **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘3 for
   the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
   Find functions, ⌘I to import, ⌘N for a new tag or group, ⌫ to delete.

@@ -541,22 +541,42 @@ struct GroupDetail: View {
     }
 }
 
-/// The first pictures of a tag or group, with a note when there are more.
+/// The first pictures of a tag or group, with a note when there are more,
+/// as a table or as thumbnails. The Tags and Groups tabs share the choice,
+/// independent of the Pictures tab.
 struct PictureSample: View {
     let pictures: [PictureRecord]
     let total: Int?
     @Binding var selection: Set<Int>
+    @AppStorage("samplePictureListMode") private var listMode = PictureListMode.table
+    @AppStorage("sampleThumbnailSize") private var thumbnailSize = 96.0
+    @State private var handle = PictureListHandle()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let total, total > pictures.count {
-                Text("First \(pictures.count) of \(total) pictures by path")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
+            HStack {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                PictureListModeControls(mode: $listMode, thumbnailSize: $thumbnailSize)
+                    .controlSize(.small)
             }
-            PictureTable(pictures: pictures, selection: $selection)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            switch listMode {
+            case .table:
+                PictureTable(pictures: pictures, selection: $selection, handle: handle)
+            case .thumbnails:
+                PictureGrid(pictures: pictures, selection: $selection, handle: handle,
+                            thumbnailSize: thumbnailSize)
+            }
         }
         .frame(minHeight: 160)
+    }
+
+    private var note: String {
+        if let total, total > pictures.count {
+            return "First \(pictures.count) of \(total) pictures by path"
+        }
+        return "\(pictures.count) picture\(pictures.count == 1 ? "" : "s")"
     }
 }
 
