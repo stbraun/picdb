@@ -14,8 +14,9 @@ user-invocable: true
   - sets the version and raises the build number
   - commits and tags `vX.Y.Z` (releases before 2.2.0: `swift-vX.Y.Z`)
   - refuses a dirty working tree
-- Push the tag with the branch when publishing:
-  `git push github master --tags`.
+- Push the branch and only the new tag when publishing:
+  `git push github master "vX.Y.Z"`. Not `--tags`: it would also push old
+  local tags that are not on GitHub.
 
 ## Packaging
 - `make app` runs `swift/Scripts/build_app.sh`:
@@ -75,5 +76,5 @@ user-invocable: true
 3. `make bump ...`
 4. `make install`; start it once and check the version in the status bar
    and the start line in `~/.picdb/picdb_swift.log`.
-5. Push branch and tag.
+5. Push branch and the new tag (`git push github master "vX.Y.Z"`).
 6. GitHub release with notes and `PicDB-X.Y.Z.zip` (see above).
