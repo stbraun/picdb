@@ -54,13 +54,18 @@ user-invocable: true
 - **Models:** they use value equality, so changed data reaches the views.
   Don't add id-only `==` to them.
 - **Hierarchies:** build them with `TreeNode.forest`, and filter with
-  `TreeNode.filter(matching:)`, `filter(where:)` or `filter(keeping:)`.
+  `TreeNode.filter(matching:)`, `filter(where:)` (keeps the matches'
+  subtrees) or `filter(keeping:)` (only the given entries and their
+  ancestors, e.g. "assigned only").
 - **Checkboxes:** `AssignmentSelection` mirrors `Hierarchy.changed`.
   Checking adds the ancestors, unchecking removes the subtree, and a mixed
   state shows an entry only some of several owners have.
 - **`NSTableView`/`NSOutlineView` wrappers:** never change the table from
   inside its delegate callbacks. Defer selection, folding and re-sort writes
-  to the next main-loop turn. Don't use SwiftUI `List` for trees: inserting
+  to the next main-loop turn, and apply them to the state of that turn, not
+  a precomputed one: unfolding an entry also reports the children
+  NSOutlineView reopens, and precomputed writes would overwrite each other.
+  Don't use SwiftUI `List` for trees: inserting
   rows makes AppKit log "reentrant operation in its NSTableView delegate".
 - **Hosted rows:** `NSTableView` only passes clicks to cell views that accept
   them; `RowHostingView.takesClicks` lets checkbox rows get them, while
