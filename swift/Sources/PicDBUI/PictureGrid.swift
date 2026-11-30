@@ -53,6 +53,9 @@ public struct PictureGrid: NSViewRepresentable {
         grid.quickLook.urls = { [weak coordinator] in coordinator?.quickLookURLs ?? [] }
         grid.openSelection = { [weak coordinator] in coordinator?.openClicked() }
         grid.deleteSelection = { [weak coordinator] in coordinator?.deleteSelection() }
+        grid.jump = { [weak coordinator] in
+            coordinator?.jump(toEnd: $0, extending: $1)
+        }
         grid.menuOpening = { [weak coordinator] in coordinator?.markMenuTarget() }
         coordinator.grid = grid
         handle.view = grid
@@ -151,6 +154,8 @@ public struct PictureGrid: NSViewRepresentable {
 final class PictureGridView: NSCollectionView, PictureListView {
     var openSelection: () -> Void = {}
     var deleteSelection: () -> Void = {}
+    /// Home/End: to the first (false) or last (true) picture; extending.
+    var jump: (Bool, Bool) -> Void = { _, _ in }
     var menuOpening: () -> Void = {}
     let quickLook = QuickLookController()
     /// The item the last context menu was opened on, or -1 (NSTableView's
@@ -187,7 +192,7 @@ final class PictureGridView: NSCollectionView, PictureListView {
     override func keyDown(with event: NSEvent) {
         clickedIndex = -1
         if !handlePictureListKey(event, quickLook: quickLook, open: openSelection,
-                                 delete: deleteSelection) {
+                                 delete: deleteSelection, jump: jump) {
             super.keyDown(with: event)
         }
     }

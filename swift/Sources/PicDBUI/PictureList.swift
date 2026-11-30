@@ -177,6 +177,23 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
         return selected.compactMap { rows.indices.contains($0) ? rows[$0] : nil }
     }
 
+    /// Home/End (⌥↑/⌥↓): select the first or last picture and scroll to
+    /// it; with ⇧, extend the selection to there.
+    func jump(toEnd: Bool, extending: Bool) {
+        guard !rows.isEmpty else { return NSSound.beep() }
+        let target = toEnd ? rows.count - 1 : 0
+        var indexes: IndexSet = [target]
+        let current = selectedIndexes
+        if extending, let anchor = toEnd ? current.first : current.last {
+            indexes = IndexSet(integersIn: min(anchor, target)...max(anchor, target))
+        }
+        applyingSelection = true
+        setSelectedIndexes(indexes)
+        applyingSelection = false
+        scrollTo(index: target)
+        viewSelectionChanged()
+    }
+
     /// Context-menu actions apply to the selection; a right-click outside
     /// it selects the clicked row first, as in Finder.
     func selectClickedRow() {
@@ -312,12 +329,19 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
 }
 
 /// Keys of the picture list, as in Finder: Space toggles Quick Look, ⌘↓
-/// opens, ⌫/⌘⌫/⌦ delete. Returns whether the key was handled.
+/// opens, ⌫/⌘⌫/⌦ delete; Home/End and ⌥↑/⌥↓ jump to the first or last
+/// picture (with ⇧ extending the selection). Returns whether the key was
+/// handled.
 @MainActor
 func handlePictureListKey(_ event: NSEvent, quickLook: QuickLookController,
-                          open: () -> Void, delete: () -> Void) -> Bool {
+                          open: () -> Void, delete: () -> Void,
+                          jump: (_ toEnd: Bool, _ extending: Bool) -> Void) -> Bool {
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
     switch (event.specialKey, modifiers) {
+    case (.home?, []), (.home?, .shift), (.upArrow?, .option), (.upArrow?, [.option, .shift]):
+        jump(false, modifiers.contains(.shift))
+    case (.end?, []), (.end?, .shift), (.downArrow?, .option), (.downArrow?, [.option, .shift]):
+        jump(true, modifiers.contains(.shift))
     case (nil, []) where event.charactersIgnoringModifiers == " ":
         quickLook.toggle()
     case (.downArrow?, .command):
@@ -387,7 +411,7 @@ final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSou
     /// Arrow keys in the panel move the list selection, as in Finder.
     func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
         guard event.type == .keyDown, let key = event.specialKey,
-              [.upArrow, .downArrow, .leftArrow, .rightArrow].contains(key),
+              [.upArrow, .downArrow, .leftArrow, .rightArrow, .home, .end].contains(key),
               let owner else { return false }
         owner.keyDown(with: event)
         return true
