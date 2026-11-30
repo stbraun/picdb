@@ -34,7 +34,8 @@ Key modules and responsibilities
   `TreeOutline.swift`) because SwiftUI `List` logs AppKit reentrancy
   warnings when rows are inserted; menu-bar commands and shortcuts
   (`Commands.swift`, fed by the active tab through focused scene values);
-  `SettingsView`, `HelpView`
+  `SettingsView`, `HelpView`, `AboutPanel` (About box: copyright in
+  `PicDBVersion.copyright`, repeated in `swift/Packaging/Info.plist`)
 - `swift/Sources/PicDB/`: the app (scenes: main window, Settings, Help;
   options, logging setup)
 - Help window (Help > PicDB Help, ⌘?): text in

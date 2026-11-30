@@ -8,6 +8,10 @@ public enum PicDBVersion {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
+    /// Shown in the About box; Packaging/Info.plist repeats it for Finder
+    /// (`AboutPanelTests` keeps both in step with LICENSE.txt).
+    public static let copyright = "Copyright © 2014–2026 Stefan Braun"
+
     /// Build number, or nil when run unbundled.
     public static var build: String? {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String

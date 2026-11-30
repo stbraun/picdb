@@ -278,3 +278,31 @@ typealias Tag = PicDBCore.Tag
         #expect(isVisible(0))
     }
 }
+
+@MainActor @Suite struct AboutPanelTests {
+    private let root = URL(fileURLWithPath: #filePath)  // swift/Tests/PicDBUITests/…
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent()
+
+    @Test func copyrightMatchesInfoPlistAndLicense() throws {
+        let plist = try #require(NSDictionary(
+            contentsOf: root.appendingPathComponent("Packaging/Info.plist")))
+        #expect(plist["NSHumanReadableCopyright"] as? String == PicDBVersion.copyright)
+        let license = try String(contentsOf: root.deletingLastPathComponent()
+            .appendingPathComponent("LICENSE.txt"), encoding: .utf8)
+        let lastYear = try #require(license.split(separator: "\n").first?
+            .split(whereSeparator: { !$0.isNumber }).last)
+        #expect(PicDBVersion.copyright.contains("–\(lastYear) "))
+        #expect(license.contains("Stefan Braun") && PicDBVersion.copyright.hasSuffix("Stefan Braun"))
+    }
+
+    @Test func panelShowsVersionCopyrightAndRepository() {
+        let options = AboutPanel.options
+        #expect(options[.applicationName] as? String == "PicDB")
+        #expect(options[.init(rawValue: "Copyright")] as? String == PicDBVersion.copyright)
+        let credits = AboutPanel.credits
+        #expect(credits.string.contains("MIT License"))
+        let link = credits.attribute(.link, at: credits.length - 1, effectiveRange: nil)
+        #expect(link as? URL == AboutPanel.repository)
+    }
+}

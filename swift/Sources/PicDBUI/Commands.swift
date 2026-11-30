@@ -38,6 +38,10 @@ public struct PicDBCommands: Commands {
     public init() {}
 
     public var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About PicDB") { AboutPanel.show() }
+        }
+
         // A single window: File > New creates tags and groups instead.
         CommandGroup(replacing: .newItem) {
             Button("New \(hierarchy?.noun.capitalized ?? "Entry")") { hierarchy?.newTopLevel() }
