@@ -18,8 +18,10 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     matches its stored SHA-256), duplicates (same SHA-256) and pictures
     without tags, with a progress bar and Cancel, and says so when nothing
     is found.
-  - **List** with sortable columns (identifier, path, description).
-    Double-click opens a picture. The context menu has Open, Open With
+  - **List** as a table with sortable columns (identifier, path,
+    description) or as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both
+    share order, selection, context menu and keys. Double-click opens a
+    picture. The context menu has Open, Open With
     (registered apps, default first), Quick Look (also Space), Reveal in
     Finder, Copy Path, Recalculate Hash and Delete.
   - **Editor**, for one picture: identifier, path, description, and

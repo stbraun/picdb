@@ -1,0 +1,395 @@
+// Shared behaviour of the two picture list views, the table
+// (PictureTable.swift) and the thumbnails (PictureGrid.swift): selection
+// synchronised with the model, sort order, context menu, Quick Look and keys.
+// Both views offer the same functions; only the presentation differs.
+
+import AppKit
+import PicDBCore
+import Quartz
+import SwiftUI
+
+/// How the picture list is shown.
+public enum PictureListMode: String, CaseIterable, Sendable {
+    case table, thumbnails
+
+    var title: String {
+        switch self {
+        case .table: "Table"
+        case .thumbnails: "Thumbnails"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .table: "list.bullet"
+        case .thumbnails: "square.grid.2x2"
+        }
+    }
+}
+
+/// Optional context-menu actions on the selection.
+public struct PictureListActions {
+    public var delete: (@MainActor () -> Void)?
+    public var recalculateHash: (@MainActor () -> Void)?
+
+    public init(delete: (@MainActor () -> Void)? = nil,
+                recalculateHash: (@MainActor () -> Void)? = nil) {
+        self.delete = delete
+        self.recalculateHash = recalculateHash
+    }
+}
+
+/// Lets the owner reach the current list view (Quick Look from the menu
+/// bar) and keeps the sort order when switching between table and
+/// thumbnails.
+@MainActor final class PictureListHandle {
+    weak var view: (any PictureListView)?
+    /// The table's column sort; the thumbnails use the same order.
+    var sortDescriptors: [NSSortDescriptor] = []
+    init() {}
+}
+
+/// An AppKit view showing the picture list.
+@MainActor protocol PictureListView: NSView {
+    var quickLook: QuickLookController { get }
+}
+
+extension PictureListView {
+    func showQuickLook() { quickLook.show() }
+}
+
+/// Columns of the table; the first sort descriptor's key names one.
+struct PictureListColumn: Sendable {
+    let id: String
+    let title: String
+    let width: CGFloat
+    let value: @Sendable (PictureRecord) -> String
+
+    static let all: [PictureListColumn] = [
+        PictureListColumn(id: "identifier", title: "Identifier", width: 180) { $0.identifier },
+        PictureListColumn(id: "path", title: "Path", width: 420) { $0.path },
+        PictureListColumn(id: "description", title: "Description", width: 220) {
+            $0.description ?? ""
+        },
+    ]
+
+    static func sorted(_ pictures: [PictureRecord],
+                       by descriptors: [NSSortDescriptor]) -> [PictureRecord] {
+        guard let descriptor = descriptors.first, let key = descriptor.key,
+              let column = all.first(where: { $0.id == key })
+        else { return pictures }  // repository order: path, code-point order
+        let sorted = pictures.sorted {
+            column.value($0).localizedStandardCompare(column.value($1)) == .orderedAscending
+        }
+        return descriptor.ascending ? sorted : sorted.reversed()
+    }
+}
+
+/// Coordinator logic common to table and thumbnails. Subclasses connect it
+/// to their view through the hooks at the top.
+@MainActor
+public class PictureListCoordinator: NSObject, NSMenuDelegate {
+    var selection: Binding<Set<Int>>
+    var actions = PictureListActions()
+    let handle: PictureListHandle
+    private var source: [PictureRecord] = []
+    private(set) var rows: [PictureRecord] = []
+    private var applyingSelection = false
+
+    init(selection: Binding<Set<Int>>, handle: PictureListHandle) {
+        self.selection = selection
+        self.handle = handle
+    }
+
+    // MARK: Hooks for the view
+
+    var listView: (any PictureListView)? { nil }
+    /// Row indexes selected in the view.
+    var selectedIndexes: IndexSet { [] }
+    /// The row a context menu was opened on, or -1.
+    var clickedIndex: Int { -1 }
+    func reloadView() {}
+    /// Select rows without reporting it back as a user change.
+    func setSelectedIndexes(_ indexes: IndexSet) {}
+    func scrollTo(index: Int) {}
+    /// The context menu closed.
+    func menuClosed() {}
+
+    // MARK: Content and selection
+
+    func update(pictures: [PictureRecord], selection ids: Set<Int>) {
+        // Reload when content changed (value equality covers edits).
+        if pictures != source {
+            source = pictures
+            rows = PictureListColumn.sorted(pictures, by: handle.sortDescriptors)
+            reloadView()
+        }
+        if selectedIDs != ids { select(ids) }
+    }
+
+    /// Re-sort after the sort order changed, keeping the selection.
+    func resort() {
+        let ids = selection.wrappedValue
+        rows = PictureListColumn.sorted(source, by: handle.sortDescriptors)
+        reloadView()
+        select(ids)
+    }
+
+    private var selectedIDs: Set<Int> {
+        Set(selectedIndexes.compactMap { rows.indices.contains($0) ? rows[$0].id : nil })
+    }
+
+    func select(_ ids: Set<Int>) {
+        let indexes = IndexSet(rows.indices.filter { ids.contains(rows[$0].id) })
+        applyingSelection = true
+        setSelectedIndexes(indexes)
+        applyingSelection = false
+        if let first = indexes.first { scrollTo(index: first) }
+    }
+
+    /// The user changed the selection in the view. AppKit forbids changing
+    /// the view from inside its own callbacks, so the model learns about it
+    /// on the next main-loop turn.
+    func viewSelectionChanged() {
+        guard !applyingSelection else { return }
+        let ids = selectedIDs
+        listView?.quickLook.selectionChanged()
+        Task { @MainActor [weak self] in
+            guard let self, ids != selection.wrappedValue else { return }
+            selection.wrappedValue = ids
+        }
+    }
+
+    /// Local files of the selection that exist, in row order.
+    var quickLookURLs: [URL] {
+        PictureActions.existingFiles(selectedIndexes.compactMap {
+            rows.indices.contains($0) ? rows[$0] : nil
+        })
+    }
+
+    /// The clicked row if it is outside the selection, else the selection.
+    var actionPictures: [PictureRecord] {
+        let clicked = clickedIndex
+        let selected = selectedIndexes
+        if clicked >= 0, !selected.contains(clicked) {
+            return rows.indices.contains(clicked) ? [rows[clicked]] : []
+        }
+        return selected.compactMap { rows.indices.contains($0) ? rows[$0] : nil }
+    }
+
+    /// Context-menu actions apply to the selection; a right-click outside
+    /// it selects the clicked row first, as in Finder.
+    func selectClickedRow() {
+        let clicked = clickedIndex
+        guard clicked >= 0, !selectedIndexes.contains(clicked),
+              rows.indices.contains(clicked) else { return }
+        applyingSelection = true
+        setSelectedIndexes([clicked])
+        applyingSelection = false
+        selection.wrappedValue = [rows[clicked].id]
+    }
+
+    // MARK: Context menu
+
+    func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        return menu
+    }
+
+    /// Built when the menu opens, so it reflects the current actions.
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(withTitle: "Open", action: #selector(openClicked), keyEquivalent: "")
+        menu.addItem(openWithItem())
+        menu.addItem(withTitle: "Quick Look", action: #selector(quickLookClicked),
+                     keyEquivalent: "")
+        menu.addItem(withTitle: "Reveal in Finder", action: #selector(revealClicked),
+                     keyEquivalent: "")
+        menu.addItem(withTitle: "Copy Path", action: #selector(copyPathClicked),
+                     keyEquivalent: "")
+        if actions.recalculateHash != nil || actions.delete != nil {
+            menu.addItem(.separator())
+        }
+        if actions.recalculateHash != nil {
+            menu.addItem(withTitle: "Recalculate Hash", action: #selector(hashClicked),
+                         keyEquivalent: "")
+        }
+        if actions.delete != nil {
+            menu.addItem(withTitle: "Delete…", action: #selector(deleteClicked),
+                         keyEquivalent: "")
+        }
+        for item in menu.items where item.submenu == nil { item.target = self }
+    }
+
+    public func menuDidClose(_ menu: NSMenu) { menuClosed() }
+
+    /// "Open With" submenu: default app first, then the other registered
+    /// apps by name, then "Other…". Disabled without existing local files.
+    private func openWithItem() -> NSMenuItem {
+        let item = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
+        let files = PictureActions.existingFiles(actionPictures)
+        guard !files.isEmpty else {
+            item.isEnabled = false
+            return item
+        }
+        let submenu = NSMenu()
+        let (apps, defaultApp) = PictureActions.applications(toOpen: files)
+        let names = Dictionary(grouping: apps, by: PictureActions.appName)
+        for app in apps {
+            var title = PictureActions.appName(app)
+            // Several copies or versions of one app: tell them apart.
+            if names[title, default: []].count > 1,
+               let version = Bundle(url: app)?
+                   .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                title += " (\(version))"
+            }
+            if app == defaultApp { title += " (default)" }
+            let entry = NSMenuItem(title: title, action: #selector(openWithClicked(_:)),
+                                   keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = app
+            let icon = NSWorkspace.shared.icon(forFile: app.path)
+            icon.size = NSSize(width: 16, height: 16)
+            entry.image = icon
+            submenu.addItem(entry)
+            if app == defaultApp, apps.count > 1 { submenu.addItem(.separator()) }
+        }
+        if !apps.isEmpty { submenu.addItem(.separator()) }
+        let other = NSMenuItem(title: "Other…", action: #selector(openWithOtherClicked),
+                               keyEquivalent: "")
+        other.target = self
+        submenu.addItem(other)
+        item.submenu = submenu
+        return item
+    }
+
+    @objc func openWithClicked(_ sender: NSMenuItem) {
+        guard let app = sender.representedObject as? URL else { return }
+        PictureActions.open(actionPictures, with: app)
+    }
+
+    @objc func openWithOtherClicked() {
+        let pictures = actionPictures
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Open"
+        panel.message = "Choose an application to open the selected pictures."
+        if panel.runModal() == .OK, let app = panel.url {
+            PictureActions.open(pictures, with: app)
+        }
+    }
+
+    @objc func quickLookClicked() {
+        selectClickedRow()
+        listView?.showQuickLook()
+    }
+
+    @objc func hashClicked() {
+        selectClickedRow()
+        let action = actions.recalculateHash
+        Task { @MainActor in action?() }
+    }
+
+    /// ⌫ in the list.
+    func deleteSelection() {
+        guard !selectedIndexes.isEmpty, let action = actions.delete
+        else { return NSSound.beep() }
+        Task { @MainActor in action() }
+    }
+
+    @objc func deleteClicked() {
+        selectClickedRow()
+        let action = actions.delete
+        Task { @MainActor in action?() }
+    }
+
+    @objc func openClicked() { PictureActions.open(actionPictures) }
+    @objc func revealClicked() { PictureActions.revealInFinder(actionPictures) }
+    @objc func copyPathClicked() { PictureActions.copyPaths(actionPictures) }
+}
+
+/// Keys of the picture list, as in Finder: Space toggles Quick Look, ⌘↓
+/// opens, ⌫/⌘⌫/⌦ delete. Returns whether the key was handled.
+@MainActor
+func handlePictureListKey(_ event: NSEvent, quickLook: QuickLookController,
+                          open: () -> Void, delete: () -> Void) -> Bool {
+    let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    switch (event.specialKey, modifiers) {
+    case (nil, []) where event.charactersIgnoringModifiers == " ":
+        quickLook.toggle()
+    case (.downArrow?, .command):
+        open()
+    case (.delete?, []), (.delete?, .command), (.deleteForward?, []):
+        delete()
+    default:
+        return false
+    }
+    return true
+}
+
+/// Controls the Quick Look panel for a list view's selected files (context
+/// menu, Space; arrow keys move on while it is open). The view forwards the
+/// panel-control responder methods to it.
+@MainActor
+final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSource,
+    @preconcurrency QLPreviewPanelDelegate {
+    weak var owner: NSView?
+    /// Files to preview, asked when the panel opens or the selection changes.
+    var urls: () -> [URL] = { [] }
+    private var previewURLs: [URL] = []
+
+    private var panelIsOurs: Bool {
+        QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
+            && QLPreviewPanel.shared().dataSource === self
+    }
+
+    func show() {
+        guard !urls().isEmpty else {
+            NSSound.beep()  // nothing local to show (missing or remote files)
+            return
+        }
+        owner?.window?.makeFirstResponder(owner)
+        QLPreviewPanel.shared().makeKeyAndOrderFront(nil)
+    }
+
+    func toggle() {
+        if panelIsOurs { QLPreviewPanel.shared().orderOut(nil) } else { show() }
+    }
+
+    func selectionChanged() {
+        guard panelIsOurs else { return }
+        previewURLs = urls()
+        QLPreviewPanel.shared().reloadData()
+    }
+
+    func begin(_ panel: QLPreviewPanel) {
+        previewURLs = urls()
+        panel.dataSource = self
+        panel.delegate = self
+        panel.reloadData()
+    }
+
+    func end(_ panel: QLPreviewPanel) {
+        panel.dataSource = nil
+        panel.delegate = nil
+        previewURLs = []
+    }
+
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
+
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
+        previewURLs[index] as NSURL
+    }
+
+    /// Arrow keys in the panel move the list selection, as in Finder.
+    func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
+        guard event.type == .keyDown, let key = event.specialKey,
+              [.upArrow, .downArrow, .leftArrow, .rightArrow].contains(key),
+              let owner else { return false }
+        owner.keyDown(with: event)
+        return true
+    }
+}

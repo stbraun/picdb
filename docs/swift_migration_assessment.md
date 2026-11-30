@@ -409,7 +409,9 @@ Notes:
   A file-level `typealias Tag = PicDBCore.Tag` solves it.
 - **No cache statistics** in the status bar, since there are no entity
   caches (§10). Memory is the physical footprint, as in Activity Monitor.
-- **Not yet in P1:** thumbnails in the list, and a cache for previews.
+- **Not yet in P1:** thumbnails in the list (since added: a thumbnail
+  view from `QLThumbnailGenerator` with an in-memory cache), and a cache
+  for previews.
   Previews load on demand at view size; that is fast enough on demo data
   but still needs a check on the real collection.
 

@@ -1,6 +1,6 @@
 // Text of the Help window (Help > PicDB Help, ⌘?). Inline Markdown per
 // paragraph. Keep it in step with the app: menus in Commands.swift, the
-// picture list's context menu in PictureTable.swift.
+// picture list's context menu in PictureList.swift.
 
 import Foundation
 
@@ -72,7 +72,9 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "A progress bar shows while a search runs; **Cancel** (Esc) stops it and keeps the previous list. When a search finds nothing, a message says so.",
             ]),
             HelpSection("The list", [
-                "Click a column header to sort. Select several pictures with ⌘-click or ⇧-click.",
+                "The list shows the pictures as a **table** or as **thumbnails**: switch with the buttons above the list or with **View › Pictures as Table** (⌥⌘1) and **Pictures as Thumbnails** (⌥⌘2). The slider next to the buttons sets the thumbnail size.",
+                "Click a column header to sort; the thumbnails use the same order. Select several pictures with ⌘-click or ⇧-click, or drag a frame around thumbnails. Selection, context menu, Quick Look and keys work the same in both views.",
+                "A thumbnail with a warning sign belongs to a missing file; a globe marks a web address.",
             ]),
         ]
         case .editingPictures: [
@@ -92,10 +94,10 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         ]
         case .files: [
             HelpSection("Context menu", [
-                "Control-click pictures in the list:",
+                "Control-click pictures in the list, in the table or the thumbnails:",
                 "• **Open** (⌘O, ⌘↓, double-click): opens the files in their default apps.",
                 "• **Open With**: lists the apps that can open the files; the default app comes first. **Other…** chooses any app.",
-                "• **Quick Look** (Space, ⌘Y): previews the files; ↑ and ↓ move through the list while the preview is open.",
+                "• **Quick Look** (Space, ⌘Y): previews the files; the arrow keys move through the list while the preview is open.",
                 "• **Reveal in Finder** (⇧⌘R) and **Copy Path** (⌥⌘C).",
                 "• **Recalculate Hash**: reads the files again, e.g. after editing them.",
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
@@ -189,6 +191,7 @@ enum HelpContent {
         ShortcutGroup(title: "Window", entries: [
             Shortcut(keys: "⌘1  ⌘2  ⌘3", action: "Pictures, Groups, Tags tab"),
             Shortcut(keys: "⌘F", action: "Edit the filter or search field"),
+            Shortcut(keys: "⌥⌘1  ⌥⌘2", action: "Pictures as table, as thumbnails"),
             Shortcut(keys: "⌘,", action: "Settings"),
             Shortcut(keys: "⌘?", action: "PicDB Help"),
         ]),

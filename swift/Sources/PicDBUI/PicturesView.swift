@@ -8,7 +8,9 @@ public struct PicturesView: View {
     @State private var model: PicturesModel
     @State private var confirmingDelete = false
     @State private var showingImport = false
-    @State private var tableHandle = PictureTableHandle()
+    @State private var listHandle = PictureListHandle()
+    @AppStorage("pictureListMode") private var listMode = PictureListMode.table
+    @AppStorage("thumbnailSize") private var thumbnailSize = 128.0
     @FocusState private var filterFocused: Bool
     let app: AppModel
     let automation: [String]
@@ -28,8 +30,7 @@ public struct PicturesView: View {
                 .frame(minWidth: 260, idealWidth: 300, maxWidth: 420)
             VStack(spacing: 0) {
                 listHeader
-                PictureTable(pictures: model.pictures, selection: $model.selection,
-                             actions: tableActions, handle: tableHandle)
+                pictureList
                     .overlay {
                         if let activity = model.activity {
                             ActivityOverlay(activity: activity) { model.cancelSearch() }
@@ -83,17 +84,34 @@ public struct PicturesView: View {
             focusFilter: { filterFocused = true },
             importPictures: { showingImport = true },
             delete: { if !model.selection.isEmpty { confirmingDelete = true } },
-            quickLook: { tableHandle.table?.showQuickLook() })
+            quickLook: { listHandle.view?.showQuickLook() },
+            listMode: $listMode)
     }
 
-    private var tableActions: PictureTableActions {
-        PictureTableActions(
+    /// Table or thumbnails; both share selection, menu and keys.
+    @ViewBuilder
+    private var pictureList: some View {
+        switch listMode {
+        case .table:
+            PictureTable(pictures: model.pictures, selection: $model.selection,
+                         actions: listActions, handle: listHandle)
+        case .thumbnails:
+            PictureGrid(pictures: model.pictures, selection: $model.selection,
+                        actions: listActions, handle: listHandle,
+                        thumbnailSize: thumbnailSize)
+        }
+    }
+
+    private var listActions: PictureListActions {
+        PictureListActions(
             delete: { confirmingDelete = true },
             recalculateHash: { Task { await model.recalculateHashes() } })
     }
 
     /// Development-only steps for window snapshots.
     private func runAutomation() async {
+        if automation.contains("thumbnails") { listMode = .thumbnails }
+        if automation.contains("table") { listMode = .table }
         guard automation.contains("load") else { return }
         model.load()
         while model.isLoading { try? await Task.sleep(for: .milliseconds(50)) }
@@ -115,6 +133,29 @@ public struct PicturesView: View {
             if model.isLoading { ProgressView().controlSize(.small) }
             Spacer()
             Text(countText).foregroundStyle(.secondary).monospacedDigit()
+            if listMode == .thumbnails {
+                Slider(value: $thumbnailSize, in: 64...256) {
+                    Text("Thumbnail size")
+                } minimumValueLabel: {
+                    Image(systemName: "photo").imageScale(.small)
+                } maximumValueLabel: {
+                    Image(systemName: "photo").imageScale(.large)
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 120)
+                .help("Thumbnail size")
+            }
+            Picker("View", selection: $listMode) {
+                ForEach(PictureListMode.allCases, id: \.self) { mode in
+                    Image(systemName: mode.symbol)
+                        .help("Show as \(mode.title.lowercased())")
+                        .tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

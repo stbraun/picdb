@@ -25,8 +25,11 @@ Key modules and responsibilities
   loading (`ImageLoading.swift`), log file (`LogFile.swift`)
 - `swift/Sources/PicDBUI/`: SwiftUI views and view models (`AppModel`,
   `PicturesModel`, `EntryFilter`, `AssignmentSelection`); the picture list
-  is an `NSTableView` wrapper (`PictureTable.swift`, with the context menu,
-  Quick Look and Open With); the tag and group trees are an
+  is an `NSTableView` wrapper (`PictureTable.swift`) or a thumbnail grid on
+  `NSCollectionView` (`PictureGrid.swift`, Quick Look thumbnails); both
+  subclass `PictureListCoordinator` (`PictureList.swift`: selection sync,
+  sort order, context menu, Open With, Quick Look, list keys), so new list
+  functions go there; the tag and group trees are an
   `NSOutlineView` wrapper (`HierarchyOutline.swift`, folding state in
   `TreeOutline.swift`) because SwiftUI `List` logs AppKit reentrancy
   warnings when rows are inserted; menu-bar commands and shortcuts

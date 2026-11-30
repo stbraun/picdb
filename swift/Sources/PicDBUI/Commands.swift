@@ -10,6 +10,7 @@ struct PicturesCommandContext {
     let importPictures: () -> Void
     let delete: () -> Void
     let quickLook: () -> Void
+    let listMode: Binding<PictureListMode>
 }
 
 /// What the tags or groups tab offers to the menu bar.
@@ -59,6 +60,9 @@ public struct PicDBCommands: Commands {
             }
             .keyboardShortcut("f")
             .disabled(pictures == nil && hierarchy == nil)
+            Divider()
+            listModeButton(.table, key: "1")
+            listModeButton(.thumbnails, key: "2")
             Divider()
         }
 
@@ -120,6 +124,15 @@ public struct PicDBCommands: Commands {
     private func showHelp(_ topic: HelpTopic) {
         HelpNavigator.shared.topic = topic
         openWindow(id: HelpView.windowID)
+    }
+
+    /// Checked when active, like Finder's "as Icons" / "as List".
+    private func listModeButton(_ mode: PictureListMode, key: KeyEquivalent) -> some View {
+        Toggle("Pictures as \(mode.title)", isOn: Binding(
+            get: { pictures?.listMode.wrappedValue == mode },
+            set: { if $0 { pictures?.listMode.wrappedValue = mode } }))
+            .keyboardShortcut(key, modifiers: [.command, .option])
+            .disabled(pictures == nil)
     }
 
     private func tabButton(_ title: String, _ value: ContentView.Tab,
