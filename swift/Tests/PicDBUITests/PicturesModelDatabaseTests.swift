@@ -291,6 +291,38 @@ import PicDBTestSupport
         #expect(try await repo.persons(inPicture: anna.id).isEmpty)
     }
 
+    @Test func renameAndDeletePerson() async throws {
+        let anna = try await picture(file: "anna")
+        _ = try await repo.scanFaces(of: [(anna.id, anna.path)], detector: Self.detector)
+        let face = try #require(try await repo.faces(forPicture: anna.id).first)
+        let person = try await repo.identifyFace(face.id, as: name("Person"))
+        model.findPerson(person, scan: false)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        model.selection = [anna.id]
+        await model.selectionChanged()
+        model.draft?.description = "unsaved"
+
+        let newName = name("Renamed")
+        try await model.renamePerson(person, to: newName)
+        #expect(model.listedPerson?.identifier == newName)
+        #expect(model.pictures.map(\.personNames) == [[newName]])
+        #expect(model.persons.map(\.identifier) == [newName])
+        #expect(model.draft?.description == "unsaved")
+
+        // Deleting another person leaves the list alone.
+        let second = try await picture(file: "nobody")
+        try await repo.saveFaces([DetectedFace(box: .zero, embedding: [0, 1])],
+                                 ofPicture: second.id, stamp: "x")
+        let secondFace = try #require(try await repo.faces(forPicture: second.id).first)
+        let other = try await repo.identifyFace(secondFace.id, as: name("Other"))
+        try await model.deletePerson(other)
+        #expect(model.pictures.map(\.id) == [anna.id])
+
+        try await model.deletePerson(try #require(model.listedPerson))
+        #expect(model.pictures.isEmpty && model.selection.isEmpty && model.listing == .empty)
+        #expect(try await repo.persons(inPicture: anna.id).isEmpty)
+    }
+
     @Test func personSheetSuggestsKnownPersons() async throws {
         // The sheet decodes the picture, so a real image file is needed.
         func image(_ shade: CGFloat) async throws -> PictureRecord {

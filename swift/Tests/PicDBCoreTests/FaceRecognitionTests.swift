@@ -175,6 +175,41 @@ import PicDBTestSupport
         }
     }
 
+    @Test func renameAndDeletePersons() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0,0,0")
+            let b = try await picture(repo, "0,1,0,0,0,0")
+            _ = try await scan(repo, [a, b])
+            let face = try await repo.faces(forPicture: a.id)[0]
+            let other = try await repo.faces(forPicture: b.id)[0]
+            let anna = try await repo.identifyFace(face.id, as: db.name("Anna"))
+            let bob = try await repo.identifyFace(other.id, as: db.name("Bob"))
+            try await repo.rejectPerson(anna.id, faceIDs: [other.id], identifiedIn: [])
+
+            let name = db.name("Anne")
+            #expect(try await repo.renamePerson(anna.id, to: " \(name) ").identifier == name)
+            #expect(try await repo.persons(inPicture: a.id).map(\.identifier) == [name])
+            #expect(try await repo.pictures(ids: [a.id])[0].personNames == [name])
+            // Own name in another case is fine, somebody else's is not.
+            _ = try await repo.renamePerson(anna.id, to: name.replacingOccurrences(of: "Anne", with: "ANNE"))
+            for taken in [bob.identifier, bob.identifier.replacingOccurrences(of: "Bob", with: "BOB")] {
+                await #expect(throws: PicDBError.duplicate(bob.identifier)) {
+                    try await repo.renamePerson(anna.id, to: taken)
+                }
+            }
+            await #expect(throws: PicDBError.self) { try await repo.renamePerson(anna.id, to: " ") }
+
+            try await repo.deletePerson(anna.id)
+            #expect(try await repo.faces(forPicture: a.id).map(\.personID) == [nil])
+            #expect(try await repo.rejections(forPicture: b.id).isEmpty)
+            #expect(try await repo.persons(inPicture: b.id) == [bob])
+            #expect(try await repo.picture(id: a.id) != nil)
+            await #expect(throws: PicDBError.unknownEntity("The person does not exist any more.")) {
+                try await repo.renamePerson(anna.id, to: db.name("X"))
+            }
+        }
+    }
+
     @Test func changedFileKeepsNames() async throws {
         try await with { [self] repo in
             let a = try await picture(repo, "1,0,0,0")

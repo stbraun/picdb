@@ -441,6 +441,51 @@ extension Repository {
     }
 }
 
+extension Repository {
+    // MARK: Persons
+
+    /// Give a person another name. Names that differ only in case count as
+    /// the same, as in the name fields.
+    ///
+    /// - Throws: `.duplicate` if another person has the name.
+    @discardableResult
+    public func renamePerson(_ personID: Int, to name: String) async throws -> Person {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            throw PicDBError.faceRecognition("Enter the name of the person.")
+        }
+        return try await withPersonTables {
+            try await transaction(duplicate: name) { db in
+                let others = try await db.query(
+                    "SELECT identifier FROM persons WHERE id <> \(personID)", logger: logger)
+                    .collect(String.self)
+                if let other = others.first(where: {
+                    $0.compare(name, options: .caseInsensitive) == .orderedSame
+                }) { throw PicDBError.duplicate(other) }
+                let rows = try await db.query("""
+                    UPDATE persons SET identifier = \(name) WHERE id = \(personID)
+                    RETURNING description
+                    """, logger: logger).collect(String?.self)
+                guard let description = rows.first else {
+                    throw PicDBError.unknownEntity("The person does not exist any more.")
+                }
+                return Person(id: personID, identifier: name, description: description)
+            }
+        }
+    }
+
+    /// Delete a person. The faces stay, without the name; rejections of the
+    /// person go.
+    public func deletePerson(_ personID: Int) async throws {
+        try await withPersonTables {
+            try await transaction { db in
+                _ = try await db.query("DELETE FROM persons WHERE id = \(personID)",
+                                       logger: logger)
+            }
+        }
+    }
+}
+
 /// Embeddings in the database: little-endian 32-bit floats.
 enum Embedding {
     static func encode(_ values: [Float]) -> ByteBuffer {

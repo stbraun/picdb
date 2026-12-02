@@ -1,5 +1,5 @@
 // Find Person by Name: choose a person who was identified before and list
-// the pictures showing them.
+// the pictures showing them. Persons are renamed and deleted here, too.
 
 import PicDBCore
 import SwiftUI
@@ -30,6 +30,7 @@ enum PersonSearch {
 
 struct PersonByNameSheet: View {
     let app: AppModel
+    let model: PicturesModel
     /// Look for the person; the flag tells whether to scan pictures first.
     let find: (Person, _ scan: Bool) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -38,6 +39,11 @@ struct PersonByNameSheet: View {
     @State private var errorMessage: String?
     @State private var query = ""
     @State private var selection: Int?
+    @State private var renamed: Person?
+    @State private var newName = ""
+    @State private var doomed: Person?
+    /// A rename or delete failed.
+    @State private var failure: String?
     @AppStorage("scanBeforeNameSearch") private var scan = true
     @FocusState private var nameFocused: Bool
 
@@ -58,6 +64,23 @@ struct PersonByNameSheet: View {
             }
             .frame(height: 220)
             .overlay { placeholder }
+            .contextMenu(forSelectionType: Int.self) { ids in
+                let person = persons?.first { ids.contains($0.id) }
+                Button("Rename…") { startRenaming(person) }
+                    .disabled(person == nil || model.isLoading)
+                Button("Delete…") { doomed = person }
+                    .disabled(person == nil || model.isLoading)
+            }
+            HStack {
+                Button("Rename…") { startRenaming(selected) }
+                Button("Delete…") { doomed = selected }
+            }
+            .disabled(selected == nil || model.isLoading)
+            .help("Change the selected person")
+            if let failure {
+                Text(failure).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle("Search new and changed pictures first", isOn: $scan)
             Text("Without this, only pictures already searched for faces are listed, "
                  + "which is much faster.")
@@ -80,6 +103,51 @@ struct PersonByNameSheet: View {
         .frame(width: 420)
         .task { await load() }
         .onAppear { nameFocused = true }
+        .alert("Rename Person", isPresented: shown($renamed), presenting: renamed) { person in
+            TextField("Name", text: $newName)
+            Button("Rename") {
+                let name = newName
+                change { try await model.renamePerson(person, to: name) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { person in
+            Text("New name for \(person.identifier). It applies to all pictures.")
+        }
+        .confirmationDialog("Delete \(doomed?.identifier ?? "")?", isPresented: shown($doomed),
+                            presenting: doomed) { person in
+            Button("Delete", role: .destructive) {
+                change { try await model.deletePerson(person) }
+            }
+        } message: { person in
+            Text("The name is removed from \(pictureCount(person)). "
+                 + "The pictures stay. This cannot be undone.")
+        }
+    }
+
+    /// The selected person, if the search still shows it.
+    private var selected: Person? { matches.first { $0.id == selection } }
+
+    private func pictureCount(_ person: Person) -> String {
+        let count = counts[person.id] ?? 0
+        return "\(count) confirmed picture\(count == 1 ? "" : "s")"
+    }
+
+    private func shown(_ person: Binding<Person?>) -> Binding<Bool> {
+        Binding(get: { person.wrappedValue != nil },
+                set: { if !$0 { person.wrappedValue = nil } })
+    }
+
+    private func startRenaming(_ person: Person?) {
+        newName = person?.identifier ?? ""
+        renamed = person
+    }
+
+    private func change(_ body: @escaping @MainActor () async throws -> Void) {
+        failure = nil
+        Task {
+            do { try await body() } catch { failure = String(describing: error) }
+            await load()
+        }
     }
 
     private var matches: [Person] { PersonSearch.matches(persons ?? [], query: query) }

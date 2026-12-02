@@ -85,7 +85,7 @@ public struct PicturesView: View {
             ImportSheet(model: model)
         }
         .sheet(isPresented: $showingPersonByName) {
-            PersonByNameSheet(app: app) { model.findPerson($0, scan: $1) }
+            PersonByNameSheet(app: app, model: model) { model.findPerson($0, scan: $1) }
         }
         .sheet(item: $personPicture) { picture in
             PersonSheet(picture: picture, app: app) { model.findPerson($0) }

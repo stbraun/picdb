@@ -110,6 +110,10 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Pictures › Find Person by Name…** (⌥⌘P, also in the toolbar's **Find** menu) lists the persons you named before. Type part of a name, choose the person and press **Find Pictures**. No picture needs to be selected.",
                 "Turn off **Search new and changed pictures first** for a quick answer from the pictures already searched for faces.",
             ]),
+            HelpSection("Rename or delete persons", [
+                "Open **Find Person by Name…** (⌥⌘P), select a person and choose **Rename…** or **Delete…** (also in the context menu). Two persons cannot have the same name.",
+                "Deleting a person removes the name from all pictures, after asking; pictures and files stay. If the person's pictures are listed, the list is emptied. Both are disabled while a search runs.",
+            ]),
             HelpSection("The result", [
                 "Pictures you confirmed come first, then suggestions, the most similar first. Suggestions are not stored: select the right ones and choose **Confirm as …** in the context menu. Each confirmed picture makes later searches better.",
                 "**Not …** in the context menu takes wrong pictures off the list and remembers that these faces are not this person. They can still be suggested for other persons, and the picture can be suggested again if another face in it looks similar. On confirmed pictures it also removes the name, after asking. To undo it, save the name again with **Find Person…**.",

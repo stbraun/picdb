@@ -277,6 +277,35 @@ public final class PicturesModel {
         }
     }
 
+    /// Rename a person, also where the name is shown.
+    public func renamePerson(_ person: Person, to name: String) async throws {
+        let renamed = try await app.repository.renamePerson(person.id, to: name)
+        if listedPerson?.id == person.id { listing = .person(renamed) }
+        await namesChanged(person.identifier)
+        app.logger.info("Renamed person \(person.id)")
+    }
+
+    /// Delete a person. If their pictures are listed, the list is emptied:
+    /// there is nothing left to confirm or reject.
+    public func deletePerson(_ person: Person) async throws {
+        try await app.repository.deletePerson(person.id)
+        if listedPerson?.id == person.id {
+            pictures = []
+            suggestedFaces = [:]
+            selection = []
+            resetEditor()
+            listing = .empty
+        }
+        await namesChanged(person.identifier)
+        app.logger.info("Deleted person \(person.id)")
+    }
+
+    /// Update the listed pictures showing a name, and the editor.
+    private func namesChanged(_ name: String) async {
+        await refresh(pictures.filter { $0.personNames.contains(name) }.map(\.id))
+        await loadPersons()
+    }
+
     /// Stop the running search; the list keeps its previous contents.
     public func cancelSearch() {
         loading?.cancel()

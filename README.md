@@ -37,6 +37,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
+    Persons are renamed and deleted in the same window.
   - **Editor**, for one picture: identifier, path, description, the
     names of identified persons, and tag/group checkboxes.
   - **Editor**, for several pictures: only the checkboxes, for mass
