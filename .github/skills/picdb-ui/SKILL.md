@@ -26,7 +26,8 @@ user-invocable: true
   - both coordinators subclass `PictureListCoordinator`
     (`PictureList.swift`): selection sync, sort order (kept in
     `PictureListHandle`), the context menu (Open, Open With, Quick Look,
-    Reveal, Copy Path, Recalculate Hash, Delete), Home/End and paging, and
+    Reveal, Copy Path, Find Person, the person actions Confirm as …/Not …,
+    Recalculate Hash, Delete), Home/End and paging, and
     `focus()` (Go to Picture List ⌥⌘F, after Load). Keys go through
     `handlePictureListKey` (Space, ⌘↓, ⌫, Home/End, ⌥↑/⌥↓, Page Up/Down,
     ⌃F/⌃B); `QuickLookController` drives the Quick Look panel. Add list
@@ -34,6 +35,11 @@ user-invocable: true
     paging and Home/End
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
+  - persons: `PersonSheet` (mark and name a face; `PersonNameField` is a
+    combo box completing known names), `PersonByNameSheet`, and
+    `PicturesModel.findPerson`/`confirmPerson`/`rejectPerson` for the
+    listing `.person`; names are loaded with the pictures (`personNames`,
+    icon column of the table)
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`;
   their `PictureSample` shows the first pictures as table or thumbnails

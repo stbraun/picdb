@@ -19,18 +19,22 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     without tags, with a progress bar and Cancel, and says so when nothing
     is found.
   - **List** as a table with sortable columns (identifier, path,
-    description; an icon in the first column marks identified persons) or as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both
-    share order, selection, context menu and keys. Double-click opens a
+    description; an icon in the first column marks identified persons) or
+    as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both share order, selection, context menu and keys. Double-click opens a
     picture; Home/End (⌥↑/⌥↓) jump to the first or last picture, Page
     Down/Up (⌃F/⌃B) scroll one page, moving the selection along.
     **Go to Picture List** (⌥⌘F) and Load Pictures move the keyboard
     focus to the list, selecting the first picture if none is selected. The context menu has Open, Open With
     (registered apps, default first), Quick Look (also Space), Reveal in
-    Finder, Copy Path, Recalculate Hash and Delete.
+    Finder, Copy Path, Find Person, Recalculate Hash and Delete; for a
+    person's pictures also Confirm as … and Not ….
   - **Find Person…** (context menu, ⇧⌘P) finds the faces in a picture,
-    asks for the name of the marked one, stores the person, and lists
+    asks for the name of the marked one (completing known names while you
+    type), stores the person, and lists
     pictures showing the same person. Suggestions are stored only after
-    **Confirm as …** in the context menu; **Not …** rejects them for good. Runs on this Mac only.
+    **Confirm as …** in the context menu; **Not …** rejects
+    them, so they are not suggested again. Faces are recognized on this
+    Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
   - **Editor**, for one picture: identifier, path, description, the
@@ -61,7 +65,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     as a table or as thumbnails.
 - **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘3 for
   the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
-  Find functions, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
+  Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
   log file, with a connection test; saving reconnects at once.
@@ -87,7 +91,12 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    ```
 
    `scripts/migrate_persons.sql` and then
-   `scripts/migrate_face_rejections.sql` add the tables for face recognition.
+   `scripts/migrate_face_rejections.sql` add the tables for face recognition:
+
+   ```bash
+   psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_persons.sql
+   psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_face_rejections.sql
+   ```
 
    For face recognition, also install its model once with
    `make face-model` (needs Python 3.12 and downloads about 128 MB plus
@@ -165,7 +174,7 @@ make help      # all targets
 |---|---|
 | `PicDB` | The macOS app: scenes (main window, Settings, Help), command-line options, logging setup |
 | `PicDBUI` | SwiftUI views and view models, menu commands, Settings and Help; the picture list uses `NSTableView` |
-| `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, ImageIO loading, log file |
+| `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, face recognition, ImageIO loading, log file |
 | `picdb-tool` | Maintenance commands (`hash-all`, `verify-hashes`) |
 | `PicDBCoreTests`, `PicDBUITests` | Swift Testing: pure rules, database tests against `pictest`, view models, the editor in a hosted window |
 | `picdb-spike`, `PicDBListBench` | Measurement tools from the port's trial phase |

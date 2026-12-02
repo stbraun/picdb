@@ -4,7 +4,8 @@ Repository: PicDB
 
 Purpose
 - PicDB is a macOS app (Swift/SwiftUI) for managing a picture collection in
-  a PostgreSQL database: hierarchical tags and groups assigned to pictures.
+  a PostgreSQL database: hierarchical tags and groups assigned to pictures,
+  and persons identified by local face recognition.
 - It replaced a Python/Tkinter app; the git tag `python-final` holds that
   code for reference. `docs/swift_migration_assessment.md` documents the port.
 
@@ -63,8 +64,8 @@ Face recognition
 - `FaceRecognition.swift` (Vision + InsightFace model from
   `~/Library/Application Support/PicDB/Models`, `make face-model`; never
   bundle the model: non-commercial license), `Repository+Persons.swift`,
-  `PersonSheet.swift`, `PersonNameField.swift`, `PersonByNameSheet.swift`, `PicturesModel.findPerson`. Local only: no network
-  code.
+  `PersonSheet.swift`, `PersonNameField.swift`, `PersonByNameSheet.swift`,
+  `PicturesModel.findPerson`. Local only: no network code.
 - Only the user identifies faces; matches are suggestions and not stored.
   Rejections (Not …) are stored per face and person (`face_rejections`).
 - Pass `FaceRecognition.detectFaces(at:)` by name, not as a closure in a
@@ -120,7 +121,7 @@ Tests
    psql -U sb -d pictest -p 5432 -f test/cleardb.sql
 
   The cleanup script removes `UT_*` fixtures from the join tables and then
-  removes the generated `tags`, `pictures`, and `groups` rows so
+  removes the generated `tags`, `pictures`, `groups`, and `persons` rows so
   database-backed tests stay hermetic.
 - Tests use only the `pictest` database. Fixtures use a per-test prefix
   (`TestDatabase().name(...)`, `UT_<random>_`) and are deleted after each

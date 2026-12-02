@@ -13,7 +13,7 @@ user-invocable: true
 
 ## Structure
 - `Repository` (a `Sendable` struct over `PostgresClient`) has extensions per
-  entity: `Repository+Tags`, `+Groups`, `+Pictures`; import, rehash and hash
+  entity: `Repository+Tags`, `+Groups`, `+Pictures`, `+Persons`; import, rehash and hash
   verification (`verifyPictureHashes`, read-only) are in `MediaImport.swift`.
 - Start the pool with `startPool()` (or use `Repository.withRepository`)
   before the first query; it returns once the pool task is running.
@@ -37,8 +37,15 @@ user-invocable: true
   - moving an entry: `applyReparent` inside the same transaction as the
     parent update
 - Keep `Hierarchy` functions pure and test them without a database.
-- No N+1: hydrate tags with `withTags`; use `pictures(ids:)` and
+- No N+1: hydrate tags and person names with `withTags`; use `pictures(ids:)` and
   `groupIDs(forPictures:)` for batches.
+- Faces (`Repository+Persons`): `saveFaces` replaces a picture's faces and
+  carries names and rejections over; embeddings are little-endian floats in
+  `bytea`. Naming a face deletes its rejection for that person. Change
+  `FaceRecognition.modelID` when detection or the model changes.
+- Databases without the person tables must keep working: reads for lists
+  and the editor return no names, the others explain the missing tables
+  (`withPersonTables`).
 - `allPicturePaths()` stays path-only (import discovery).
 - Lists of pictures are sorted by path in code-point order (`sortedByPath`).
 - There are no entity caches; reads after writes are always fresh.

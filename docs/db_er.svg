@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="860" viewBox="0 0 1000 860">
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L10,5 L0,10 z" fill="#222" />
@@ -63,6 +63,46 @@
     <text class="field" x="12" y="60">tag (FK → tags.id)</text>
   </g>
 
+  <!-- Face recognition -->
+  <g transform="translate(40,540)">
+    <rect class="box" x="0" y="0" width="250" height="96" />
+    <text class="title" x="12" y="22">FACE_SCANS</text>
+    <text class="field" x="12" y="44">picture (PK, FK → pictures.id)</text>
+    <text class="field" x="12" y="62">model</text>
+    <text class="field" x="12" y="80">stamp</text>
+  </g>
+
+  <g transform="translate(350,540)">
+    <rect class="box" x="0" y="0" width="250" height="150" />
+    <text class="title" x="12" y="22">FACES</text>
+    <text class="field" x="12" y="44">id (PK)</text>
+    <text class="field" x="12" y="62">picture (FK → face_scans)</text>
+    <text class="field" x="12" y="80">person (FK → persons.id)</text>
+    <text class="field" x="12" y="98">x, y, width, height</text>
+    <text class="field" x="12" y="116">embedding</text>
+  </g>
+
+  <g transform="translate(670,540)">
+    <rect class="box" x="0" y="0" width="220" height="96" />
+    <text class="title" x="12" y="22">PERSONS</text>
+    <text class="field" x="12" y="44">id (PK)</text>
+    <text class="field" x="12" y="62">identifier</text>
+    <text class="field" x="12" y="80">description</text>
+  </g>
+
+  <g transform="translate(350,740)">
+    <rect class="box" x="0" y="0" width="250" height="78" />
+    <text class="title" x="12" y="22">FACE_REJECTIONS</text>
+    <text class="field" x="12" y="44">face (FK → faces.id)</text>
+    <text class="field" x="12" y="62">person (FK → persons.id)</text>
+  </g>
+
+  <path class="line" d="M80,178 L80,540" />
+  <path class="line" d="M290,590 L350,590" />
+  <path class="line" d="M670,590 L600,590" />
+  <path class="line" d="M475,690 L475,740" />
+  <path class="line" d="M780,636 C780,720 700,780 600,780" />
+
   <!-- Lines: PICTURES -> PICTURE2TAG -> TAGS -->
   <path class="line" d="M290,100 C300,180 290,260 290,320" />
   <path class="line" d="M450,320 C470,260 490,180 450,100" />
@@ -80,5 +120,5 @@
   <text class="field" x="410" y="136">parent</text>
 
   <!-- Footer note -->
-  <text class="field" x="20" y="660">Generated: ER diagram for PicDB — see scripts/setup_db.sql for canonical DDL</text>
+  <text class="field" x="20" y="845">Generated: ER diagram for PicDB — see scripts/setup_db.sql for canonical DDL</text>
 </svg>

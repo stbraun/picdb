@@ -48,6 +48,10 @@ PostgreSQL database. The former Python app is gone; the git tag
   functions and repository methods, never raw assignment inserts.
 - Schema changes need both `scripts/setup_db.sql` and an idempotent
   `scripts/migrate_*.sql`.
+- Face recognition is local only (Vision plus an InsightFace model installed
+  by `make face-model`; never bundle the model, its license is
+  non-commercial). Only the user identifies or rejects faces; matches are
+  not stored.
 - See skill `picdb-persistence` for persistence rules.
 
 ## Releases & Packaging

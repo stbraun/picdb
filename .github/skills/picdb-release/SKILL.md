@@ -33,6 +33,8 @@ user-invocable: true
   notarization (not set up).
 
 ## GitHub release
+- Never attach or bundle the face recognition model (non-commercial
+  license). Name new `scripts/migrate_*.sql` in the notes.
 - Publish a release for the pushed tag `vX.Y.Z` in `stbraun/picdb`
   (remote `github`), titled `PicDB X.Y.Z`, with the zipped app attached.
 - Release notes: for people browsing the repository, from
