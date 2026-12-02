@@ -4,7 +4,7 @@ This document describes the PicDB database model and provides a Mermaid ER diagr
 
 Background
 - The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), `picture_content` (filter by content), and the association tables `picture2tag`, `picture2group`, `group2tag`.
-- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. Older databases get these tables from `scripts/migrate_persons.sql` then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`.
+- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. `picture_content` is deleted with its picture, too. Older databases get these tables from `scripts/migrate_persons.sql`, then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`; `picture_content` from `scripts/migrate_picture_content.sql`.
 - All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
 ER diagram (Mermaid)
