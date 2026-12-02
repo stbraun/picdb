@@ -113,7 +113,9 @@ struct PicDBApp: App {
         let written = WindowSnapshot.write(to: path)
         print(written ? "snapshot written to \(path)" : "snapshot failed")
         app?.stop()
-        NSApplication.shared.terminate(nil)
+        // Not terminate(): AppKit refuses to quit while a sheet is open, and
+        // a sheet closed behind SwiftUI's back is presented again.
+        exit(written ? 0 : 1)
     }
 }
 

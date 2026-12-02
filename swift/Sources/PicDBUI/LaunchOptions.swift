@@ -66,7 +66,6 @@ public enum WindowSnapshot {
             return false
         }
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        if let sheet = window.attachedSheet { window.endSheet(sheet) }  // blocks quitting
         guard let data = bitmap.representation(using: .png, properties: [:]) else { return false }
         return (try? data.write(to: URL(fileURLWithPath: path))) != nil
     }
