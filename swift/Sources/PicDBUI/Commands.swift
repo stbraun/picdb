@@ -12,6 +12,8 @@ struct PicturesCommandContext {
     let quickLook: () -> Void
     let listMode: Binding<PictureListMode>
     let focusList: () -> Void
+    /// nil unless one local image is selected.
+    let findPerson: (() -> Void)?
 }
 
 /// What the tags or groups tab offers to the menu bar.
@@ -110,6 +112,9 @@ public struct PicDBCommands: Commands {
             Button("Find Pictures Without Tags") { model?.findUntagged() }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
                 .disabled(inactive)
+            Button("Find Person…") { pictures?.findPerson?() }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(pictures?.findPerson == nil)
             Button("Import New Pictures…") { pictures?.importPictures() }
                 .keyboardShortcut("i")
                 .disabled(inactive)

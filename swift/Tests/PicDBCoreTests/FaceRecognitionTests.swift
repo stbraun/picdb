@@ -1,0 +1,205 @@
+// Face recognition: the rules, and persons and faces in pictest. Detection
+// is replaced by fixed faces. Real photos: PICDB_TEST_FACES=folder, with
+// files named person_anything.jpg, one face each.
+
+import CoreGraphics
+import Foundation
+import Testing
+@testable import PicDBCore
+import PicDBTestSupport
+
+@Suite struct FaceRuleTests {
+    private func face(_ x: Double, _ embedding: [Float]) -> DetectedFace {
+        DetectedFace(box: CGRect(x: x, y: 0, width: 0.1, height: 0.1), embedding: embedding)
+    }
+
+    @Test func embeddingsSurviveEncoding() {
+        let values: [Float] = [0, -1.5, 0.25, .pi]
+        #expect(Embedding.decode(Embedding.encode(values)) == values)
+    }
+
+    @Test func similarity() {
+        #expect(FaceRecognition.similarity([1, 0], [1, 0]) == 1)
+        #expect(FaceRecognition.similarity([1, 0], [0, 1]) == 0)
+        #expect(FaceRecognition.similarity([1], [1, 0]) == -1)
+        #expect(FaceRecognition.normalized([0, 0]) == nil)
+        #expect(FaceRecognition.normalized([3, 4]) == [0.6, 0.8])
+    }
+
+    @Test func alignmentRecoversRotationAndScale() throws {
+        let source = FaceAlignment.template.map {
+            CGPoint(x: 2 * $0.y + 30, y: -2 * $0.x + 500)
+        }
+        let t = try #require(FaceAlignment.estimate(from: source, to: FaceAlignment.template))
+        for (from, to) in zip(source, FaceAlignment.template) {
+            let mapped = t.apply(from)
+            #expect(abs(mapped.x - to.x) < 1e-6 && abs(mapped.y - to.y) < 1e-6)
+        }
+    }
+
+    @Test func namesFollowPlaceOrLikeness() {
+        let old = [(face(0, [1, 0, 0]), 7), (face(0.5, [0, 1, 0]), 8)]
+        // First: same place. Second: moved, same embedding. Third: new.
+        let new = [face(0.01, [0, 0, 1]), face(0.8, [0, 1, 0]), face(0.3, [0, 0, 1])]
+        #expect(FaceRecognition.carryOver(old, to: new) == [7, 8, nil])
+        #expect(FaceRecognition.carryOver(old, to: []) == [])
+    }
+
+    @Test func onlyLocalImagesAreSearched() {
+        #expect(FaceRecognition.canSearch("/a/b.JPG"))
+        #expect(!FaceRecognition.canSearch("/a/b.MOV"))
+        #expect(!FaceRecognition.canSearch("https://example.com/b.jpg"))
+    }
+}
+
+@Suite(.serialized) final class PersonRepositoryTests: Sendable {
+    let db = TestDatabase()
+    let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("picdb-faces-\(UUID().uuidString)")
+
+    init() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+        db.clear()
+    }
+
+    private func with(_ body: @Sendable (Repository) async throws -> Void) async throws {
+        try await Repository.withRepository(TestDatabase.parameters, body)
+    }
+
+    /// A picture whose file has this content.
+    private func picture(_ repo: Repository, _ content: String) async throws -> PictureRecord {
+        let identifier = db.name("P")
+        let url = folder.appendingPathComponent(identifier + ".jpg")
+        try Data(content.utf8).write(to: url)
+        return try await repo.addPicture(NewPicture(identifier: identifier, path: url.path))
+    }
+
+    /// The content of a file is the list of its embeddings: "1,0;0,1".
+    private static let detector: Repository.FaceDetector = { url in
+        try String(contentsOf: url, encoding: .utf8).split(separator: ";").enumerated().map {
+            DetectedFace(box: CGRect(x: Double($0) * 0.3, y: 0.1, width: 0.2, height: 0.2),
+                         embedding: $1.split(separator: ",").map { Float($0)! })
+        }
+    }
+
+    private func scan(_ repo: Repository, _ pictures: [PictureRecord]) async throws
+        -> FaceScanReport {
+        try await repo.scanFaces(of: pictures.map { ($0.id, $0.path) }, detector: Self.detector)
+    }
+
+    @Test func identifyAndMatch() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0")
+            let similar = try await picture(repo, "0,0,1,0;0.8,0.6,0,0")
+            let closer = try await picture(repo, "0.96,0.28,0,0")
+            let other = try await picture(repo, "0,1,0,0")
+            let namedOther = try await picture(repo, "1,0,0,0")
+            let none = try await picture(repo, "")
+            let all = [a, similar, closer, other, namedOther, none]
+            #expect(try await scan(repo, all).scanned == 6)
+            #expect(try await scan(repo, all).scanned == 0)  // all current
+
+            let name = db.name("Person")
+            let face = try #require(try await repo.faces(forPicture: a.id).first)
+            let person = try await repo.identifyFace(face.id, as: "  \(name) ")
+            #expect(person.identifier == name)
+            let otherFace = try #require(try await repo.faces(forPicture: namedOther.id).first)
+            _ = try await repo.identifyFace(otherFace.id, as: db.name("Person"))
+
+            var matches = try await repo.matches(forPerson: person.id)
+            let ours = Set(all.map(\.id))
+            matches.removeAll { !ours.contains($0.pictureID) }
+            #expect(matches.map(\.pictureID) == [a.id, closer.id, similar.id])
+            #expect(matches[0].similarity == nil && matches[1].similarity != nil)
+
+            try await repo.confirmFaces([matches[1].faceID, otherFace.id], as: person.id)
+            let confirmed = try await repo.identifiedFaces(of: person.id)
+            #expect(Set(confirmed.map(\.pictureID)) == [a.id, closer.id])
+
+            // The same name again is the same person.
+            #expect(try await repo.identifyFace(face.id, as: name).id == person.id)
+            try await repo.removeIdentification(ofFace: face.id)
+            #expect(try await repo.faces(forPicture: a.id)[0].personID == nil)
+            #expect(try await repo.allPersons().contains { $0.id == person.id })
+        }
+    }
+
+    @Test func changedFileKeepsNames() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0")
+            _ = try await scan(repo, [a])
+            let face = try await repo.faces(forPicture: a.id)[0]
+            let person = try await repo.identifyFace(face.id, as: db.name("Person"))
+            try Data("0.6,0.8,0,0;0,0,1,0".utf8).write(to: URL(fileURLWithPath: a.path))
+            #expect(try await scan(repo, [a]).scanned == 1)
+            let faces = try await repo.faces(forPicture: a.id)
+            #expect(faces.count == 2)
+            #expect(faces.map(\.personID).filter { $0 == person.id }.count == 1)
+            await #expect(throws: PicDBError.self) {
+                try await repo.identifyFace(face.id, as: "UT_gone")  // replaced
+            }
+            #expect(try await !repo.allPersons().contains { $0.identifier == "UT_gone" })
+        }
+    }
+
+    @Test func missingFilesAndDeletedPictures() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0")
+            let gone = try await repo.addPicture(NewPicture(
+                identifier: db.name("P"), path: "/UT/gone/\(db.name("P")).jpg"))
+            let report = try await scan(repo, [a, gone])
+            #expect(report.scanned == 1 && report.skipped[gone.path] == "file not found")
+            let face = try await repo.faces(forPicture: a.id)[0]
+            _ = try await repo.identifyFace(face.id, as: db.name("Person"))
+            try await repo.deletePicture(a)
+            #expect(try await repo.faces(forPicture: a.id).isEmpty)
+            #expect(try await scan(repo, [a]).skipped[a.path] == "deleted meanwhile")
+            await #expect(throws: PicDBError.self) { try await repo.identifyFace(face.id, as: " ") }
+        }
+    }
+}
+
+/// The real detector through a scan, as the app uses it.
+@Suite(.enabled(if: FaceRecognition.isAvailable)) struct RealDetectorTests {
+    @Test func scansAFileWithoutFaces() async throws {
+        let db = TestDatabase()
+        defer { db.clear() }
+        let icon = URL(fileURLWithPath: #filePath)
+            .appendingPathComponent("../../../../resrc/Icon.icns").standardizedFileURL
+        try await Repository.withRepository(TestDatabase.parameters) { repo in
+            let picture = try await repo.addPicture(NewPicture(
+                identifier: db.name("P"), path: icon.absoluteString + "?" + db.prefix))
+            let report = try await repo.scanFaces(of: [(picture.id, icon.path)],
+                                                  detector: FaceRecognition.detectFaces(at:))
+            #expect(report.scanned == 1 && report.skipped.isEmpty)
+            #expect(try await repo.faces(forPicture: picture.id).isEmpty)
+        }
+    }
+}
+
+@Suite(.enabled(if: FaceRecognition.isAvailable
+                && ProcessInfo.processInfo.environment["PICDB_TEST_FACES"] != nil))
+struct RealFaceTests {
+    @Test func tellsPersonsApart() async throws {
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PICDB_TEST_FACES"]!)
+        var faces: [(person: String, embedding: [Float])] = []
+        for url in try FileManager.default.contentsOfDirectory(at: folder,
+                                                              includingPropertiesForKeys: nil) {
+            let found = try await FaceRecognition.detectFaces(at: url)
+            let face = try #require(found.first, "no face in \(url.lastPathComponent)")
+            faces.append((String(url.lastPathComponent.prefix { $0 != "_" }), face.embedding))
+        }
+        for i in faces.indices {
+            for j in faces.indices where j > i {
+                let value = FaceRecognition.similarity(faces[i].embedding, faces[j].embedding)
+                print("REALFACES \(faces[i].person) \(faces[j].person) \(value)")
+                #expect((value >= FaceRecognition.matchThreshold)
+                        == (faces[i].person == faces[j].person))
+            }
+        }
+    }
+}

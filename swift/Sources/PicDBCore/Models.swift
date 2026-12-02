@@ -15,6 +15,8 @@
 // Names avoid clashes in UI code: SwiftUI exports `Group`, and AppKit
 // imports QuickDraw's `struct Picture`.
 
+import CoreGraphics
+
 public struct Tag: Identifiable, Hashable, Sendable {
     public let id: Int
     public var identifier: String
@@ -61,6 +63,40 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
         self.hash = hash
         self.tags = tags
     }
+}
+
+/// A person identified in pictures. Identifiers are unique.
+public struct Person: Identifiable, Hashable, Sendable {
+    public let id: Int
+    public var identifier: String
+    public var description: String?
+
+    public init(id: Int, identifier: String, description: String? = nil) {
+        self.id = id
+        self.identifier = identifier
+        self.description = description
+    }
+}
+
+/// A face found in a picture.
+public struct FaceRecord: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let pictureID: Int
+    /// Set when the user identified the face.
+    public var personID: Int?
+    /// Relative to the upright picture (0...1), upper-left origin.
+    public var box: CGRect
+    /// Unit length.
+    public var embedding: [Float]
+}
+
+/// A picture showing a person.
+public struct PersonMatch: Hashable, Sendable {
+    public let pictureID: Int
+    public let faceID: Int
+    /// Cosine to the most similar identified face; nil if the user
+    /// identified the person in this picture.
+    public let similarity: Float?
 }
 
 // MARK: Drafts for entities that are not saved yet
@@ -119,12 +155,15 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case unknownEntity(String)
     /// A file operation was refused, e.g. deleting a remote reference.
     case invalidFile(String)
+    /// Face recognition is not set up, or an identification is not possible.
+    case faceRecognition(String)
 
     public var description: String {
         switch self {
         case .duplicate(let entity): "An entry with the same identifier already exists: \(entity)"
         case .hasChildren(let message), .hierarchy(let message),
-             .unknownEntity(let message), .invalidFile(let message): message
+             .unknownEntity(let message), .invalidFile(let message),
+             .faceRecognition(let message): message
         }
     }
 }

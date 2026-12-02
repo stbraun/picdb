@@ -59,6 +59,17 @@ filesystem discovery. Keep this query path-only; do not hydrate complete
 `PictureRecord` values or tags when checking whether files are already
 registered.
 
+Face recognition
+- `FaceRecognition.swift` (Vision + InsightFace model from
+  `~/Library/Application Support/PicDB/Models`, `make face-model`; never
+  bundle the model: non-commercial license), `Repository+Persons.swift`,
+  `PersonSheet.swift`, `PicturesModel.findPerson`. Local only: no network
+  code.
+- Only the user identifies faces; matches are suggestions and not stored.
+- Pass `FaceRecognition.detectFaces(at:)` by name, not as a closure in a
+  default argument (crashes with Swift 6.3).
+- Real-photo test: `PICDB_TEST_FACES=folder swift test --filter RealFaceTests`.
+
 Rules for the code
 - Entries are identified by `id`; `identifier` is only unique among
   siblings. Models use value equality (all fields), so SwiftUI sees edits;

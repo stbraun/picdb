@@ -1,0 +1,343 @@
+// Persons and faces. A face gets a person only when the user says so;
+// matches found by face recognition are suggestions and not stored.
+
+import Foundation
+import NIOCore
+import PostgresNIO
+
+extension PicDBError {
+    static let personTablesMissing = PicDBError.faceRecognition(
+        "This database has no tables for persons yet. "
+        + "Run scripts/migrate_persons.sql on it (see README).")
+}
+
+public struct FaceScanReport: Sendable, Equatable {
+    /// Number of pictures searched for faces now (not scanned before).
+    public var scanned = 0
+    /// Path and reason of files that could not be searched.
+    public var skipped: [String: String] = [:]
+    public init() {}
+}
+
+extension Repository {
+    public typealias FaceDetector = @Sendable (URL) async throws -> [DetectedFace]
+
+    /// Explain missing tables (database not migrated yet).
+    private func withPersonTables<Result: Sendable>(
+        _ body: () async throws -> Result
+    ) async throws -> Result {
+        do {
+            return try await body()
+        } catch let error as PSQLError where error.sqlState == "42P01" {
+            throw PicDBError.personTablesMissing
+        }
+    }
+
+    // MARK: Reads
+
+    /// All persons, sorted by name.
+    public func allPersons() async throws -> [Person] {
+        try await withPersonTables {
+            try await read { db in
+                let rows = try await db.query("SELECT id, identifier, description FROM persons",
+                                              logger: logger)
+                var result: [Person] = []
+                for try await (id, identifier, description)
+                    in rows.decode((Int, String, String?).self) {
+                    result.append(Person(id: id, identifier: identifier, description: description))
+                }
+                return result.sorted {
+                    $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending
+                }
+            }
+        }
+    }
+
+    /// Faces of a scanned picture, largest first.
+    public func faces(forPicture pictureID: Int) async throws -> [FaceRecord] {
+        try await withPersonTables {
+            try await read { db in
+                try await db.query("""
+                    SELECT id, picture, person, x, y, width, height, embedding FROM faces
+                    WHERE picture = \(pictureID) ORDER BY width * height DESC, id
+                    """, logger: logger).faces()
+            }
+        }
+    }
+
+    /// Faces the user identified, of one person or of all.
+    public func identifiedFaces(of personID: Int? = nil) async throws -> [FaceRecord] {
+        try await withPersonTables {
+            try await read { db in
+                try await db.query("""
+                    SELECT f.id, f.picture, f.person, f.x, f.y, f.width, f.height, f.embedding
+                    FROM faces f JOIN face_scans s ON s.picture = f.picture
+                    JOIN pictures p ON p.id = f.picture
+                    WHERE s.model = \(FaceRecognition.modelID) AND f.person IS NOT NULL
+                      AND (\(personID)::int IS NULL OR f.person = \(personID)::int)
+                    ORDER BY p.path, f.id
+                    """, logger: logger).faces()
+            }
+        }
+    }
+
+    /// Pictures of a person: identified ones first (by path), then
+    /// suggestions, the most similar first. Faces identified as somebody
+    /// else are never suggested.
+    public func matches(forPerson personID: Int,
+                        threshold: Float = FaceRecognition.matchThreshold)
+        async throws -> [PersonMatch] {
+        let references = try await identifiedFaces(of: personID)
+        let identified = Set(references.map(\.pictureID))
+        let best = try await read { db in
+            var best: [Int: PersonMatch] = [:]
+            let rows = try await db.query("""
+                SELECT f.id, f.picture, f.embedding
+                FROM faces f JOIN face_scans s ON s.picture = f.picture
+                WHERE s.model = \(FaceRecognition.modelID) AND f.person IS NULL
+                """, logger: logger)
+            for try await (id, picture, data) in rows.decode((Int, Int, ByteBuffer).self) {
+                guard !identified.contains(picture) else { continue }
+                let embedding = Embedding.decode(data)
+                let similarity = references.map {
+                    FaceRecognition.similarity($0.embedding, embedding)
+                }.max() ?? -1
+                if similarity >= threshold, similarity > best[picture]?.similarity ?? -1 {
+                    best[picture] = PersonMatch(pictureID: picture, faceID: id,
+                                                similarity: similarity)
+                }
+            }
+            return best
+        }
+        var seen = Set<Int>()
+        let known = references.filter { seen.insert($0.pictureID).inserted }.map {
+            PersonMatch(pictureID: $0.pictureID, faceID: $0.id, similarity: nil)
+        }
+        return known + best.values.sorted {
+            let (a, b) = ($0.similarity ?? 1, $1.similarity ?? 1)
+            return a != b ? a > b : $0.pictureID < $1.pictureID
+        }
+    }
+
+    // MARK: Scanning
+
+    /// Search pictures for faces and store them. Pictures whose file was
+    /// scanned before and has not changed are skipped, so an interrupted
+    /// scan continues where it stopped. Videos and web addresses are left out.
+    ///
+    /// - Throws: `CancellationError` when the task is cancelled.
+    public func scanFaces(
+        of pictures: [(id: Int, path: String)], parallelism: Int = 4,
+        detector: @escaping FaceDetector,
+        progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }
+    ) async throws -> FaceScanReport {
+        let ids = pictures.map(\.id)
+        let stamps = try await withPersonTables {
+            try await read { db in
+                var stamps: [Int: String] = [:]
+                let rows = try await db.query("""
+                    SELECT picture, stamp FROM face_scans
+                    WHERE model = \(FaceRecognition.modelID) AND picture = ANY(\(ids))
+                    """, logger: logger)
+                for try await (id, stamp) in rows.decode((Int, String).self) { stamps[id] = stamp }
+                return stamps
+            }
+        }
+        let targets = pictures.filter { FaceRecognition.canSearch($0.path) }
+        var report = FaceScanReport()
+        let step = max(1, targets.count / 200)
+
+        var done = 0
+        try await withThrowingTaskGroup(of: (String, FaceScanOutcome).self) { group in
+            var remaining = targets.makeIterator()
+            for _ in 0..<max(1, parallelism) {
+                guard let next = remaining.next() else { break }
+                group.addTask {
+                    (next.path, try await scan(next.id, next.path, known: stamps[next.id], detector))
+                }
+            }
+            while let (path, outcome) = try await group.next() {
+                switch outcome {
+                case .current: break
+                case .scanned: report.scanned += 1
+                case .failed(let reason): report.skipped[path] = reason
+                }
+                done += 1
+                if done % step == 0 { await progress(done, targets.count) }
+                if let next = remaining.next() {
+                    group.addTask {
+                        (next.path, try await scan(next.id, next.path, known: stamps[next.id], detector))
+                    }
+                }
+            }
+        }
+        logger.info("Face scan: \(report.scanned) pictures scanned, \(report.skipped.count) skipped")
+        for (path, reason) in report.skipped {
+            logger.warning("Not searched for faces: \(path) (\(reason))")
+        }
+        return report
+    }
+
+    private enum FaceScanOutcome: Sendable { case current, scanned, failed(String) }
+
+    /// Scan one picture. Throws only what concerns the whole scan:
+    /// cancellation and database errors.
+    private func scan(_ id: Int, _ path: String, known: String?, _ detector: FaceDetector)
+        async throws -> FaceScanOutcome {
+        try Task.checkCancellation()
+        let faces: [DetectedFace]
+        let stamp: String
+        do {
+            let url = try MediaFiles.localFileURL(for: path)
+            stamp = try FaceRecognition.stamp(of: url)
+            if known == stamp { return .current }
+            faces = try await detector(url)
+        } catch {
+            try Task.checkCancellation()
+            if let error = error as? ImageLoading.Error { return .failed(error.description) }
+            return .failed(MediaFiles.reason(error))
+        }
+        try Task.checkCancellation()
+        do {
+            try await saveFaces(faces, ofPicture: id, stamp: stamp)
+        } catch PicDBError.unknownEntity {
+            return .failed("deleted meanwhile")
+        }
+        return .scanned
+    }
+
+    /// Ids and paths of the pictures whose path matches the LIKE pattern,
+    /// by default all.
+    public func picturesToScan(pathPattern: String = "%") async throws -> [(id: Int, path: String)] {
+        try await read { db in
+            var result: [(id: Int, path: String)] = []
+            let rows = try await db.query("SELECT id, path FROM pictures WHERE path LIKE \(pathPattern) ORDER BY path",
+                                          logger: logger)
+            for try await (id, path) in rows.decode((Int, String).self) { result.append((id, path)) }
+            return result
+        }
+    }
+
+    /// Replace the faces of a picture, keeping identifications where the
+    /// face is still there. Does nothing if this scan is stored already, so
+    /// face ids stay valid when two scans meet.
+    func saveFaces(_ faces: [DetectedFace], ofPicture pictureID: Int, stamp: String)
+        async throws {
+        try await transaction { db in
+            // The upsert locks the row until the end of the transaction.
+            let changed = try await db.query("""
+                INSERT INTO face_scans AS s (picture, model, stamp)
+                VALUES (\(pictureID), \(FaceRecognition.modelID), \(stamp))
+                ON CONFLICT (picture) DO UPDATE SET model = EXCLUDED.model, stamp = EXCLUDED.stamp
+                  WHERE (s.model, s.stamp) IS DISTINCT FROM (EXCLUDED.model, EXCLUDED.stamp)
+                RETURNING picture
+                """, logger: logger).collect(Int.self)
+            guard !changed.isEmpty else { return }
+            let named = try await db.query("""
+                SELECT id, picture, person, x, y, width, height, embedding FROM faces
+                WHERE picture = \(pictureID) AND person IS NOT NULL
+                """, logger: logger).faces()
+            let persons = FaceRecognition.carryOver(named.compactMap { face in
+                face.personID.map { (DetectedFace(box: face.box, embedding: face.embedding), $0) }
+            }, to: faces)
+            _ = try await db.query("DELETE FROM faces WHERE picture = \(pictureID)", logger: logger)
+            for (face, person) in zip(faces, persons) {
+                _ = try await db.query("""
+                    INSERT INTO faces (picture, person, x, y, width, height, embedding)
+                    VALUES (\(pictureID), \(person), \(Double(face.box.minX)),
+                            \(Double(face.box.minY)), \(Double(face.box.width)),
+                            \(Double(face.box.height)), \(Embedding.encode(face.embedding)))
+                    """, logger: logger)
+            }
+        }
+    }
+
+    // MARK: Identification
+
+    /// Identify a face: the person with this name is created if necessary.
+    @discardableResult
+    public func identifyFace(_ faceID: Int, as name: String) async throws -> Person {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            throw PicDBError.faceRecognition("Enter the name of the person.")
+        }
+        return try await withPersonTables {
+            try await transaction(duplicate: name) { db in
+                // A no-op update, so that an existing row is returned, too.
+                let rows = try await db.query("""
+                    INSERT INTO persons (identifier) VALUES (\(name))
+                    ON CONFLICT (identifier) DO UPDATE SET identifier = EXCLUDED.identifier
+                    RETURNING id, description
+                    """, logger: logger)
+                var person: Person?
+                for try await (id, description) in rows.decode((Int, String?).self) {
+                    person = Person(id: id, identifier: name, description: description)
+                }
+                guard let person else { throw PicDBError.unknownEntity("Person not saved: \(name)") }
+                let updated = try await db.query("""
+                    UPDATE faces SET person = \(person.id) WHERE id = \(faceID) RETURNING id
+                    """, logger: logger).collect(Int.self)
+                guard !updated.isEmpty else {
+                    throw PicDBError.unknownEntity("The picture has changed. Open it again.")
+                }
+                return person
+            }
+        }
+    }
+
+    /// Identify several faces as a person. Faces identified meanwhile keep
+    /// their person.
+    public func confirmFaces(_ faceIDs: [Int], as personID: Int) async throws {
+        try await withPersonTables {
+            try await transaction { db in
+                _ = try await db.query("""
+                    UPDATE faces SET person = \(personID)
+                    WHERE id = ANY(\(faceIDs)) AND person IS NULL
+                    """, logger: logger)
+            }
+        }
+    }
+
+    /// Take back the identification of a face. The person stays.
+    public func removeIdentification(ofFace faceID: Int) async throws {
+        try await withPersonTables {
+            try await transaction { db in
+                _ = try await db.query("UPDATE faces SET person = NULL WHERE id = \(faceID)",
+                                       logger: logger)
+            }
+        }
+    }
+}
+
+/// Embeddings in the database: little-endian 32-bit floats.
+enum Embedding {
+    static func encode(_ values: [Float]) -> ByteBuffer {
+        var buffer = ByteBufferAllocator().buffer(capacity: values.count * 4)
+        for value in values { buffer.writeInteger(value.bitPattern, endianness: .little) }
+        return buffer
+    }
+
+    static func decode(_ buffer: ByteBuffer) -> [Float] {
+        buffer.withUnsafeReadableBytes { bytes in
+            (0..<bytes.count / 4).map {
+                Float(bitPattern: UInt32(littleEndian: bytes.loadUnaligned(
+                    fromByteOffset: $0 * 4, as: UInt32.self)))
+            }
+        }
+    }
+}
+
+extension PostgresRowSequence {
+    /// Rows of `id, picture, person, x, y, width, height, embedding`.
+    func faces() async throws -> [FaceRecord] {
+        var result: [FaceRecord] = []
+        for try await (id, picture, person, x, y, width, height, embedding)
+            in decode((Int, Int, Int?, Double, Double, Double, Double, ByteBuffer).self) {
+            result.append(FaceRecord(
+                id: id, pictureID: picture, personID: person,
+                box: CGRect(x: x, y: y, width: width, height: height),
+                embedding: Embedding.decode(embedding)))
+        }
+        return result
+    }
+}

@@ -66,11 +66,25 @@ struct PictureListModeControls: View {
 public struct PictureListActions {
     public var delete: (@MainActor () -> Void)?
     public var recalculateHash: (@MainActor () -> Void)?
+    /// Find Person… for one picture.
+    public var findPerson: (@MainActor (PictureRecord) -> Void)?
+    /// Confirm suggested pictures of the listed person.
+    public var confirmPerson: ConfirmPerson?
+
+    public struct ConfirmPerson {
+        var name: String
+        var applies: @MainActor ([PictureRecord]) -> Bool
+        var action: @MainActor () -> Void
+    }
 
     public init(delete: (@MainActor () -> Void)? = nil,
-                recalculateHash: (@MainActor () -> Void)? = nil) {
+                recalculateHash: (@MainActor () -> Void)? = nil,
+                findPerson: (@MainActor (PictureRecord) -> Void)? = nil,
+                confirmPerson: ConfirmPerson? = nil) {
         self.delete = delete
         self.recalculateHash = recalculateHash
+        self.findPerson = findPerson
+        self.confirmPerson = confirmPerson
     }
 }
 
@@ -346,6 +360,19 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
                      keyEquivalent: "")
         menu.addItem(withTitle: "Copy Path", action: #selector(copyPathClicked),
                      keyEquivalent: "")
+        let targets = actionPictures
+        let canFind = actions.findPerson != nil && targets.count == 1
+            && FaceRecognition.canSearch(targets[0].path)
+        let confirm = actions.confirmPerson.flatMap { $0.applies(targets) ? $0 : nil }
+        if canFind || confirm != nil { menu.addItem(.separator()) }
+        if canFind {
+            menu.addItem(withTitle: "Find Person…", action: #selector(findPersonClicked),
+                         keyEquivalent: "")
+        }
+        if let confirm {
+            menu.addItem(withTitle: "Confirm as \(confirm.name)",
+                         action: #selector(confirmPersonClicked), keyEquivalent: "")
+        }
         if actions.recalculateHash != nil || actions.delete != nil {
             menu.addItem(.separator())
         }
@@ -428,6 +455,18 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     @objc func hashClicked() {
         selectClickedRow()
         let action = actions.recalculateHash
+        Task { @MainActor in action?() }
+    }
+
+    @objc func findPersonClicked() {
+        guard let picture = actionPictures.first, let action = actions.findPerson else { return }
+        selectClickedRow()
+        Task { @MainActor in action(picture) }
+    }
+
+    @objc func confirmPersonClicked() {
+        selectClickedRow()
+        let action = actions.confirmPerson?.action
         Task { @MainActor in action?() }
     }
 

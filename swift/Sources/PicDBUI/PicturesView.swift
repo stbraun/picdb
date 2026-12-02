@@ -8,6 +8,8 @@ public struct PicturesView: View {
     @State private var model: PicturesModel
     @State private var confirmingDelete = false
     @State private var showingImport = false
+    /// Picture of the Find Person sheet.
+    @State private var personPicture: PictureRecord?
     @State private var listHandle = PictureListHandle()
     @AppStorage("pictureListMode") private var listMode = PictureListMode.table
     @AppStorage("thumbnailSize") private var thumbnailSize = 128.0
@@ -75,6 +77,9 @@ public struct PicturesView: View {
         .sheet(isPresented: $showingImport) {
             ImportSheet(model: model)
         }
+        .sheet(item: $personPicture) { picture in
+            PersonSheet(picture: picture, app: app) { model.findPerson($0) }
+        }
     }
 
     private var deleteTitle: String {
@@ -90,7 +95,13 @@ public struct PicturesView: View {
             delete: { if !model.selection.isEmpty { confirmingDelete = true } },
             quickLook: { listHandle.view?.showQuickLook() },
             listMode: $listMode,
-            focusList: focusList)
+            focusList: focusList,
+            findPerson: canFindPerson ? { personPicture = model.selectedPicture } : nil)
+    }
+
+    /// One local image is selected.
+    private var canFindPerson: Bool {
+        model.selectedPicture.map { FaceRecognition.canSearch($0.path) } ?? false
     }
 
     /// Keyboard focus to the table or thumbnails. Waits for the current
@@ -116,13 +127,23 @@ public struct PicturesView: View {
     private var listActions: PictureListActions {
         PictureListActions(
             delete: { confirmingDelete = true },
-            recalculateHash: { Task { await model.recalculateHashes() } })
+            recalculateHash: { Task { await model.recalculateHashes() } },
+            findPerson: { personPicture = $0 },
+            confirmPerson: model.listedPerson.map { person in
+                PictureListActions.ConfirmPerson(
+                    name: person.identifier,
+                    applies: { model.isSuggested($0) },
+                    action: { Task { await model.confirmPerson() } })
+            })
     }
 
     /// Development-only steps for window snapshots.
     private func runAutomation() async {
         if automation.contains("thumbnails") { listMode = .thumbnails }
         if automation.contains("table") { listMode = .table }
+        defer {
+            if automation.contains("person") { personPicture = model.selectedPicture }
+        }
         guard automation.contains("load") else { return }
         model.load()
         while model.isLoading { try? await Task.sleep(for: .milliseconds(50)) }
@@ -141,6 +162,7 @@ public struct PicturesView: View {
     private var listHeader: some View {
         HStack {
             Text(model.listing.title).font(.headline)
+            if let note = model.listingNote { Text(note).foregroundStyle(.secondary) }
             if model.isLoading { ProgressView().controlSize(.small) }
             Spacer()
             Text(countText).foregroundStyle(.secondary).monospacedDigit()
@@ -167,6 +189,9 @@ public struct PicturesView: View {
                 Button("Modified Files (⇧⌘H)") { model.findModified() }
                 Button("Duplicates (⇧⌘D)") { model.findDuplicates() }
                 Button("Pictures Without Tags (⇧⌘U)") { model.findUntagged() }
+                Divider()
+                Button("Person in Selected Picture… (⇧⌘P)") { personPicture = model.selectedPicture }
+                    .disabled(!canFindPerson)
             }
             Button("Import New Pictures…", systemImage: "square.and.arrow.down.on.square") {
                 showingImport = true

@@ -5,7 +5,7 @@
 import Foundation
 
 enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
-    case gettingStarted, findingPictures, editingPictures, files, importing,
+    case gettingStarted, findingPictures, editingPictures, persons, files, importing,
          tagsAndGroups, shortcuts, settings
 
     var id: String { rawValue }
@@ -15,6 +15,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .gettingStarted: "Getting Started"
         case .findingPictures: "Finding Pictures"
         case .editingPictures: "Tagging and Grouping"
+        case .persons: "Finding Persons"
         case .files: "Working with Files"
         case .importing: "Importing Pictures"
         case .tagsAndGroups: "Managing Tags and Groups"
@@ -28,6 +29,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .gettingStarted: "star"
         case .findingPictures: "magnifyingglass"
         case .editingPictures: "tag"
+        case .persons: "person.crop.rectangle"
         case .files: "doc"
         case .importing: "square.and.arrow.down.on.square"
         case .tagsAndGroups: "list.bullet.indent"
@@ -94,6 +96,23 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Save** (⌘S) writes the changes; **Revert** discards them. Selecting other pictures also discards unsaved changes.",
             ]),
         ]
+        case .persons: [
+            HelpSection("Find a person", [
+                "1. Control-click a picture and choose **Find Person…**, or select it and press ⇧⌘P.",
+                "2. Click the face of the person. If the picture shows only one face, it is marked already.",
+                "3. Enter the name, or choose one under **Known Persons**. If the face looks like someone you named before, the name is filled in; check it.",
+                "4. **Save and Find Pictures** stores the person and lists the pictures showing them. **Save Name** only stores the person.",
+                "To correct a mistake, open the picture again and save another name, or choose **Remove Name**.",
+            ]),
+            HelpSection("The result", [
+                "Pictures you confirmed come first, then suggestions, the most similar first. Suggestions are not stored: select the right ones and choose **Confirm as …** in the context menu. Each confirmed picture makes later searches better.",
+                "The first search reads every picture and can take long. **Cancel** (Esc) keeps what was done; later searches only read new and changed files. Videos, web addresses and very small faces are left out.",
+            ]),
+            HelpSection("Privacy and setup", [
+                "Everything happens on this Mac. Names, face positions and face data (numbers describing a face) are stored in your database. If its server is another computer, they are sent there; nothing is sent anywhere else.",
+                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
+            ]),
+        ]
         case .files: [
             HelpSection("Context menu", [
                 "Control-click pictures in the list, in the table or the thumbnails:",
@@ -101,6 +120,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "• **Open With**: lists the apps that can open the files; the default app comes first. **Other…** chooses any app.",
                 "• **Quick Look** (Space, ⌘Y): previews the files; the arrow keys move through the list while the preview is open.",
                 "• **Reveal in Finder** (⇧⌘R) and **Copy Path** (⌥⌘C).",
+                "• **Find Person…** (⇧⌘P): names a face and finds more pictures of the person. See **Finding Persons**.",
                 "• **Recalculate Hash**: reads the files again, e.g. after editing them.",
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
             ]),
@@ -206,6 +226,7 @@ enum HelpContent {
             Shortcut(keys: "⇧⌘H", action: "Find modified files"),
             Shortcut(keys: "⇧⌘D", action: "Find duplicates"),
             Shortcut(keys: "⇧⌘U", action: "Find pictures without tags"),
+            Shortcut(keys: "⇧⌘P", action: "Find a person in the selected picture"),
             Shortcut(keys: "⌘I", action: "Import new pictures"),
             Shortcut(keys: "⌘S", action: "Save the editor's changes"),
             Shortcut(keys: "Esc", action: "Cancel a running search"),

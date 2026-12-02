@@ -60,11 +60,13 @@ public struct LaunchOptions: Equatable, Sendable {
 public enum WindowSnapshot {
     public static func write(to path: String) -> Bool {
         guard let window = NSApplication.shared.windows.first(where: \.isVisible),
-              let view = window.contentView,
+              // An open sheet is what the steps asked for.
+              let view = (window.attachedSheet ?? window).contentView,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             return false
         }
         view.cacheDisplay(in: view.bounds, to: bitmap)
+        if let sheet = window.attachedSheet { window.endSheet(sheet) }  // blocks quitting
         guard let data = bitmap.representation(using: .png, properties: [:]) else { return false }
         return (try? data.write(to: URL(fileURLWithPath: path))) != nil
     }

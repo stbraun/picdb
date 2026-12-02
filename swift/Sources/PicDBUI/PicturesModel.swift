@@ -25,6 +25,7 @@ public final class PicturesModel {
     /// What the list currently shows.
     public enum Listing: Equatable, Sendable {
         case empty, filtered, missing, modified, duplicates, untagged, imported
+        case person(Person)
 
         public var title: String {
             switch self {
@@ -35,6 +36,7 @@ public final class PicturesModel {
             case .duplicates: "Duplicates (same hash)"
             case .untagged: "Pictures without tags"
             case .imported: "Imported pictures"
+            case .person(let person): "Pictures of \(person.identifier)"
             }
         }
     }
@@ -64,6 +66,10 @@ public final class PicturesModel {
     public private(set) var pictures: [PictureRecord] = []
     public private(set) var listing: Listing = .empty
     public private(set) var isLoading = false
+    /// Suggested pictures of the listed person: picture id to face id.
+    private var suggestedFaces: [Int: Int] = [:]
+    /// Files the last search for a person could not read.
+    private var unreadableFiles = 0
     /// Counts finished Load Pictures runs, so the view can move the focus
     /// to the list afterwards.
     public private(set) var filteredLoads = 0
@@ -175,6 +181,63 @@ public final class PicturesModel {
             whenEmpty: Notice(title: "No Pictures Without Tags",
                               message: "Every picture has at least one tag.")) { repo, _ in
             try await repo.picturesWithoutTags(limit: limit)
+        }
+    }
+
+    /// Pictures of a person: all pictures are searched for faces (only new
+    /// and changed files, after the first time), identified pictures come
+    /// first, then similar faces. Nothing is identified automatically.
+    public func findPerson(_ person: Person, pathPattern: String = "%",
+                           detector: Repository.FaceDetector? = nil) {
+        search(.person(person), activity: "Loading pictures…") { repo, report in
+            if detector == nil { try FaceRecognition.requireModel() }
+            let scan = try await repo.scanFaces(
+                of: repo.picturesToScan(pathPattern: pathPattern),
+                detector: detector ?? FaceRecognition.detectFaces(at:)
+            ) { done, total in
+                await report(Activity(title: "Searching for faces…", done: done, total: total))
+            }
+            try Task.checkCancellation()
+            await report(Activity(title: "Comparing faces…"))
+            let matches = try await repo.matches(forPerson: person.id)
+            let byID = Dictionary(uniqueKeysWithValues: try await repo
+                .pictures(ids: matches.map(\.pictureID)).map { ($0.id, $0) })
+            var found = Found(pictures: matches.compactMap { byID[$0.pictureID] })
+            for match in matches where match.similarity != nil {
+                found.suggestedFaces[match.pictureID] = match.faceID
+            }
+            found.unreadableFiles = scan.skipped.count
+            return found
+        }
+    }
+
+    /// The person whose pictures are listed.
+    public var listedPerson: Person? {
+        if case .person(let person) = listing { person } else { nil }
+    }
+
+    /// Whether some of these pictures are only suggested for the person.
+    public func isSuggested(_ pictures: [PictureRecord]) -> Bool {
+        listedPerson != nil && pictures.contains { suggestedFaces[$0.id] != nil }
+    }
+
+    /// Numbers shown next to the list title while a person is listed.
+    public var listingNote: String? {
+        guard listedPerson != nil else { return nil }
+        let suggested = pictures.count { suggestedFaces[$0.id] != nil }
+        var note = "\(pictures.count - suggested) confirmed, \(suggested) suggested"
+        if unreadableFiles > 0 { note += ", \(unreadableFiles) files not readable" }
+        return note
+    }
+
+    /// Identify the listed person in the selected suggestions.
+    public func confirmPerson() async {
+        guard let person = listedPerson else { return }
+        let faces = suggestedFaces.filter { selection.contains($0.key) }
+        guard !faces.isEmpty else { return }
+        await app.perform {
+            try await app.repository.confirmFaces(Array(faces.values), as: person.id)
+            for id in faces.keys { suggestedFaces[id] = nil }
         }
     }
 
@@ -375,6 +438,22 @@ public final class PicturesModel {
                      whenEmpty: Notice? = nil,
                      _ fetch: @escaping @Sendable (Repository, @escaping Report) async throws
                         -> [PictureRecord]) {
+        search(listing, activity: title, whenEmpty: whenEmpty) { repository, report in
+            Found(pictures: try await fetch(repository, report))
+        }
+    }
+
+    /// What a search found.
+    struct Found: Sendable {
+        var pictures: [PictureRecord]
+        var suggestedFaces: [Int: Int] = [:]
+        var unreadableFiles = 0
+    }
+
+    private func search(_ listing: Listing, activity title: String? = nil,
+                        whenEmpty: Notice? = nil,
+                        _ fetch: @escaping @Sendable (Repository, @escaping Report) async throws
+                            -> Found) {
         loading?.cancel()
         isLoading = true
         notice = nil
@@ -388,9 +467,12 @@ public final class PicturesModel {
                 }
             }
             await app.perform {
-                let result = try await fetch(repository, report)
+                let found = try await fetch(repository, report)
                 try Task.checkCancellation()
+                let result = found.pictures
                 pictures = result
+                suggestedFaces = found.suggestedFaces
+                unreadableFiles = found.unreadableFiles
                 self.listing = listing
                 selection = selection.intersection(result.map(\.id))
                 if result.isEmpty { notice = whenEmpty }

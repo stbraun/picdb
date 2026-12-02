@@ -27,6 +27,10 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     focus to the list, selecting the first picture if none is selected. The context menu has Open, Open With
     (registered apps, default first), Quick Look (also Space), Reveal in
     Finder, Copy Path, Recalculate Hash and Delete.
+  - **Find Person…** (context menu, ⇧⌘P) finds the faces in a picture,
+    asks for the name of the marked one, stores the person, and lists
+    pictures showing the same person. Suggestions are stored only after
+    **Confirm as …** in the context menu. Runs on this Mac only.
   - **Editor**, for one picture: identifier, path, description, and
     tag/group checkboxes.
   - **Editor**, for several pictures: only the checkboxes, for mass
@@ -79,6 +83,20 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    ```bash
    psql -U sb -d <database> -p 5432 -f scripts/migrate_unique_nulls_not_distinct.sql
    ```
+
+   `scripts/migrate_persons.sql` adds the tables for face recognition.
+
+   For face recognition, also install its model once with
+   `make face-model` (needs Python 3.12 and downloads about 128 MB plus
+   conversion tools), or copy ImageSearch's compiled model:
+
+   ```bash
+   make face-model MODEL=path/to/InsightFace-MBF.mlmodelc
+   ```
+
+   It goes to `~/Library/Application Support/PicDB/Models`. The InsightFace
+   model is for **non-commercial research use only**, so it is neither in
+   this repository nor in the app. PicDB itself downloads nothing.
 
 2. Configure the database in **PicDB > Settings…** (⌘,): database, user,
    password (optional, kept in the Keychain; PGPASSWORD works, too), host
@@ -215,6 +233,26 @@ erDiagram
          TEXT description
          INTEGER parent FK
       }
+      PERSONS {
+         INTEGER id PK
+         TEXT identifier
+         TEXT description
+      }
+      FACE_SCANS {
+         INTEGER picture PK
+         TEXT model
+         TEXT stamp
+      }
+      FACES {
+         INTEGER id PK
+         INTEGER picture FK
+         INTEGER person FK
+         FLOAT x
+         FLOAT y
+         FLOAT width
+         FLOAT height
+         BYTEA embedding
+      }
       PICTURE2TAG {
          INTEGER picture FK
          INTEGER tag FK
@@ -234,6 +272,9 @@ erDiagram
       GROUPS ||--o{ PICTURE2GROUP : contains
       GROUPS ||--o{ GROUP2TAG : has
       TAGS ||--o{ GROUP2TAG : tagged_by
+      PICTURES ||--o| FACE_SCANS : scanned
+      FACE_SCANS ||--o{ FACES : found
+      PERSONS ||--o{ FACES : identified_as
       TAGS ||--o{ TAGS : parent_child
       GROUPS ||--o{ GROUPS : parent_child
 ```

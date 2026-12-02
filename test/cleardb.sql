@@ -13,3 +13,4 @@ WHERE tag IN (SELECT id FROM tags WHERE identifier LIKE 'UT\_%');
 DELETE FROM tags WHERE identifier LIKE 'UT\_%';
 DELETE FROM pictures WHERE identifier LIKE 'UT\_%';
 DELETE FROM groups WHERE identifier LIKE 'UT\_%';
+DELETE FROM persons WHERE identifier LIKE 'UT\_%';

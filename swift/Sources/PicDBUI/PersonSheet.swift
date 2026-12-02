@@ -1,0 +1,252 @@
+// Find Person: mark a face in a picture, name the person, and look for the
+// person in all pictures. Works on this Mac only, see FaceRecognition.
+
+import Observation
+import PicDBCore
+import SwiftUI
+
+@MainActor @Observable
+final class PersonIdentification {
+    let picture: PictureRecord
+    private(set) var image: CGImage?
+    private(set) var faces: [FaceRecord] = []
+    private(set) var persons: [Person] = []
+    private(set) var isBusy = true
+    var errorMessage: String?
+    /// The marked face.
+    private(set) var markedID: Int?
+    var name = ""
+    /// How similar the marked face is to the person suggested for it.
+    private(set) var suggestion: (person: Person, similarity: Float)?
+    private var identified: [FaceRecord] = []
+    private let repository: Repository
+    private let detector: Repository.FaceDetector?
+
+    init(picture: PictureRecord, repository: Repository,
+         detector: Repository.FaceDetector? = nil) {
+        self.picture = picture
+        self.repository = repository
+        self.detector = detector
+    }
+
+    var marked: FaceRecord? { faces.first { $0.id == markedID } }
+
+    func personName(of face: FaceRecord) -> String? {
+        persons.first { $0.id == face.personID }?.identifier
+    }
+
+    var canSave: Bool {
+        !isBusy && marked != nil && !trimmedName.isEmpty
+    }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Find the faces of the picture. A single face is marked at once.
+    func load() async {
+        await perform {
+            let path = picture.path
+            image = try await Task.detached(priority: .userInitiated) {
+                try ImageLoading.displayImage(at: MediaFiles.localFileURL(for: path),
+                                              maxPixelSize: 1200)
+            }.value
+            if detector == nil { try FaceRecognition.requireModel() }
+            let report = try await repository.scanFaces(
+                of: [(picture.id, path)],
+                detector: detector ?? FaceRecognition.detectFaces(at:))
+            if let reason = report.skipped[path] { throw PicDBError.faceRecognition(reason) }
+            try await reload()
+            let open = faces.filter { $0.personID == nil }
+            if faces.count == 1 { mark(faces[0].id) } else if open.count == 1 { mark(open[0].id) }
+        }
+    }
+
+    private func reload() async throws {
+        faces = try await repository.faces(forPicture: picture.id)
+        persons = try await repository.allPersons()
+        identified = try await repository.identifiedFaces()
+    }
+
+    /// Mark a face and fill in its name, or the most similar person's.
+    func mark(_ id: Int) {
+        markedID = id
+        suggestion = nil
+        name = ""
+        guard let face = marked else { return }
+        if let known = personName(of: face) {
+            name = known
+            return
+        }
+        let best = identified
+            .map { ($0, FaceRecognition.similarity($0.embedding, face.embedding)) }
+            .max { $0.1 < $1.1 }
+        if let (match, similarity) = best, similarity >= FaceRecognition.matchThreshold,
+           let person = persons.first(where: { $0.id == match.personID }) {
+            suggestion = (person, similarity)
+            name = person.identifier
+        }
+    }
+
+    /// Store the marked face under the entered name; nil if that failed.
+    /// The name of a known person matches regardless of case.
+    func save() async -> Person? {
+        guard canSave, let face = marked else { return nil }
+        let known = persons.first {
+            $0.identifier.compare(trimmedName, options: .caseInsensitive) == .orderedSame
+        }
+        var saved: Person?
+        await perform {
+            saved = try await repository.identifyFace(face.id, as: known?.identifier ?? trimmedName)
+            try await reload()
+            mark(face.id)
+        }
+        return saved
+    }
+
+    func removeName() async {
+        guard let face = marked else { return }
+        await perform {
+            try await repository.removeIdentification(ofFace: face.id)
+            try await reload()
+            markedID = face.id
+            suggestion = nil
+            name = ""
+        }
+    }
+
+    private func perform(_ body: () async throws -> Void) async {
+        isBusy = true
+        errorMessage = nil
+        do { try await body() } catch is CancellationError {} catch {
+            errorMessage = String(describing: error)
+        }
+        isBusy = false
+    }
+}
+
+struct PersonSheet: View {
+    @State private var model: PersonIdentification
+    /// Look for the person in all pictures.
+    let find: (Person) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var nameFocused: Bool
+
+    init(picture: PictureRecord, app: AppModel, find: @escaping (Person) -> Void) {
+        _model = State(initialValue: PersonIdentification(picture: picture,
+                                                          repository: app.repository))
+        self.find = find
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Find Person").font(.title2.bold())
+            preview
+                .frame(height: 380)
+                .frame(maxWidth: .infinity)
+            Text(hint)
+                .foregroundStyle(model.errorMessage == nil ? Color.secondary : Color.red)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                TextField("Name of the marked person", text: $model.name)
+                    .focused($nameFocused)
+                Menu("Known Persons") {
+                    ForEach(model.persons) { person in
+                        Button(person.identifier) { model.name = person.identifier }
+                    }
+                }
+                .fixedSize()
+                .disabled(model.persons.isEmpty)
+            }
+            .disabled(model.marked == nil || model.isBusy)
+            HStack {
+                HelpButton(topic: .persons)
+                if model.marked?.personID != nil {
+                    Button("Remove Name") { Task { await model.removeName() } }
+                        .disabled(model.isBusy)
+                }
+                Spacer()
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save Name") { Task { _ = await model.save() } }
+                    .disabled(!model.canSave)
+                Button("Save and Find Pictures") {
+                    Task {
+                        guard let person = await model.save() else { return }
+                        dismiss()
+                        find(person)
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!model.canSave)
+            }
+        }
+        .padding(20)
+        .frame(width: 640)
+        .task { await model.load() }
+        .onChange(of: model.markedID) { nameFocused = true }
+    }
+
+    private var hint: String {
+        if let message = model.errorMessage { return message }
+        if model.isBusy { return "Looking for faces…" }
+        if model.faces.isEmpty { return "No face found in this picture." }
+        guard let face = model.marked else { return "Click the face of the person." }
+        if let name = model.personName(of: face) { return "This face is saved as \(name)." }
+        if let suggestion = model.suggestion {
+            return "Looks like \(suggestion.person.identifier). Check the name before saving."
+        }
+        return "Enter the name of the marked person."
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        if let image = model.image {
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .scaledToFit()
+                .overlay {
+                    GeometryReader { geometry in
+                        ForEach(model.faces) { face in
+                            FaceBox(name: model.personName(of: face),
+                                    isMarked: face.id == model.markedID) { model.mark(face.id) }
+                                .frame(width: face.box.width * geometry.size.width,
+                                       height: face.box.height * geometry.size.height)
+                                .position(x: face.box.midX * geometry.size.width,
+                                          y: face.box.midY * geometry.size.height)
+                        }
+                    }
+                }
+                .overlay { if model.isBusy { ProgressView() } }
+        } else if model.isBusy {
+            ProgressView()
+        } else {
+            Image(systemName: "photo.badge.exclamationmark").font(.largeTitle)
+        }
+    }
+}
+
+private struct FaceBox: View {
+    let name: String?
+    let isMarked: Bool
+    let mark: () -> Void
+
+    var body: some View {
+        Button(action: mark) {
+            Rectangle()
+                .strokeBorder(isMarked ? Color.yellow : Color.white, lineWidth: isMarked ? 3 : 2)
+                .shadow(color: .black, radius: 1)
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if let name {
+                        Text(name)
+                            .font(.caption)
+                            .padding(.horizontal, 4)
+                            .background(.regularMaterial, in: Capsule())
+                            .fixedSize()
+                            .offset(y: 18)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Face: \(name ?? "not named")")
+        .accessibilityAddTraits(isMarked ? .isSelected : [])
+    }
+}

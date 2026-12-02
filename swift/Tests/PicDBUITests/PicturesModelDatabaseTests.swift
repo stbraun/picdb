@@ -2,6 +2,7 @@
 // delete, hash recalculation and import, as the views call them. Fixtures
 // carry a per-test UT_ prefix and are removed after every test.
 
+import AppKit
 import Foundation
 import Testing
 @testable import PicDBCore
@@ -194,5 +195,75 @@ import PicDBTestSupport
         #expect(model.listing == .imported)
         #expect(model.pictures.map(\.identifier) == files)
         #expect(model.importProgress == nil)
+    }
+
+    // MARK: Persons
+
+    /// Only this test's files have faces: "anna" and "similar".
+    private static let detector: Repository.FaceDetector = { url in
+        switch try? String(contentsOf: url, encoding: .utf8) {
+        case "anna": [DetectedFace(box: CGRect(x: 0, y: 0, width: 1, height: 1), embedding: [1, 0, 0])]
+        case "similar": [DetectedFace(box: CGRect(x: 0, y: 0, width: 1, height: 1), embedding: [0.8, 0.6, 0])]
+        default: []
+        }
+    }
+
+    @Test func findAndConfirmPerson() async throws {
+        let anna = try await picture(file: "anna")
+        let similar = try await picture(file: "similar")
+        let nobody = try await picture(file: "nobody")
+        _ = try await repo.scanFaces(of: [(anna.id, anna.path)], detector: Self.detector)
+        let face = try #require(try await repo.faces(forPicture: anna.id).first)
+        let person = try await repo.identifyFace(face.id, as: name("Person"))
+
+        model.findPerson(person, pathPattern: "%" + db.prefix + "%", detector: Self.detector)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.listedPerson == person)
+        #expect(model.pictures.map(\.id) == [anna.id, similar.id])
+        #expect(model.isSuggested([similar]) && !model.isSuggested([anna, nobody]))
+        #expect(model.listingNote?.hasPrefix("1 confirmed, 1 suggested") == true)
+
+        model.selection = [similar.id]
+        await model.confirmPerson()
+        #expect(!model.isSuggested([similar]))
+        #expect(try await repo.faces(forPicture: similar.id).first?.personID == person.id)
+    }
+
+    @Test func personSheetSuggestsKnownPersons() async throws {
+        // The sheet decodes the picture, so a real image file is needed.
+        func image(_ shade: CGFloat) async throws -> PictureRecord {
+            let identifier = name("P")
+            let url = folder.appendingPathComponent(identifier + ".png")
+            let context = try #require(CGContext(
+                data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(gray: shade, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+            let bitmap = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+            try #require(bitmap.representation(using: .png, properties: [:])).write(to: url)
+            return try await repo.addPicture(NewPicture(identifier: identifier, path: url.path))
+        }
+        let embedding: [Float] = [0, 0, 1]
+        let detector: Repository.FaceDetector = { _ in
+            [DetectedFace(box: CGRect(x: 0, y: 0, width: 1, height: 1), embedding: embedding)]
+        }
+        let person = name("Person")
+        let first = PersonIdentification(picture: try await image(0), repository: repo,
+                                         detector: detector)
+        await first.load()
+        #expect(first.errorMessage == nil && first.marked != nil && first.name.isEmpty)
+        #expect(!first.canSave)
+        first.name = person
+        #expect(await first.save()?.identifier == person)
+
+        let second = PersonIdentification(picture: try await image(1), repository: repo,
+                                          detector: detector)
+        await second.load()
+        #expect(second.name == person && second.suggestion?.person.identifier == person)
+        second.name = person.uppercased()
+        #expect(await second.save()?.identifier == person)  // same person, any case
+        await second.removeName()
+        #expect(second.marked?.personID == nil)
     }
 }

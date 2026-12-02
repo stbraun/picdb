@@ -32,6 +32,7 @@ public struct TestDatabase: Sendable {
             DELETE FROM pictures WHERE starts_with(identifier, :'prefix');
             DELETE FROM tags WHERE starts_with(identifier, :'prefix');
             DELETE FROM groups WHERE starts_with(identifier, :'prefix');
+            DELETE FROM persons WHERE starts_with(identifier, :'prefix');
             """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
