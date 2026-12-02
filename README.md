@@ -49,11 +49,14 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     deleted.
   - Move an entry by dragging it onto another one, after a confirmation.
   - A group's tags are edited in its editor.
+  - **Add to Picture Filter** (context menu, or ⇧⌘L for the selected
+    entry) makes a tag or group required in the Pictures filter.
   - The details show an entry's path, picture count and first pictures,
     as a table or as thumbnails.
 - **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘3 for
   the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
-  Find functions, ⌘I to import, ⌘N for a new tag or group, ⌫ to delete.
+  Find functions, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
+  or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
   log file, with a connection test; saving reconnects at once.
 - **Help** (⌘?): a searchable help window, including all shortcuts.

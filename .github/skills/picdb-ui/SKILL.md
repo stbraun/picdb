@@ -38,6 +38,11 @@ user-invocable: true
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`;
   their `PictureSample` shows the first pictures as table or thumbnails
   (`PictureListModeControls`, choice shared by both tabs).
+  `ContentView` owns the `PicturesModel` and passes it to `PicturesView`;
+  `TagsView`/`GroupsView` get an `addToPictureFilter` closure
+  (`requireTag`/`requireGroup`) for the context menu item "Add to Picture
+  Filter" and ⇧⌘L (`HierarchyCommandContext.addSelectionToPictureFilter`).
+  `HierarchyChooser` unfolds the parents of newly chosen entries.
 - Tag and group trees everywhere (tabs, `FilterPane`, `PictureEditor`):
   `HierarchyOutline`, an `NSOutlineView` wrapper with SwiftUI rows hosted in
   the cells, optional selection, context menu (`OutlineMenuItem`), ⌫ and
