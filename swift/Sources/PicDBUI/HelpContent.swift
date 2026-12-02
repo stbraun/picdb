@@ -102,7 +102,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("Find a person", [
                 "1. Control-click a picture and choose **Find Person…**, or select it and press ⇧⌘P.",
                 "2. Click the face of the person. If the picture shows only one face, it is marked already.",
-                "3. Enter the name, or choose one under **Known Persons**. If the face looks like someone you named before, the name is filled in; check it.",
+                "3. Enter the name. Names you used before are completed while you type (press ⌫ to reject the completion); the arrow in the field lists them all. The text above the field says whether the name is new. If the face looks like someone you named before, the name is filled in; check it.",
                 "4. **Save and Find Pictures** stores the person and lists the pictures showing them. **Save Name** only stores the person.",
                 "To correct a mistake, open the picture again and save another name, or choose **Remove Name**.",
             ]),

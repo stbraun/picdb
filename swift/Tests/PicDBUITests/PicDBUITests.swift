@@ -235,6 +235,53 @@ typealias Tag = PicDBCore.Tag
     }
 }
 
+@Suite struct PersonNameFieldTests {
+    private static let names = ["Ann", "Anna", "Jürgen", "Zoë"]
+
+    @Test func completesKnownNames() {
+        func complete(_ text: String) -> String? {
+            PersonNameField.completion(of: text, in: Self.names)
+        }
+        #expect(complete("") == nil)
+        #expect(complete("an") == "Ann")
+        #expect(complete("ANN") == "Ann")    // complete name, not Anna
+        #expect(complete("anna") == "Anna")
+        #expect(complete("JÜ") == "Jürgen")
+        #expect(complete("Ju") == nil)       // another letter
+        #expect(complete("nna") == nil)      // only the start
+    }
+
+    /// Typing in the real field completes the name and reports it.
+    @Test @MainActor func typingCompletes() async throws {
+        final class Box { var name = "" }
+        let box = Box()
+        let binding = Binding(get: { box.name }, set: { box.name = $0 })
+        let hosting = NSHostingView(rootView: PersonNameField(
+            name: binding, names: Self.names, focusID: nil).frame(width: 200))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSComboBox? {
+            view as? NSComboBox ?? view.subviews.lazy.compactMap(find).first
+        }
+        let combo = try #require(find(hosting))
+        window.makeFirstResponder(combo)
+        let editor = try #require(combo.currentEditor() as? NSTextView)
+        func type(_ text: String) async {
+            editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        await type("z")
+        #expect(combo.stringValue == "Zoë" && box.name == "Zoë")
+        #expect(editor.selectedRange() == NSRange(location: 1, length: 2))
+        await type("a")  // replaces the completion: a new name
+        #expect(combo.stringValue.lowercased() == "za" && box.name == combo.stringValue)
+        window.close()
+    }
+}
+
 @Suite struct HelpTests {
     @Test func everyParagraphIsValidMarkdown() throws {
         for topic in HelpTopic.allCases {

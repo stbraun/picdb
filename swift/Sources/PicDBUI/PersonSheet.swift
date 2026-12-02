@@ -42,6 +42,16 @@ final class PersonIdentification {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// The known person with the entered name.
+    var enteredPerson: Person? {
+        persons.first {
+            $0.identifier.compare(trimmedName, options: .caseInsensitive) == .orderedSame
+        }
+    }
+
+    /// The entered name will create a person.
+    var isNewPerson: Bool { !trimmedName.isEmpty && enteredPerson == nil }
+
     /// Find the faces of the picture. A single face is marked at once.
     func load() async {
         await perform {
@@ -95,9 +105,7 @@ final class PersonIdentification {
     /// The name of a known person matches regardless of case.
     func save() async -> Person? {
         guard canSave, let face = marked else { return nil }
-        let known = persons.first {
-            $0.identifier.compare(trimmedName, options: .caseInsensitive) == .orderedSame
-        }
+        let known = enteredPerson
         var saved: Person?
         await perform {
             saved = try await repository.identifyFace(face.id, as: known?.identifier ?? trimmedName)
@@ -133,7 +141,6 @@ struct PersonSheet: View {
     /// Look for the person in all pictures.
     let find: (Person) -> Void
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var nameFocused: Bool
 
     init(picture: PictureRecord, app: AppModel, find: @escaping (Person) -> Void) {
         _model = State(initialValue: PersonIdentification(picture: picture,
@@ -150,17 +157,9 @@ struct PersonSheet: View {
             Text(hint)
                 .foregroundStyle(model.errorMessage == nil ? Color.secondary : Color.red)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                TextField("Name of the marked person", text: $model.name)
-                    .focused($nameFocused)
-                Menu("Known Persons") {
-                    ForEach(model.persons) { person in
-                        Button(person.identifier) { model.name = person.identifier }
-                    }
-                }
-                .fixedSize()
-                .disabled(model.persons.isEmpty)
-            }
+            PersonNameField(name: $model.name, names: model.persons.map(\.identifier),
+                            placeholder: "Name of the marked person",
+                            focusID: model.markedID)
             .disabled(model.marked == nil || model.isBusy)
             HStack {
                 HelpButton(topic: .persons)
@@ -186,7 +185,6 @@ struct PersonSheet: View {
         .padding(20)
         .frame(width: 640)
         .task { await model.load() }
-        .onChange(of: model.markedID) { nameFocused = true }
     }
 
     private var hint: String {
@@ -194,10 +192,14 @@ struct PersonSheet: View {
         if model.isBusy { return "Looking for faces…" }
         if model.faces.isEmpty { return "No face found in this picture." }
         guard let face = model.marked else { return "Click the face of the person." }
-        if let name = model.personName(of: face) { return "This face is saved as \(name)." }
-        if let suggestion = model.suggestion {
+        if model.isNewPerson { return "This name is new: the person will be added." }
+        if let name = model.personName(of: face), model.enteredPerson?.id == face.personID {
+            return "This face is saved as \(name)."
+        }
+        if let suggestion = model.suggestion, model.enteredPerson == suggestion.person {
             return "Looks like \(suggestion.person.identifier). Check the name before saving."
         }
+        if let person = model.enteredPerson { return "Known person: \(person.identifier)." }
         return "Enter the name of the marked person."
     }
 

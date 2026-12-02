@@ -63,7 +63,7 @@ Face recognition
 - `FaceRecognition.swift` (Vision + InsightFace model from
   `~/Library/Application Support/PicDB/Models`, `make face-model`; never
   bundle the model: non-commercial license), `Repository+Persons.swift`,
-  `PersonSheet.swift`, `PersonByNameSheet.swift`, `PicturesModel.findPerson`. Local only: no network
+  `PersonSheet.swift`, `PersonNameField.swift`, `PersonByNameSheet.swift`, `PicturesModel.findPerson`. Local only: no network
   code.
 - Only the user identifies faces; matches are suggestions and not stored.
   Rejections (Not …) are stored per face and person (`face_rejections`).
