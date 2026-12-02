@@ -112,11 +112,12 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("The result", [
                 "Pictures you confirmed come first, then suggestions, the most similar first. Suggestions are not stored: select the right ones and choose **Confirm as …** in the context menu. Each confirmed picture makes later searches better.",
+                "**Not …** in the context menu takes wrong pictures off the list and remembers that these faces are not this person. They can still be suggested for other persons, and the picture can be suggested again if another face in it looks similar. On confirmed pictures it also removes the name, after asking. To undo it, save the name again with **Find Person…**.",
                 "The first search reads every picture and can take long. **Cancel** (Esc) keeps what was done; later searches only read new and changed files. Videos, web addresses and very small faces are left out.",
             ]),
             HelpSection("Privacy and setup", [
                 "Everything happens on this Mac. Names, face positions and face data (numbers describing a face) are stored in your database. If its server is another computer, they are sent there; nothing is sent anywhere else.",
-                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
+                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql` and `scripts/migrate_face_rejections.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
             ]),
         ]
         case .files: [

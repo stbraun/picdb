@@ -7,6 +7,7 @@ import SwiftUI
 public struct PicturesView: View {
     @State private var model: PicturesModel
     @State private var confirmingDelete = false
+    @State private var confirmingRejection = false
     @State private var showingImport = false
     @State private var showingPersonByName = false
     /// Picture of the Find Person sheet.
@@ -67,6 +68,11 @@ public struct PicturesView: View {
         } message: {
             Text("Tag and group assignments are removed, too. Files stay on disk "
                  + "unless you move them to the Trash.")
+        }
+        .confirmationDialog(rejectionTitle, isPresented: $confirmingRejection) {
+            Button("Remove Name", role: .destructive) { Task { await model.rejectPerson() } }
+        } message: {
+            Text("PicDB remembers that the faces in the selected pictures are not this person.")
         }
         .alert(model.notice?.title ?? "", isPresented: Binding(
             get: { model.notice != nil },
@@ -135,12 +141,31 @@ public struct PicturesView: View {
             delete: { confirmingDelete = true },
             recalculateHash: { Task { await model.recalculateHashes() } },
             findPerson: { personPicture = $0 },
-            confirmPerson: model.listedPerson.map { person in
-                PictureListActions.ConfirmPerson(
-                    name: person.identifier,
+            personActions: model.listedPerson.map { person in
+                [PictureListActions.PersonAction(
+                    title: "Confirm as \(person.identifier)",
                     applies: { model.isSuggested($0) },
-                    action: { Task { await model.confirmPerson() } })
-            })
+                    action: { Task { await model.confirmPerson() } }),
+                 PictureListActions.PersonAction(
+                    title: "Not \(person.identifier)",
+                    applies: { !$0.isEmpty },
+                    action: rejectPerson)]
+            } ?? [])
+    }
+
+    /// Suggestions are rejected at once; names the user gave only after asking.
+    private func rejectPerson() {
+        if model.selectedConfirmed.isEmpty {
+            Task { await model.rejectPerson() }
+        } else {
+            confirmingRejection = true
+        }
+    }
+
+    private var rejectionTitle: String {
+        let count = model.selectedConfirmed.count
+        return "Remove the name \(model.listedPerson?.identifier ?? "") from "
+            + "\(count) confirmed picture\(count == 1 ? "" : "s")?"
     }
 
     /// Development-only steps for window snapshots.

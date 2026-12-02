@@ -19,6 +19,7 @@ final class PersonIdentification {
     /// How similar the marked face is to the person suggested for it.
     private(set) var suggestion: (person: Person, similarity: Float)?
     private var identified: [FaceRecord] = []
+    private var rejections: [Int: Set<Int>] = [:]
     private let repository: Repository
     private let detector: Repository.FaceDetector?
 
@@ -64,9 +65,11 @@ final class PersonIdentification {
         faces = try await repository.faces(forPicture: picture.id)
         persons = try await repository.allPersons()
         identified = try await repository.identifiedFaces()
+        rejections = try await repository.rejections(forPicture: picture.id)
     }
 
-    /// Mark a face and fill in its name, or the most similar person's.
+    /// Mark a face and fill in its name, or the most similar person's
+    /// (never one rejected for this face).
     func mark(_ id: Int) {
         markedID = id
         suggestion = nil
@@ -76,7 +79,9 @@ final class PersonIdentification {
             name = known
             return
         }
+        let rejected = rejections[id] ?? []
         let best = identified
+            .filter { face in face.personID.map { !rejected.contains($0) } ?? false }
             .map { ($0, FaceRecognition.similarity($0.embedding, face.embedding)) }
             .max { $0.1 < $1.1 }
         if let (match, similarity) = best, similarity >= FaceRecognition.matchThreshold,

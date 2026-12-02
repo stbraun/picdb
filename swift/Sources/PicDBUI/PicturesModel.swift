@@ -254,6 +254,29 @@ public final class PicturesModel {
         await loadPersons()
     }
 
+    /// Selected pictures in which the user identified the listed person.
+    public var selectedConfirmed: [PictureRecord] {
+        guard listedPerson != nil else { return [] }
+        return selectedPictures.filter { suggestedFaces[$0.id] == nil }
+    }
+
+    /// The selected pictures do not show the listed person: remember that,
+    /// remove the name where it was given, and take them off the list.
+    public func rejectPerson() async {
+        guard let person = listedPerson else { return }
+        let rejected = Set(selectedPictures.map(\.id))
+        guard !rejected.isEmpty else { return }
+        let faces = suggestedFaces.filter { rejected.contains($0.key) }
+        let confirmed = rejected.subtracting(faces.keys)
+        await app.perform {
+            try await app.repository.rejectPerson(person.id, faceIDs: Array(faces.values),
+                                                  identifiedIn: Array(confirmed))
+            for id in rejected { suggestedFaces[id] = nil }
+            pictures.removeAll { rejected.contains($0.id) }
+            selection.subtract(rejected)
+        }
+    }
+
     /// Stop the running search; the list keeps its previous contents.
     public func cancelSearch() {
         loading?.cancel()

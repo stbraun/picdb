@@ -7,8 +7,8 @@ import PostgresNIO
 
 extension PicDBError {
     static let personTablesMissing = PicDBError.faceRecognition(
-        "This database has no tables for persons yet. "
-        + "Run scripts/migrate_persons.sql on it (see README).")
+        "This database lacks tables for face recognition. Run scripts/migrate_persons.sql "
+        + "and scripts/migrate_face_rejections.sql on it (see README).")
 }
 
 public struct FaceScanReport: Sendable, Equatable {
@@ -137,6 +137,23 @@ extension Repository {
         }
     }
 
+    /// Persons rejected for the faces of a picture, by face id.
+    public func rejections(forPicture pictureID: Int) async throws -> [Int: Set<Int>] {
+        try await withPersonTables {
+            try await read { db in
+                let rows = try await db.query("""
+                    SELECT r.face, r.person FROM face_rejections r JOIN faces f ON f.id = r.face
+                    WHERE f.picture = \(pictureID)
+                    """, logger: logger)
+                var result: [Int: Set<Int>] = [:]
+                for try await (face, person) in rows.decode((Int, Int).self) {
+                    result[face, default: []].insert(person)
+                }
+                return result
+            }
+        }
+    }
+
     /// Faces the user identified, of one person or of all.
     public func identifiedFaces(of personID: Int? = nil) async throws -> [FaceRecord] {
         try await withPersonTables {
@@ -155,18 +172,20 @@ extension Repository {
 
     /// Pictures of a person: identified ones first (by path), then
     /// suggestions, the most similar first. Faces identified as somebody
-    /// else are never suggested.
+    /// else, or rejected for this person, are never suggested.
     public func matches(forPerson personID: Int,
                         threshold: Float = FaceRecognition.matchThreshold)
         async throws -> [PersonMatch] {
         let references = try await identifiedFaces(of: personID)
         let identified = Set(references.map(\.pictureID))
-        let best = try await read { db in
+        let best = try await withPersonTables { try await read { db in
             var best: [Int: PersonMatch] = [:]
             let rows = try await db.query("""
                 SELECT f.id, f.picture, f.embedding
                 FROM faces f JOIN face_scans s ON s.picture = f.picture
                 WHERE s.model = \(FaceRecognition.modelID) AND f.person IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM face_rejections r
+                                  WHERE r.face = f.id AND r.person = \(personID))
                 """, logger: logger)
             for try await (id, picture, data) in rows.decode((Int, Int, ByteBuffer).self) {
                 guard !identified.contains(picture) else { continue }
@@ -180,7 +199,7 @@ extension Repository {
                 }
             }
             return best
-        }
+        } }
         var seen = Set<Int>()
         let known = references.filter { seen.insert($0.pictureID).inserted }.map {
             PersonMatch(pictureID: $0.pictureID, faceID: $0.id, similarity: nil)
@@ -290,12 +309,12 @@ extension Repository {
         }
     }
 
-    /// Replace the faces of a picture, keeping identifications where the
-    /// face is still there. Does nothing if this scan is stored already, so
+    /// Replace the faces of a picture, keeping identifications and
+    /// rejections where the face is still there. Does nothing if this scan is stored already, so
     /// face ids stay valid when two scans meet.
     func saveFaces(_ faces: [DetectedFace], ofPicture pictureID: Int, stamp: String)
         async throws {
-        try await transaction { db in
+        try await withPersonTables { try await transaction { db in
             // The upsert locks the row until the end of the transaction.
             let changed = try await db.query("""
                 INSERT INTO face_scans AS s (picture, model, stamp)
@@ -305,23 +324,33 @@ extension Repository {
                 RETURNING picture
                 """, logger: logger).collect(Int.self)
             guard !changed.isEmpty else { return }
-            let named = try await db.query("""
+            let old = try await db.query("""
                 SELECT id, picture, person, x, y, width, height, embedding FROM faces
-                WHERE picture = \(pictureID) AND person IS NOT NULL
+                WHERE picture = \(pictureID)
                 """, logger: logger).faces()
-            let persons = FaceRecognition.carryOver(named.compactMap { face in
-                face.personID.map { (DetectedFace(box: face.box, embedding: face.embedding), $0) }
+            let origins = FaceRecognition.carryOver(old.map {
+                DetectedFace(box: $0.box, embedding: $0.embedding)
             }, to: faces)
-            _ = try await db.query("DELETE FROM faces WHERE picture = \(pictureID)", logger: logger)
-            for (face, person) in zip(faces, persons) {
-                _ = try await db.query("""
+            for (face, origin) in zip(faces, origins) {
+                let earlier = origin.map { old[$0] }
+                let person = earlier?.personID
+                let id = try await db.query("""
                     INSERT INTO faces (picture, person, x, y, width, height, embedding)
                     VALUES (\(pictureID), \(person), \(Double(face.box.minX)),
                             \(Double(face.box.minY)), \(Double(face.box.width)),
                             \(Double(face.box.height)), \(Embedding.encode(face.embedding)))
-                    """, logger: logger)
+                    RETURNING id
+                    """, logger: logger).collect(Int.self)[0]
+                if let earlier {
+                    _ = try await db.query("""
+                        INSERT INTO face_rejections (face, person)
+                        SELECT \(id)::int, person FROM face_rejections WHERE face = \(earlier.id)
+                        """, logger: logger)
+                }
             }
-        }
+            let oldIDs = old.map(\.id)
+            _ = try await db.query("DELETE FROM faces WHERE id = ANY(\(oldIDs))", logger: logger)
+        } }
     }
 
     // MARK: Identification
@@ -352,6 +381,9 @@ extension Repository {
                 guard !updated.isEmpty else {
                     throw PicDBError.unknownEntity("The picture has changed. Open it again.")
                 }
+                _ = try await db.query("""
+                    DELETE FROM face_rejections WHERE face = \(faceID) AND person = \(person.id)
+                    """, logger: logger)
                 return person
             }
         }
@@ -365,6 +397,34 @@ extension Repository {
                 _ = try await db.query("""
                     UPDATE faces SET person = \(personID)
                     WHERE id = ANY(\(faceIDs)) AND person IS NULL
+                    """, logger: logger)
+                _ = try await db.query("""
+                    DELETE FROM face_rejections r USING faces f
+                    WHERE f.id = r.face AND f.id = ANY(\(faceIDs))
+                      AND f.person = \(personID) AND r.person = \(personID)
+                    """, logger: logger)
+            }
+        }
+    }
+
+    /// Remember that faces do not show a person: the given (suggested) faces
+    /// and those identified as the person in the given pictures, which lose
+    /// the name. Other persons of the faces are not affected.
+    public func rejectPerson(_ personID: Int, faceIDs: [Int], identifiedIn pictureIDs: [Int])
+        async throws {
+        try await withPersonTables {
+            try await transaction { db in
+                _ = try await db.query("""
+                    INSERT INTO face_rejections (face, person)
+                    SELECT id, \(personID)::int FROM faces
+                    WHERE id = ANY(\(faceIDs))
+                       OR (picture = ANY(\(pictureIDs)) AND person = \(personID))
+                    ON CONFLICT DO NOTHING
+                    """, logger: logger)
+                _ = try await db.query("""
+                    UPDATE faces SET person = NULL
+                    WHERE person = \(personID)
+                      AND (id = ANY(\(faceIDs)) OR picture = ANY(\(pictureIDs)))
                     """, logger: logger)
             }
         }

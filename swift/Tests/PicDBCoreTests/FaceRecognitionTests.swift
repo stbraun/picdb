@@ -38,10 +38,10 @@ import PicDBTestSupport
     }
 
     @Test func namesFollowPlaceOrLikeness() {
-        let old = [(face(0, [1, 0, 0]), 7), (face(0.5, [0, 1, 0]), 8)]
+        let old = [face(0, [1, 0, 0]), face(0.5, [0, 1, 0])]
         // First: same place. Second: moved, same embedding. Third: new.
         let new = [face(0.01, [0, 0, 1]), face(0.8, [0, 1, 0]), face(0.3, [0, 0, 1])]
-        #expect(FaceRecognition.carryOver(old, to: new) == [7, 8, nil])
+        #expect(FaceRecognition.carryOver(old, to: new) == [0, 1, nil])
         #expect(FaceRecognition.carryOver(old, to: []) == [])
     }
 
@@ -125,6 +125,53 @@ import PicDBTestSupport
             try await repo.removeIdentification(ofFace: face.id)
             #expect(try await repo.faces(forPicture: a.id)[0].personID == nil)
             #expect(try await repo.allPersons().contains { $0.id == person.id })
+        }
+    }
+
+    @Test func rejectedFacesAreNotSuggested() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0,0")
+            let b = try await picture(repo, "0.96,0.28,0,0,0;0.8,0.6,0,0,0")
+            let c = try await picture(repo, "0.8,0.6,0,0,0")
+            _ = try await scan(repo, [a, b, c])
+            let face = try await repo.faces(forPicture: a.id)[0]
+            let anna = try await repo.identifyFace(face.id, as: db.name("Person"))
+            func matches() async throws -> [PersonMatch] {
+                try await repo.matches(forPerson: anna.id).filter { $0.similarity != nil }
+            }
+            let first = try await matches()
+            #expect(first.map(\.pictureID) == [b.id, c.id])
+            try await repo.rejectPerson(anna.id, faceIDs: first.map(\.faceID), identifiedIn: [])
+            // The other face of b is still similar; c is gone.
+            let second = try await matches()
+            #expect(second.map(\.pictureID) == [b.id])
+            #expect(second[0].faceID != first[0].faceID)
+            #expect(try await repo.rejections(forPicture: c.id) == [first[1].faceID: [anna.id]])
+
+            // Still suggested for somebody else.
+            let other = try await repo.identifyFace(second[0].faceID, as: db.name("Person"))
+            #expect(try await repo.matches(forPerson: other.id).contains {
+                $0.pictureID == c.id && $0.similarity != nil
+            })
+
+            // A changed file keeps the rejection, also with a new face id.
+            try Data("0.8,0.6,0,0,0;0,0,0,0,1".utf8).write(to: URL(fileURLWithPath: c.path))
+            _ = try await scan(repo, [c])
+            #expect(try await matches().isEmpty)
+            let cFace = try #require(try await repo.rejections(forPicture: c.id).keys.first)
+            #expect(cFace != first[1].faceID)
+
+            // Naming the face takes the rejection back.
+            _ = try await repo.identifyFace(cFace, as: anna.identifier)
+            #expect(try await repo.rejections(forPicture: c.id).isEmpty)
+
+            // Confirmed pictures lose the name.
+            try await repo.rejectPerson(anna.id, faceIDs: [], identifiedIn: [c.id])
+            #expect(try await repo.persons(inPicture: c.id).isEmpty)
+            #expect(try await repo.rejections(forPicture: c.id) == [cFace: [anna.id]])
+            try await repo.confirmFaces([cFace], as: anna.id)
+            #expect(try await repo.rejections(forPicture: c.id).isEmpty)
+            #expect(try await repo.persons(inPicture: a.id) == [anna])
         }
     }
 

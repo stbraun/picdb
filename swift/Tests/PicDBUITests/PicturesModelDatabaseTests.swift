@@ -264,6 +264,33 @@ import PicDBTestSupport
         #expect(try await repo.faces(forPicture: similar.id).first?.personID == person.id)
     }
 
+    @Test func rejectPerson() async throws {
+        let anna = try await picture(file: "anna")
+        let similar = try await picture(file: "similar")
+        let pattern = "%" + db.prefix + "%"
+        _ = try await repo.scanFaces(of: [(anna.id, anna.path), (similar.id, similar.path)],
+                                     detector: Self.detector)
+        let face = try #require(try await repo.faces(forPicture: anna.id).first)
+        let person = try await repo.identifyFace(face.id, as: name("Person"))
+        func find() async {
+            model.findPerson(person, pathPattern: pattern, detector: Self.detector)
+            while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        await find()
+        model.selection = [similar.id]
+        #expect(model.selectedConfirmed.isEmpty)
+        await model.rejectPerson()
+        #expect(model.pictures.map(\.id) == [anna.id] && model.selection.isEmpty)
+        await find()
+        #expect(model.pictures.map(\.id) == [anna.id])
+
+        model.selection = [anna.id]
+        #expect(model.selectedConfirmed.map(\.id) == [anna.id])
+        await model.rejectPerson()
+        #expect(model.pictures.isEmpty)
+        #expect(try await repo.persons(inPicture: anna.id).isEmpty)
+    }
+
     @Test func personSheetSuggestsKnownPersons() async throws {
         // The sheet decodes the picture, so a real image file is needed.
         func image(_ shade: CGFloat) async throws -> PictureRecord {
@@ -300,5 +327,14 @@ import PicDBTestSupport
         #expect(await second.save()?.identifier == person)  // same person, any case
         await second.removeName()
         #expect(second.marked?.personID == nil)
+
+        // A rejected person is not suggested any more.
+        let marked = try #require(second.marked)
+        second.mark(marked.id)
+        let suggested = try #require(second.suggestion?.person)
+        try await repo.rejectPerson(suggested.id, faceIDs: [marked.id], identifiedIn: [])
+        await second.load()
+        #expect(second.errorMessage == nil && second.marked?.id == marked.id)
+        #expect(second.suggestion == nil && second.name.isEmpty)
     }
 }

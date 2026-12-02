@@ -66,6 +66,7 @@ Face recognition
   `PersonSheet.swift`, `PersonByNameSheet.swift`, `PicturesModel.findPerson`. Local only: no network
   code.
 - Only the user identifies faces; matches are suggestions and not stored.
+  Rejections (Not …) are stored per face and person (`face_rejections`).
 - Pass `FaceRecognition.detectFaces(at:)` by name, not as a closure in a
   default argument (crashes with Swift 6.3).
 - Real-photo test: `PICDB_TEST_FACES=folder swift test --filter RealFaceTests`.

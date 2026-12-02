@@ -3,7 +3,7 @@ Database ER Diagram — PicDB
 This document describes the PicDB database model and provides a Mermaid ER diagram plus example SQL queries and inserts.
 
 Background
-- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces` (face recognition), and the association tables `picture2tag`, `picture2group`, `group2tag`.
+- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections` (face recognition), and the association tables `picture2tag`, `picture2group`, `group2tag`.
 - All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
 ER diagram (Mermaid)
@@ -48,6 +48,10 @@ erDiagram
       FLOAT height
       BYTEA embedding
     }
+    FACE_REJECTIONS {
+      INTEGER face FK
+      INTEGER person FK
+    }
     PICTURE2TAG {
       INTEGER picture FK
       INTEGER tag FK
@@ -69,6 +73,8 @@ erDiagram
     TAGS ||--o{ GROUP2TAG : tagged_by
     PICTURES ||--o| FACE_SCANS : scanned
     FACE_SCANS ||--o{ FACES : found
+    FACES ||--o{ FACE_REJECTIONS : rejected
+    PERSONS ||--o{ FACE_REJECTIONS : rejected
     PERSONS ||--o{ FACES : identified_as
     TAGS ||--o{ TAGS : parent_child
     GROUPS ||--o{ GROUPS : parent_child

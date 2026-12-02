@@ -30,7 +30,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Find Person…** (context menu, ⇧⌘P) finds the faces in a picture,
     asks for the name of the marked one, stores the person, and lists
     pictures showing the same person. Suggestions are stored only after
-    **Confirm as …** in the context menu. Runs on this Mac only.
+    **Confirm as …** in the context menu; **Not …** rejects them for good. Runs on this Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
   - **Editor**, for one picture: identifier, path, description, the
@@ -86,7 +86,8 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    psql -U sb -d <database> -p 5432 -f scripts/migrate_unique_nulls_not_distinct.sql
    ```
 
-   `scripts/migrate_persons.sql` adds the tables for face recognition.
+   `scripts/migrate_persons.sql` and then
+   `scripts/migrate_face_rejections.sql` add the tables for face recognition.
 
    For face recognition, also install its model once with
    `make face-model` (needs Python 3.12 and downloads about 128 MB plus
@@ -255,6 +256,10 @@ erDiagram
          FLOAT height
          BYTEA embedding
       }
+      FACE_REJECTIONS {
+         INTEGER face FK
+         INTEGER person FK
+      }
       PICTURE2TAG {
          INTEGER picture FK
          INTEGER tag FK
@@ -276,6 +281,8 @@ erDiagram
       TAGS ||--o{ GROUP2TAG : tagged_by
       PICTURES ||--o| FACE_SCANS : scanned
       FACE_SCANS ||--o{ FACES : found
+      FACES ||--o{ FACE_REJECTIONS : rejected
+      PERSONS ||--o{ FACE_REJECTIONS : rejected
       PERSONS ||--o{ FACES : identified_as
       TAGS ||--o{ TAGS : parent_child
       GROUPS ||--o{ GROUPS : parent_child

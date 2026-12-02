@@ -122,16 +122,15 @@ public enum FaceRecognition {
         return union > 0 ? area / union : 0
     }
 
-    /// Persons for newly detected faces of a picture, taken from its earlier
-    /// faces: the same place, or the same embedding after a crop. Every
-    /// earlier face names at most one new face.
-    static func carryOver(_ old: [(face: DetectedFace, person: Int)],
-                          to new: [DetectedFace]) -> [Int?] {
+    /// For each newly detected face of a picture the index of the earlier
+    /// face it continues, if any: the same place, or the same embedding
+    /// after a crop. Every earlier face is used at most once.
+    static func carryOver(_ old: [DetectedFace], to new: [DetectedFace]) -> [Int?] {
         var pairs: [(old: Int, new: Int, score: CGFloat)] = []
-        for (i, named) in old.enumerated() {
+        for (i, earlier) in old.enumerated() {
             for (j, face) in new.enumerated() {
-                let place = overlap(named.face.box, face.box)
-                let likeness = CGFloat(similarity(named.face.embedding, face.embedding))
+                let place = overlap(earlier.box, face.box)
+                let likeness = CGFloat(similarity(earlier.embedding, face.embedding))
                 if place >= 0.4 || likeness >= 0.5 { pairs.append((i, j, max(place, likeness))) }
             }
         }
@@ -139,7 +138,7 @@ public enum FaceRecognition {
         var used = Set<Int>()
         for pair in pairs.sorted(by: { $0.score > $1.score })
         where result[pair.new] == nil && used.insert(pair.old).inserted {
-            result[pair.new] = old[pair.old].person
+            result[pair.new] = pair.old
         }
         return result
     }
