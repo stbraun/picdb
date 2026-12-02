@@ -3,7 +3,7 @@ Database ER Diagram — PicDB
 This document describes the PicDB database model and provides a Mermaid ER diagram plus example SQL queries and inserts.
 
 Background
-- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), and the association tables `picture2tag`, `picture2group`, `group2tag`.
+- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), `picture_content` (filter by content), and the association tables `picture2tag`, `picture2group`, `group2tag`.
 - `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. Older databases get these tables from `scripts/migrate_persons.sql` then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`.
 - All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
@@ -49,6 +49,12 @@ erDiagram
       FLOAT height
       BYTEA embedding
     }
+    PICTURE_CONTENT {
+      INTEGER picture PK
+      TEXT model
+      TEXT stamp
+      BYTEA embedding
+    }
     PERSON_ALIASES {
       TEXT alias PK
       INTEGER person FK
@@ -76,6 +82,7 @@ erDiagram
     GROUPS ||--o{ PICTURE2GROUP : contains
     GROUPS ||--o{ GROUP2TAG : has
     TAGS ||--o{ GROUP2TAG : tagged_by
+    PICTURES ||--o| PICTURE_CONTENT : shows
     PICTURES ||--o| FACE_SCANS : scanned
     FACE_SCANS ||--o{ FACES : found
     FACES ||--o{ FACE_REJECTIONS : rejected

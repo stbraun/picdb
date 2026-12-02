@@ -19,6 +19,8 @@ user-invocable: true
   - `HierarchyTests` and `MediaFilesTests`: pure, no database
   - `ConfigurationTests` and `LoggingTests`
   - `RepositoryTests`: database
+  - `ContentSearchTests.swift`: filter by content, also with the real models
+    and macOS desktop photos if present
   - `FaceRecognitionTests.swift`: face rules, persons in the database (with
     a fake detector), the real detector if the model is installed, and real
     photos with `PICDB_TEST_FACES=folder`

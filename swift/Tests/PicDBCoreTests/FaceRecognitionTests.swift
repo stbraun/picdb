@@ -87,7 +87,7 @@ import PicDBTestSupport
     }
 
     private func scan(_ repo: Repository, _ pictures: [PictureRecord]) async throws
-        -> FaceScanReport {
+        -> ScanReport {
         try await repo.scanFaces(of: pictures.map { ($0.id, $0.path) }, detector: Self.detector)
     }
 

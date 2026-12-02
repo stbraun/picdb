@@ -12,14 +12,6 @@ extension PicDBError {
         + "(see README).")
 }
 
-public struct FaceScanReport: Sendable, Equatable {
-    /// Number of pictures searched for faces now (not scanned before).
-    public var scanned = 0
-    /// Path and reason of files that could not be searched.
-    public var skipped: [String: String] = [:]
-    public init() {}
-}
-
 extension Repository {
     public typealias FaceDetector = @Sendable (URL) async throws -> [DetectedFace]
 
@@ -202,7 +194,7 @@ extension Repository {
         of pictures: [(id: Int, path: String)], parallelism: Int = 4,
         detector: @escaping FaceDetector,
         progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }
-    ) async throws -> FaceScanReport {
+    ) async throws -> ScanReport {
         let ids = pictures.map(\.id)
         let stamps = try await withPersonTables {
             try await read { db in
@@ -215,67 +207,15 @@ extension Repository {
                 return stamps
             }
         }
-        let targets = pictures.filter { FaceRecognition.canSearch($0.path) }
-        var report = FaceScanReport()
-        let step = max(1, targets.count / 200)
-
-        var done = 0
-        try await withThrowingTaskGroup(of: (String, FaceScanOutcome).self) { group in
-            var remaining = targets.makeIterator()
-            for _ in 0..<max(1, parallelism) {
-                guard let next = remaining.next() else { break }
-                group.addTask {
-                    (next.path, try await scan(next.id, next.path, known: stamps[next.id], detector))
-                }
-            }
-            while let (path, outcome) = try await group.next() {
-                switch outcome {
-                case .current: break
-                case .scanned: report.scanned += 1
-                case .failed(let reason): report.skipped[path] = reason
-                }
-                done += 1
-                if done % step == 0 { await progress(done, targets.count) }
-                if let next = remaining.next() {
-                    group.addTask {
-                        (next.path, try await scan(next.id, next.path, known: stamps[next.id], detector))
-                    }
-                }
-            }
-        }
+        let report = try await scan(
+            pictures, known: stamps, parallelism: parallelism, analyze: detector,
+            save: { faces, id, stamp in try await saveFaces(faces, ofPicture: id, stamp: stamp) },
+            progress: progress)
         logger.info("Face scan: \(report.scanned) pictures scanned, \(report.skipped.count) skipped")
         for (path, reason) in report.skipped {
             logger.warning("Not searched for faces: \(path) (\(reason))")
         }
         return report
-    }
-
-    private enum FaceScanOutcome: Sendable { case current, scanned, failed(String) }
-
-    /// Scan one picture. Throws only what concerns the whole scan:
-    /// cancellation and database errors.
-    private func scan(_ id: Int, _ path: String, known: String?, _ detector: FaceDetector)
-        async throws -> FaceScanOutcome {
-        try Task.checkCancellation()
-        let faces: [DetectedFace]
-        let stamp: String
-        do {
-            let url = try MediaFiles.localFileURL(for: path)
-            stamp = try FaceRecognition.stamp(of: url)
-            if known == stamp { return .current }
-            faces = try await detector(url)
-        } catch {
-            try Task.checkCancellation()
-            if let error = error as? ImageLoading.Error { return .failed(error.description) }
-            return .failed(MediaFiles.reason(error))
-        }
-        try Task.checkCancellation()
-        do {
-            try await saveFaces(faces, ofPicture: id, stamp: stamp)
-        } catch PicDBError.unknownEntity {
-            return .failed("deleted meanwhile")
-        }
-        return .scanned
     }
 
     /// Ids and paths of the pictures whose path matches the LIKE pattern,

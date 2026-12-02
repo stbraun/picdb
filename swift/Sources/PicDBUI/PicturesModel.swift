@@ -60,6 +60,11 @@ public final class PicturesModel {
     public var pathPattern = "%"
     public var descriptionPattern = "%"
     public var limit = PicturesModel.defaultLimit
+    /// Description of what the pictures show; empty: not used.
+    public var contentText = ""
+    /// Analyze new and changed pictures before filtering by content.
+    public var scanContent = true
+    @ObservationIgnored var contentEngine = ContentSearch.Engine.mobileCLIP
     public var tagChoices: [Int: FilterChoice] = [:]
     public var groupChoices: [Int: FilterChoice] = [:]
 
@@ -70,6 +75,8 @@ public final class PicturesModel {
     private var suggestedFaces: [Int: Int] = [:]
     /// Files the last search for a person could not read.
     private var unreadableFiles = 0
+    /// Set while a list filtered by content shows.
+    private var contentNote: String?
     /// Counts finished Load Pictures runs, so the view can move the focus
     /// to the list afterwards.
     public private(set) var filteredLoads = 0
@@ -141,7 +148,38 @@ public final class PicturesModel {
     /// "load pictures": apply the filter.
     public func load() {
         let filter = filter
+        let text = contentText.trimmed
+        guard text.isEmpty else { return loadByContent(text, filter) }
         run(.filtered) { repo, _ in try await repo.pictures(matching: filter) }
+    }
+
+    /// Pictures passing the other criteria whose content fits the text, the
+    /// best first. Only the pictures passing them are analyzed.
+    private func loadByContent(_ text: String, _ filter: PictureFilter) {
+        let engine = contentEngine
+        let scan = scanContent
+        let empty = Notice(
+            title: "No Pictures Found",
+            message: "No analyzed picture fits “\(text)”. Descriptions work best in English.")
+        search(.filtered, activity: "Loading pictures…", whenEmpty: empty) { repo, report in
+            try engine.prepare()
+            let embedding = try await engine.text(text)
+            var unreadable = 0
+            if scan {
+                unreadable = try await repo.scanContent(
+                    of: repo.picturesToScan(matching: filter), engine: engine
+                ) { done, total in
+                    await report(Activity(title: "Analyzing pictures…", done: done, total: total))
+                }.skipped.count
+            }
+            try Task.checkCancellation()
+            await report(Activity(title: "Comparing pictures…"))
+            let matches = try await repo.pictures(matching: filter, content: embedding)
+            var note = "best matches first"
+            if unreadable > 0 { note += ", \(unreadable) files not readable" }
+            if !scan, matches.notAnalyzed > 0 { note += ", \(matches.notAnalyzed) not analyzed yet" }
+            return Found(pictures: matches.pictures, contentNote: note)
+        }
     }
 
     /// "find missing pictures": all pictures whose files are gone.
@@ -234,9 +272,10 @@ public final class PicturesModel {
         listedPerson != nil && pictures.contains { suggestedFaces[$0.id] != nil }
     }
 
-    /// Numbers shown next to the list title while a person is listed.
+    /// Shown next to the list title while a person is listed or the list is
+    /// filtered by content.
     public var listingNote: String? {
-        guard listedPerson != nil else { return nil }
+        guard listedPerson != nil else { return listing == .filtered ? contentNote : nil }
         let suggested = pictures.count { suggestedFaces[$0.id] != nil }
         var note = "\(pictures.count - suggested) confirmed, \(suggested) suggested"
         if unreadableFiles > 0 { note += ", \(unreadableFiles) files not readable" }
@@ -334,6 +373,8 @@ public final class PicturesModel {
         pathPattern = "%"
         descriptionPattern = "%"
         limit = Self.defaultLimit
+        contentText = ""
+        contentNote = nil
         tagChoices = [:]
         groupChoices = [:]
         pictures = []
@@ -551,6 +592,7 @@ public final class PicturesModel {
         var pictures: [PictureRecord]
         var suggestedFaces: [Int: Int] = [:]
         var unreadableFiles = 0
+        var contentNote: String?
     }
 
     private func search(_ listing: Listing, activity title: String? = nil,
@@ -576,6 +618,7 @@ public final class PicturesModel {
                 pictures = result
                 suggestedFaces = found.suggestedFaces
                 unreadableFiles = found.unreadableFiles
+                contentNote = found.contentNote
                 self.listing = listing
                 selection = selection.intersection(result.map(\.id))
                 if result.isEmpty { notice = whenEmpty }

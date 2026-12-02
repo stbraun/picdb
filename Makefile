@@ -17,7 +17,7 @@ TEST_DB_PORT ?= 5432
 VERSION ?=
 PART    ?= patch
 
-.PHONY: help build run test cleardb app install uninstall open hash-all verify-hashes face-model bump clean
+.PHONY: help build run test cleardb app install uninstall open hash-all verify-hashes face-model content-models bump clean
 
 help:
 	@echo "make build      build the Swift package (debug)"
@@ -35,6 +35,8 @@ help:
 	@echo "                (DB=name, PATH_PATTERN as for hash-all; changes nothing)"
 	@echo "make face-model install the face recognition model on this Mac"
 	@echo "                (MODEL=path: copy a compiled model instead of downloading)"
+	@echo "make content-models install the models for the filter by content"
+	@echo "                (MODELS=directory: copy compiled models instead of downloading)"
 	@echo "make bump       raise the version ($(CURRENT)): PART=major|minor|patch"
 	@echo "                (default patch) or VERSION=1.2.3; commits and tags"
 	@echo "make clean      remove build output"
@@ -84,6 +86,9 @@ verify-hashes:
 
 face-model:
 	scripts/fetch_face_model.sh $(if $(MODEL),"$(MODEL)")
+
+content-models:
+	scripts/fetch_content_models.sh $(if $(MODELS),"$(MODELS)")
 
 # Changes $(VERSION_FILE), commits and tags vX.Y.Z. Refuses to run on a
 # dirty working tree.

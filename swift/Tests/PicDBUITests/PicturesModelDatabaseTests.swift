@@ -323,6 +323,50 @@ import PicDBTestSupport
         #expect(try await repo.persons(inPicture: anna.id).isEmpty)
     }
 
+    @Test func filterByContent() async throws {
+        let near = try await picture(file: "near")
+        let exact = try await picture(file: "exact")
+        _ = try await picture(file: "other")
+        model.contentEngine = ContentSearch.Engine(text: { _ in [1, 0] }, image: { url in
+            switch try String(contentsOf: url, encoding: .utf8) {
+            case "exact": [1, 0]
+            case "near": [0.6, 0.8]
+            default: [0, 1]
+            }
+        })
+        func load() async {
+            model.load()
+            while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        model.pathPattern = "%" + db.prefix + "%"
+        model.contentText = " a dog "
+        model.scanContent = false
+        await load()
+        #expect(model.pictures.isEmpty && model.notice != nil)
+        #expect(model.listingNote == "best matches first, 3 not analyzed yet")
+
+        model.scanContent = true
+        await load()
+        #expect(model.pictures.map(\.id) == [exact.id, near.id])
+        #expect(model.listing == .filtered && model.listingNote == "best matches first")
+        #expect(model.notice == nil)
+
+        // Without text as before, and nothing is left of the note.
+        model.contentText = "  "
+        await load()
+        #expect(model.pictures.count == 3 && model.listingNote == nil)
+        model.contentText = "x"
+        model.reset()
+        #expect(model.contentText.isEmpty && model.listingNote == nil)
+
+        // Models missing: an error, the list stays.
+        model.contentText = "a dog"
+        model.contentEngine.prepare = { throw PicDBError.contentSearch("no models") }
+        await load()
+        #expect(app.errorMessage == "no models")
+        app.errorMessage = nil
+    }
+
     @Test func personsTab() async throws {
         let anna = try await picture(file: "anna")
         let similar = try await picture(file: "similar")

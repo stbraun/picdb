@@ -91,37 +91,57 @@ extension Repository {
     /// rows in its collation's path order; the result is then sorted by path
     /// in code-point order, as in Python.
     public func pictures(matching filter: PictureFilter) async throws -> [PictureRecord] {
+        let query = Self.query(Self.pictureColumns, matching: filter)
         let pictures = try await read { db in
-            // Exclusions cover whole subtrees; inclusions require every id
-            // (one INTERSECT per id in the Python version).
-            try await db.query("""
-                SELECT \(unescaped: Self.pictureColumns) FROM pictures p
-                WHERE p.path LIKE \(filter.path)
-                  AND COALESCE(p.description, '') LIKE \(filter.description)
-                  AND NOT EXISTS (
-                    SELECT 1 FROM picture2group x WHERE x.picture = p.id AND x."group" IN (
-                      WITH RECURSIVE subtree(id) AS (
-                        SELECT unnest(\(filter.excludedGroupIDs)::int[])
-                        UNION SELECT g.id FROM groups g JOIN subtree s ON g.parent = s.id)
-                      SELECT id FROM subtree))
-                  AND NOT EXISTS (
-                    SELECT 1 FROM picture2tag x WHERE x.picture = p.id AND x.tag IN (
-                      WITH RECURSIVE subtree(id) AS (
-                        SELECT unnest(\(filter.excludedTagIDs)::int[])
-                        UNION SELECT t.id FROM tags t JOIN subtree s ON t.parent = s.id)
-                      SELECT id FROM subtree))
-                  AND NOT EXISTS (
-                    SELECT 1 FROM unnest(\(filter.groupIDs)::int[]) AS wanted(id)
-                    WHERE NOT EXISTS (SELECT 1 FROM picture2group x
-                                      WHERE x.picture = p.id AND x."group" = wanted.id))
-                  AND NOT EXISTS (
-                    SELECT 1 FROM unnest(\(filter.tagIDs)::int[]) AS wanted(id)
-                    WHERE NOT EXISTS (SELECT 1 FROM picture2tag x
-                                      WHERE x.picture = p.id AND x.tag = wanted.id))
-                ORDER BY p.path LIMIT \(filter.limit)
-                """, logger: logger).pictures()
+            try await db.query(query, logger: logger).pictures()
         }
         return try await withTags(pictures).sortedByPath()
+    }
+
+    /// Ids and paths of *all* pictures matching the filter, regardless of
+    /// its limit.
+    public func picturesToScan(matching filter: PictureFilter) async throws
+        -> [(id: Int, path: String)] {
+        var unlimited = filter
+        unlimited.limit = nil
+        let query = Self.query("id, path", matching: unlimited)
+        return try await read { db in
+            var result: [(id: Int, path: String)] = []
+            let rows = try await db.query(query, logger: logger)
+            for try await (id, path) in rows.decode((Int, String).self) { result.append((id, path)) }
+            return result
+        }
+    }
+
+    private static func query(_ columns: String, matching filter: PictureFilter) -> PostgresQuery {
+        // Exclusions cover whole subtrees; inclusions require every id (one
+        // INTERSECT per id in the Python version).
+        """
+        SELECT \(unescaped: columns) FROM pictures p
+        WHERE p.path LIKE \(filter.path)
+          AND COALESCE(p.description, '') LIKE \(filter.description)
+          AND NOT EXISTS (
+            SELECT 1 FROM picture2group x WHERE x.picture = p.id AND x."group" IN (
+              WITH RECURSIVE subtree(id) AS (
+                SELECT unnest(\(filter.excludedGroupIDs)::int[])
+                UNION SELECT g.id FROM groups g JOIN subtree s ON g.parent = s.id)
+              SELECT id FROM subtree))
+          AND NOT EXISTS (
+            SELECT 1 FROM picture2tag x WHERE x.picture = p.id AND x.tag IN (
+              WITH RECURSIVE subtree(id) AS (
+                SELECT unnest(\(filter.excludedTagIDs)::int[])
+                UNION SELECT t.id FROM tags t JOIN subtree s ON t.parent = s.id)
+              SELECT id FROM subtree))
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(\(filter.groupIDs)::int[]) AS wanted(id)
+            WHERE NOT EXISTS (SELECT 1 FROM picture2group x
+                              WHERE x.picture = p.id AND x."group" = wanted.id))
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(\(filter.tagIDs)::int[]) AS wanted(id)
+            WHERE NOT EXISTS (SELECT 1 FROM picture2tag x
+                              WHERE x.picture = p.id AND x.tag = wanted.id))
+        ORDER BY p.path LIMIT \(filter.limit)
+        """
     }
 
     /// Pictures without any tag, the first `limit` by path. Tags are not

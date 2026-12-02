@@ -14,6 +14,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Filter** on path and description (SQL `LIKE` patterns) and max.
     records, plus tag and group outlines where each entry is *not used*,
     *required* or *excluded* (excluding an entry also excludes its subtree).
+    **Content** finds pictures by a description of what they show (in
+    English, e.g. *beach at sunset*), the best matches first. Pictures are
+    analyzed on this Mac only.
     The toolbar finds missing files, modified files (the file no longer
     matches its stored SHA-256), duplicates (same SHA-256) and pictures
     without tags, with a progress bar and Cancel, and says so when nothing
@@ -113,6 +116,18 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    It goes to `~/Library/Application Support/PicDB/Models`. The InsightFace
    model is for **non-commercial research use only**, so it is neither in
    this repository nor in the app. PicDB itself downloads nothing.
+
+   For the filter by content, run `scripts/migrate_picture_content.sql` in the
+   same way and install its models once (about 100 MB, needs Xcode), or copy
+   ImageSearch's compiled models:
+
+   ```bash
+   make content-models
+   make content-models MODELS=path/to/ImageSearchCore/Resources/Models
+   ```
+
+   MobileCLIP-S0 is under the Apple Sample Code License, the CLIP tokenizer
+   files under MIT; they are neither in this repository nor in the app.
 
 2. Configure the database in **PicDB > Settings…** (⌘,): database, user,
    password (optional, kept in the Keychain; PGPASSWORD works, too), host
@@ -269,6 +284,12 @@ erDiagram
          FLOAT height
          BYTEA embedding
       }
+      PICTURE_CONTENT {
+         INTEGER picture PK
+         TEXT model
+         TEXT stamp
+         BYTEA embedding
+      }
       PERSON_ALIASES {
          TEXT alias PK
          INTEGER person FK
@@ -296,6 +317,7 @@ erDiagram
       GROUPS ||--o{ PICTURE2GROUP : contains
       GROUPS ||--o{ GROUP2TAG : has
       TAGS ||--o{ GROUP2TAG : tagged_by
+      PICTURES ||--o| PICTURE_CONTENT : shows
       PICTURES ||--o| FACE_SCANS : scanned
       FACE_SCANS ||--o{ FACES : found
       FACES ||--o{ FACE_REJECTIONS : rejected

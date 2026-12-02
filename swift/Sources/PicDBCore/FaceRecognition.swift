@@ -6,7 +6,6 @@
 // license allows non-commercial research use only.
 
 import CoreGraphics
-import CoreML
 import Foundation
 import Vision
 
@@ -37,10 +36,9 @@ public enum FaceRecognition {
     /// Smaller faces cannot be recognized reliably.
     static let minimumFaceSide: CGFloat = 40
 
-    public static let modelURL = URL.applicationSupportDirectory
-        .appending(path: "PicDB/Models/InsightFace-MBF.mlmodelc")
+    private static let model = EmbeddingModel("InsightFace-MBF", input: "face", output: "embedding")
 
-    public static var isAvailable: Bool { FaceModel.shared.model != nil }
+    public static var isAvailable: Bool { model.model != nil }
 
     /// - Throws: `.faceRecognition` when the model cannot be used.
     public static func requireModel() throws {
@@ -86,7 +84,7 @@ public enum FaceRecognition {
             try Task.checkCancellation()
             guard let landmarks = fivePoints(observation, imageSize: size),
                   let aligned = FaceAlignment.alignedFace(in: image, landmarks: landmarks),
-                  let embedding = normalized(try FaceModel.shared.embedding(for: aligned))
+                  let embedding = normalized(try model.embedding(for: aligned, cropAndScale: .scaleFill))
             else { continue }
             faces.append(DetectedFace(
                 box: CGRect(x: box.minX / size.width, y: box.minY / size.height,
@@ -168,29 +166,6 @@ public enum FaceRecognition {
         // Ordered by image position, so mirrored conventions cannot swap them.
         let (left, right) = eyeA.x <= eyeB.x ? (eyeA, eyeB) : (eyeB, eyeA)
         return [left, right, nose, mouthLeft, mouthRight]
-    }
-}
-
-/// The Core ML model, loaded once. `MLModel` predictions are thread-safe.
-private final class FaceModel: @unchecked Sendable {
-    static let shared = FaceModel()
-    let model: MLModel?
-
-    private init() { model = try? MLModel(contentsOf: FaceRecognition.modelURL) }
-
-    func embedding(for face: CGImage) throws -> [Float] {
-        guard let model,
-              let constraint = model.modelDescription.inputDescriptionsByName["face"]?.imageConstraint
-        else { throw PicDBError.faceRecognition("The face recognition model cannot be used.") }
-        let pixels = try MLFeatureValue(cgImage: face, constraint: constraint, options: [
-            .cropAndScale: VNImageCropAndScaleOption.scaleFill.rawValue])
-        let output = try model.prediction(from: MLDictionaryFeatureProvider(
-            dictionary: ["face": pixels]))
-        guard let array = output.featureValue(for: "embedding")?.multiArrayValue,
-              array.dataType == .float32 else {
-            throw PicDBError.faceRecognition("The face recognition model gave an unexpected result.")
-        }
-        return array.withUnsafeBufferPointer(ofType: Float.self) { Array($0.prefix(array.count)) }
     }
 }
 

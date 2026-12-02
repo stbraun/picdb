@@ -13,7 +13,8 @@ user-invocable: true
 
 ## Structure
 - `Repository` (a `Sendable` struct over `PostgresClient`) has extensions per
-  entity: `Repository+Tags`, `+Groups`, `+Pictures`, `+Persons`; import, rehash and hash
+  entity: `Repository+Tags`, `+Groups`, `+Pictures`, `+Persons`, `+Content`; `Repository+Scan`
+  analyzes many files; import, rehash and hash
   verification (`verifyPictureHashes`, read-only) are in `MediaImport.swift`.
 - Start the pool with `startPool()` (or use `Repository.withRepository`)
   before the first query; it returns once the pool task is running.

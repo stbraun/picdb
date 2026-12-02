@@ -312,3 +312,23 @@ OWNER TO sb;
 
 CREATE INDEX IF NOT EXISTS person_aliases_person_idx
 ON public.person_aliases (person);
+
+
+-- Table: public.picture_content
+-- What pictures show, as embeddings for the search by description. stamp
+-- tells the analyzed version of the file, model the embedding model;
+-- embedding holds little-endian 32-bit floats.
+
+CREATE TABLE IF NOT EXISTS public.picture_content
+(
+  picture integer NOT NULL,
+  model text NOT NULL,
+  stamp text NOT NULL,
+  embedding bytea NOT NULL,
+  CONSTRAINT picture_content_primary_key PRIMARY KEY (picture),
+  CONSTRAINT picture_content_picture_fk FOREIGN KEY (picture)
+  REFERENCES public.pictures (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
+);
+ALTER TABLE public.picture_content
+OWNER TO sb;

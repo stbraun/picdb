@@ -18,6 +18,14 @@ struct FilterPane: View {
                     .help("SQL LIKE pattern on the path, e.g. %/2024/%")
                 TextField("Description", text: $model.descriptionPattern, prompt: Text("%"))
                     .help("SQL LIKE pattern on the description")
+                TextField("Content", text: $model.contentText, prompt: Text("beach at sunset"))
+                    .help("Describe in English what the pictures show. "
+                          + "The best matches come first.")
+                if !model.contentText.trimmed.isEmpty {
+                    Toggle("Analyze new pictures first", isOn: $model.scanContent)
+                        .help("Without this, only pictures analyzed before are found, "
+                              + "which is much faster")
+                }
                 TextField("Max. records", value: $model.limit, format: .number)
                     .frame(maxWidth: 160)
             }

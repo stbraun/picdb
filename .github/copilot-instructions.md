@@ -54,6 +54,8 @@ PostgreSQL database. The former Python app is gone; the git tag
   by `make face-model`; never bundle the model, its license is
   non-commercial). Only the user identifies or rejects faces; matches are
   not stored.
+- The filter by content (`ContentSearch`) is local only, too; its models are
+  installed by `make content-models`.
 - See skill `picdb-persistence` for persistence rules.
 
 ## Releases & Packaging

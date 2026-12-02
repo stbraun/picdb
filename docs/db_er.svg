@@ -104,6 +104,15 @@
     <text class="field" x="12" y="62">person (FK → persons.id)</text>
   </g>
   <path class="line" d="M830,636 L830,700" />
+  <g transform="translate(40,700)">
+    <rect class="box" x="0" y="0" width="250" height="110" />
+    <text class="title" x="12" y="22">PICTURE_CONTENT</text>
+    <text class="field" x="12" y="44">picture (PK, FK → pictures.id)</text>
+    <text class="field" x="12" y="62">model</text>
+    <text class="field" x="12" y="80">stamp</text>
+    <text class="field" x="12" y="98">embedding</text>
+  </g>
+  <path class="line" d="M60,178 C20,300 10,600 40,740" />
   <path class="line" d="M80,178 L80,540" />
   <path class="line" d="M290,590 L350,590" />
   <path class="line" d="M670,590 L600,590" />

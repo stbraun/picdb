@@ -190,6 +190,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case nameTaken(String, person: String)
     /// Face recognition is not set up, or an identification is not possible.
     case faceRecognition(String)
+    /// The filter by content is not set up, or the description is empty.
+    case contentSearch(String)
 
     public var description: String {
         switch self {
@@ -199,7 +201,7 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
                 : "“\(name)” is already used for \(person)."
         case .hasChildren(let message), .hierarchy(let message),
              .unknownEntity(let message), .invalidFile(let message),
-             .faceRecognition(let message): message
+             .faceRecognition(let message), .contentSearch(let message): message
         }
     }
 }

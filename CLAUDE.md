@@ -75,6 +75,14 @@ Face recognition
   default argument (crashes with Swift 6.3).
 - Real-photo test: `PICDB_TEST_FACES=folder swift test --filter RealFaceTests`.
 
+Filter by content
+- `ContentSearch.swift` (MobileCLIP-S0, `CLIPTokenizer.swift`, installed by
+  `make content-models`, never bundled), `Repository+Content.swift`,
+  `PicturesModel.loadByContent`. Local only. `EmbeddingModel.swift` and
+  `Repository+Scan.swift` are shared with face recognition.
+- Tests replace `ContentSearch.Engine`; change `ContentSearch.modelID` when
+  the model or preprocessing changes.
+
 Rules for the code
 - Entries are identified by `id`; `identifier` is only unique among
   siblings. Models use value equality (all fields), so SwiftUI sees edits;
