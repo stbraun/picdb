@@ -61,6 +61,15 @@ struct HierarchyChooser<Entry: HierarchyEntry>: View {
             }
             .frame(minHeight: 120)
             .onChange(of: query) { $folding.resetReduced() }
+            .onChange(of: choices) { old, new in
+                // Show entries chosen elsewhere (Add to Picture Filter in the
+                // Tags and Groups tabs) below folded parents.
+                let added = Set(new.keys).subtracting(old.keys)
+                let ancestors = added.flatMap { TreeNode.ancestorIDs(of: $0, in: tree) ?? [] }
+                if !ancestors.isEmpty {
+                    $folding.set(Set(ancestors), open: true, reduced: isSearching)
+                }
+            }
         }
     }
 

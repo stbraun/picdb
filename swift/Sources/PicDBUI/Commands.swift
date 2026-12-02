@@ -20,6 +20,9 @@ struct HierarchyCommandContext {
     let newTopLevel: () -> Void
     /// nil without a selection.
     let newBelowSelection: (() -> Void)?
+    /// Require the selected tag or group in the pictures filter; nil
+    /// without a selection.
+    let addSelectionToPictureFilter: (() -> Void)?
     let focusSearch: () -> Void
 }
 
@@ -90,6 +93,10 @@ public struct PicDBCommands: Commands {
             Button("Reset Filter and List") { model?.reset() }
                 .keyboardShortcut("r")
                 .disabled(inactive)
+            // In the Groups or Tags tab: the selected entry becomes required.
+            Button("Add Selected \(hierarchy?.noun.capitalized ?? "Entry") to Filter") { hierarchy?.addSelectionToPictureFilter?() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(hierarchy?.addSelectionToPictureFilter == nil)
             Divider()
             Button("Find Missing Files") { model?.findMissing() }
                 .keyboardShortcut("m", modifiers: [.command, .shift])

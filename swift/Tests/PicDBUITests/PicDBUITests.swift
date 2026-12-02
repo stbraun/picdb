@@ -111,6 +111,22 @@ typealias Tag = PicDBCore.Tag
                                               excludedGroupIDs: [], excludedTagIDs: [8]))
     }
 
+    @Test func requiringATagIncludesIt() {
+        model.cycleChoice(forTag: 2); model.cycleChoice(forTag: 2) // exclude
+        model.requireTag(2)
+        model.requireTag(6)
+        #expect(model.filter.tagIDs == [2, 6])
+        #expect(model.filter.excludedTagIDs.isEmpty)
+    }
+
+    @Test func requiringAGroupIncludesIt() {
+        model.cycleChoice(forGroup: 4); model.cycleChoice(forGroup: 4) // exclude
+        model.requireGroup(4)
+        model.requireGroup(9)
+        #expect(model.filter.groupIDs == [4, 9])
+        #expect(model.filter.excludedGroupIDs.isEmpty)
+    }
+
     @Test func resetRestoresDefaults() {
         model.pathPattern = "x"
         model.limit = 3
@@ -216,7 +232,7 @@ typealias Tag = PicDBCore.Tag
     @Test func shortcutTableListsTheMenuShortcuts() {
         let keys = HelpContent.shortcuts.flatMap(\.entries).map(\.keys).joined(separator: " ")
         for shortcut in ["⌘1", "⌘F", "⌥⌘F", "⌥⌘1", "⌥⌘2", "⌘L", "⌘R", "⇧⌘M", "⇧⌘H", "⇧⌘D", "⇧⌘U", "⌘I", "⌘O", "⌘Y",
-                         "⇧⌘R", "⌥⌘C", "⌘N", "⇧⌘N", "⌘,", "⌘?"] {
+                         "⇧⌘R", "⌥⌘C", "⌘N", "⇧⌘N", "⇧⌘L", "⌘,", "⌘?"] {
             #expect(keys.contains(shortcut), "\(shortcut) missing from the shortcut table")
         }
     }

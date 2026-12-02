@@ -8,6 +8,8 @@ public struct ContentView: View {
     let app: AppModel
     let automation: [String]
     @State private var tab: Tab
+    /// The pictures tab's state; the groups and tags tabs add entries to its filter.
+    @State private var pictures: PicturesModel
 
     enum Tab: Hashable { case pictures, groups, tags }
 
@@ -19,20 +21,24 @@ public struct ContentView: View {
         self.automation = automation
         _tab = State(initialValue: automation.contains("tab:groups") ? .groups
                      : automation.contains("tab:tags") ? .tags : .pictures)
+        _pictures = State(initialValue: PicturesModel(app: app))
     }
 
     public var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $tab) {
-                PicturesView(app: app, automation: automation, isActive: tab == .pictures)
+                PicturesView(app: app, model: pictures, automation: automation,
+                             isActive: tab == .pictures)
                     .tabItem { Label("Pictures", systemImage: "photo.on.rectangle") }
                     .tag(Tab.pictures)
                 GroupsView(app: app, selectFirst: automation.contains("select"),
-                           isActive: tab == .groups)
+                           isActive: tab == .groups,
+                           addToPictureFilter: { [pictures] in pictures.requireGroup($0.id) })
                     .tabItem { Label("Groups", systemImage: "rectangle.stack") }
                     .tag(Tab.groups)
                 TagsView(app: app, selectFirst: automation.contains("select"),
-                         isActive: tab == .tags)
+                         isActive: tab == .tags,
+                         addToPictureFilter: { [pictures] in pictures.requireTag($0.id) })
                     .tabItem { Label("Tags", systemImage: "tag") }
                     .tag(Tab.tags)
             }

@@ -210,6 +210,18 @@ public final class PicturesModel {
         groupChoices[id] = FilterChoice.next(after: groupChoices[id])
     }
 
+    /// Require a tag in the filter (Tags tab: Add to Picture Filter).
+    /// An excluded tag becomes required.
+    public func requireTag(_ id: Int) {
+        tagChoices[id] = .include
+    }
+
+    /// Require a group in the filter (Groups tab: Add to Picture Filter).
+    /// An excluded group becomes required.
+    public func requireGroup(_ id: Int) {
+        groupChoices[id] = .include
+    }
+
     /// Load the editor for the selection; call when `selection` changes.
     /// Unsaved edits of the previous selection are dropped, as in Python.
     public func selectionChanged() async {

@@ -38,6 +38,8 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     var selectFirst = false
     /// Whether this tab is shown; only then it offers menu-bar commands.
     var isActive = true
+    /// Require the entry in the pictures tab's filter (context menu, ⇧⌘L).
+    var addToPictureFilter: ((Entry) -> Void)?
     @ViewBuilder let detail: (Entry) -> Detail
 
     @State private var selection: Int?
@@ -54,6 +56,9 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
             noun: operations.noun,
             newTopLevel: { creatingBelow = .some(nil) },
             newBelowSelection: selection.map { id in { creatingBelow = .some(id) } },
+            addSelectionToPictureFilter: addToPictureFilter.flatMap { add in
+                selection.flatMap(entry).map { selected in { add(selected) } }
+            },
             focusSearch: { searchFocused = true })
     }
 
@@ -193,7 +198,10 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
 
     /// Context menu of a row; dragging a row onto another moves it there.
     private func menuItems(for entry: Entry) -> [OutlineMenuItem] {
-        [
+        let filterItems: [OutlineMenuItem] = addToPictureFilter.map { add in
+            [.action("Add to Picture Filter") { add(entry) }, .separator]
+        } ?? []
+        return filterItems + [
             .action("New \(operations.noun.capitalized) Below") {
                 selection = nil
                 creatingBelow = .some(entry.id)
@@ -361,12 +369,16 @@ public struct TagsView: View {
     let app: AppModel
     let selectFirst: Bool
     let isActive: Bool
+    /// Require a tag in the pictures tab's filter (context menu, ⇧⌘L).
+    let addToPictureFilter: ((Tag) -> Void)?
     @State private var filter: EntryFilter<Tag>
 
-    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true) {
+    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true,
+                addToPictureFilter: ((Tag) -> Void)? = nil) {
         self.app = app
         self.selectFirst = selectFirst
         self.isActive = isActive
+        self.addToPictureFilter = addToPictureFilter
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             try await repository.tags(matching: query.identifier, description: query.description,
@@ -377,7 +389,8 @@ public struct TagsView: View {
     public var body: some View {
         HierarchyBrowser(title: "Tags", tree: app.tagTree, app: app,
                          operations: operations, filter: filter,
-                         selectFirst: selectFirst, isActive: isActive) { tag in
+                         selectFirst: selectFirst, isActive: isActive,
+                         addToPictureFilter: addToPictureFilter) { tag in
             TagDetail(tag: tag, app: app)
         }
     }
@@ -406,12 +419,16 @@ public struct GroupsView: View {
     let app: AppModel
     let selectFirst: Bool
     let isActive: Bool
+    /// Require a group in the pictures tab's filter (context menu, ⇧⌘L).
+    let addToPictureFilter: ((PictureGroup) -> Void)?
     @State private var filter: EntryFilter<PictureGroup>
 
-    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true) {
+    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true,
+                addToPictureFilter: ((PictureGroup) -> Void)? = nil) {
         self.app = app
         self.selectFirst = selectFirst
         self.isActive = isActive
+        self.addToPictureFilter = addToPictureFilter
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             try await repository.groups(matching: query.identifier,
@@ -423,7 +440,8 @@ public struct GroupsView: View {
     public var body: some View {
         HierarchyBrowser(title: "Groups", tree: app.groupTree, app: app,
                          operations: operations, filter: filter, tagTree: app.tagTree,
-                         selectFirst: selectFirst, isActive: isActive) { group in
+                         selectFirst: selectFirst, isActive: isActive,
+                         addToPictureFilter: addToPictureFilter) { group in
             GroupDetail(group: group, app: app)
         }
     }

@@ -17,11 +17,14 @@ public struct PicturesView: View {
     /// Whether this tab is shown; only then it offers menu-bar commands.
     let isActive: Bool
 
-    public init(app: AppModel, automation: [String] = [], isActive: Bool = true) {
+    /// - Parameter model: shared with the Groups and Tags tabs, which add
+    ///   entries to the filter; nil creates one.
+    public init(app: AppModel, model: PicturesModel? = nil, automation: [String] = [],
+                isActive: Bool = true) {
         self.app = app
         self.automation = automation
         self.isActive = isActive
-        _model = State(initialValue: PicturesModel(app: app))
+        _model = State(initialValue: model ?? PicturesModel(app: app))
     }
 
     public var body: some View {

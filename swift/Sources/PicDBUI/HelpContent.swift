@@ -130,6 +130,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Filter", [
                 "The search field above the outline narrows it by name (⌘F jumps there). The filter section searches identifier and description with LIKE patterns; for groups it can also require tags.",
+                "**Add to Picture Filter** in the context menu of a tag or group, or **Pictures › Add Selected Tag/Group to Filter** (⇧⌘L) for the selected entry, marks it as required in the filter of the Pictures tab. Switch there with ⌘1 and load the pictures with ⌘L.",
             ]),
         ]
         case .shortcuts: []  // a table, see HelpContent.shortcuts
@@ -223,6 +224,7 @@ enum HelpContent {
         ShortcutGroup(title: "Tags and groups", entries: [
             Shortcut(keys: "⌘N", action: "New top-level entry"),
             Shortcut(keys: "⇧⌘N", action: "New entry below the selection"),
+            Shortcut(keys: "⇧⌘L", action: "Add the selected entry to the picture filter"),
             Shortcut(keys: "⌘S", action: "Save the entry"),
             Shortcut(keys: "⌫", action: "Delete…"),
         ]),
