@@ -1,9 +1,9 @@
 # Throwaway environment for scripts/convert_face_model.py (Python 3.12; torch 2.2.2 is the last Intel-Mac build).
 torch==2.2.2
 numpy==1.26.4
-onnx==1.16.2
+onnx==1.23.2
 onnx2torch==1.5.15
 onnxruntime==1.19.2
 coremltools==8.1
 setuptools==84.2.1  # coremltools 8.1 still imports distutils, removed in Python 3.12
-pillow==11.0.0
+pillow==13.0.0
