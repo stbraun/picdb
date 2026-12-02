@@ -209,6 +209,32 @@ typealias Tag = PicDBCore.Tag
     }
 }
 
+@Suite struct PersonSearchTests {
+    private let persons = [Person(id: 1, identifier: "Ann"), Person(id: 2, identifier: "Anna"),
+                           Person(id: 3, identifier: "Jürgen"), Person(id: 4, identifier: "anna")]
+
+    @Test func matchesPartOfTheName() {
+        #expect(PersonSearch.matches(persons, query: " ").count == 4)
+        #expect(PersonSearch.matches(persons, query: "NN").map(\.id) == [1, 2, 4])
+        #expect(PersonSearch.matches(persons, query: "jurgen").map(\.id) == [3])
+        #expect(PersonSearch.matches(persons, query: "Bob").isEmpty)
+    }
+
+    @Test func targetIsSelectedExactOrOnlyMatch() {
+        func target(_ query: String, _ selection: Int? = nil) -> Int? {
+            PersonSearch.target(persons, query: query, selection: selection)?.id
+        }
+        #expect(target("") == nil && target("", 3) == 3)
+        #expect(target("ann") == 1)            // exact, though Anna matches, too
+        #expect(target("jür") == 3)            // only match
+        #expect(target("anna") == 4 && target("Anna") == 2)
+        #expect(target("ANNA") == nil)         // ambiguous
+        #expect(target("ann", 2) == 2)
+        #expect(target("jür", 2) == 3)         // selection filtered out
+        #expect(target("Bob") == nil)
+    }
+}
+
 @Suite struct HelpTests {
     @Test func everyParagraphIsValidMarkdown() throws {
         for topic in HelpTopic.allCases {
@@ -231,7 +257,7 @@ typealias Tag = PicDBCore.Tag
 
     @Test func shortcutTableListsTheMenuShortcuts() {
         let keys = HelpContent.shortcuts.flatMap(\.entries).map(\.keys).joined(separator: " ")
-        for shortcut in ["⌘1", "⌘F", "⌥⌘F", "⌥⌘1", "⌥⌘2", "⌘L", "⌘R", "⇧⌘M", "⇧⌘H", "⇧⌘D", "⇧⌘U", "⇧⌘P", "⌘I", "⌘O", "⌘Y",
+        for shortcut in ["⌘1", "⌘F", "⌥⌘F", "⌥⌘1", "⌥⌘2", "⌘L", "⌘R", "⇧⌘M", "⇧⌘H", "⇧⌘D", "⇧⌘U", "⇧⌘P", "⌥⌘P", "⌘I", "⌘O", "⌘Y",
                          "⇧⌘R", "⌥⌘C", "⌘N", "⇧⌘N", "⇧⌘L", "⌘,", "⌘?"] {
             #expect(keys.contains(shortcut), "\(shortcut) missing from the shortcut table")
         }

@@ -8,6 +8,7 @@ public struct PicturesView: View {
     @State private var model: PicturesModel
     @State private var confirmingDelete = false
     @State private var showingImport = false
+    @State private var showingPersonByName = false
     /// Picture of the Find Person sheet.
     @State private var personPicture: PictureRecord?
     @State private var listHandle = PictureListHandle()
@@ -77,8 +78,12 @@ public struct PicturesView: View {
         .sheet(isPresented: $showingImport) {
             ImportSheet(model: model)
         }
+        .sheet(isPresented: $showingPersonByName) {
+            PersonByNameSheet(app: app) { model.findPerson($0, scan: $1) }
+        }
         .sheet(item: $personPicture) { picture in
             PersonSheet(picture: picture, app: app) { model.findPerson($0) }
+                .onDisappear { Task { await model.personsChanged(inPicture: picture.id) } }
         }
     }
 
@@ -96,7 +101,8 @@ public struct PicturesView: View {
             quickLook: { listHandle.view?.showQuickLook() },
             listMode: $listMode,
             focusList: focusList,
-            findPerson: canFindPerson ? { personPicture = model.selectedPicture } : nil)
+            findPerson: canFindPerson ? { personPicture = model.selectedPicture } : nil,
+            findPersonByName: { showingPersonByName = true })
     }
 
     /// One local image is selected.
@@ -142,6 +148,7 @@ public struct PicturesView: View {
         if automation.contains("thumbnails") { listMode = .thumbnails }
         if automation.contains("table") { listMode = .table }
         defer {
+            if automation.contains("person-name") { showingPersonByName = true }
             if automation.contains("person") { personPicture = model.selectedPicture }
         }
         guard automation.contains("load") else { return }
@@ -192,6 +199,7 @@ public struct PicturesView: View {
                 Divider()
                 Button("Person in Selected Picture… (⇧⌘P)") { personPicture = model.selectedPicture }
                     .disabled(!canFindPerson)
+                Button("Person by Name… (⌥⌘P)") { showingPersonByName = true }
             }
             Button("Import New Pictures…", systemImage: "square.and.arrow.down.on.square") {
                 showingImport = true
@@ -249,6 +257,13 @@ struct PictureEditor: View {
             TextField("Path", text: draftBinding(\.path))
             TextField("Description", text: draftBinding(\.description), axis: .vertical)
                 .lineLimit(1...4)
+            if !model.persons.isEmpty {
+                LabeledContent("Persons") {
+                    Text(model.persons.map(\.identifier).joined(separator: ", "))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             LabeledContent("Hash") {
                 Text(picture.hash ?? "—").font(.caption.monospaced()).textSelection(.enabled)
             }

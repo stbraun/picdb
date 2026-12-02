@@ -39,6 +39,15 @@ public struct PictureTable: NSViewRepresentable {
             tableColumn.title = column.title
             tableColumn.width = column.width
             tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.id, ascending: true)
+            if column.id == PictureListColumn.personsID {
+                tableColumn.minWidth = column.width
+                tableColumn.maxWidth = column.width
+                tableColumn.resizingMask = []
+                tableColumn.headerToolTip = "Identified persons"
+                // The first click brings pictures with persons to the top.
+                tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.id,
+                                                                       ascending: false)
+            }
             table.addTableColumn(tableColumn)
         }
         // Before the delegate is set: restoring the order is not a change.
@@ -100,6 +109,9 @@ public struct PictureTable: NSViewRepresentable {
                   let column = PictureListColumn.all.first(where: {
                       $0.id == tableColumn.identifier.rawValue
                   }) else { return nil }
+            if column.id == PictureListColumn.personsID {
+                return personsCell(in: tableView, names: column.value(rows[row]))
+            }
             let cell = tableView.makeView(withIdentifier: tableColumn.identifier, owner: nil)
                 as? NSTextField ?? {
                     let field = NSTextField(labelWithString: "")
@@ -110,6 +122,25 @@ public struct PictureTable: NSViewRepresentable {
             let value = column.value(rows[row])
             cell.stringValue = value
             cell.toolTip = value
+            return cell
+        }
+
+        /// Icon of a picture with identified persons, else nothing.
+        private func personsCell(in tableView: NSTableView, names: String) -> NSView? {
+            guard !names.isEmpty else { return nil }
+            let identifier = NSUserInterfaceItemIdentifier(PictureListColumn.personsID)
+            let cell = tableView.makeView(withIdentifier: identifier, owner: nil)
+                as? NSImageView ?? {
+                    let view = NSImageView()
+                    view.identifier = identifier
+                    view.image = NSImage(systemSymbolName: "person.fill",
+                                         accessibilityDescription: nil)
+                    view.symbolConfiguration = .init(pointSize: 10, weight: .regular)
+                    view.contentTintColor = .secondaryLabelColor
+                    return view
+                }()
+            cell.toolTip = names
+            cell.setAccessibilityLabel("Identified persons: \(names)")
             return cell
         }
 

@@ -138,7 +138,13 @@ struct PictureListColumn: Sendable {
     let width: CGFloat
     let value: @Sendable (PictureRecord) -> String
 
+    /// Shows an icon, with the names as its tooltip.
+    static let personsID = "persons"
+
     static let all: [PictureListColumn] = [
+        PictureListColumn(id: personsID, title: "", width: 20) {
+            $0.personNames.joined(separator: ", ")
+        },
         PictureListColumn(id: "identifier", title: "Identifier", width: 180) { $0.identifier },
         PictureListColumn(id: "path", title: "Path", width: 420) { $0.path },
         PictureListColumn(id: "description", title: "Description", width: 220) {
@@ -151,10 +157,11 @@ struct PictureListColumn: Sendable {
         guard let descriptor = descriptors.first, let key = descriptor.key,
               let column = all.first(where: { $0.id == key })
         else { return pictures }  // repository order: path, code-point order
-        let sorted = pictures.sorted {
-            column.value($0).localizedStandardCompare(column.value($1)) == .orderedAscending
+        // Pictures with equal values keep their order in both directions.
+        let wanted: ComparisonResult = descriptor.ascending ? .orderedAscending : .orderedDescending
+        return pictures.sorted {
+            column.value($0).localizedStandardCompare(column.value($1)) == wanted
         }
-        return descriptor.ascending ? sorted : sorted.reversed()
     }
 }
 

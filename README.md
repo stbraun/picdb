@@ -19,7 +19,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     without tags, with a progress bar and Cancel, and says so when nothing
     is found.
   - **List** as a table with sortable columns (identifier, path,
-    description) or as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both
+    description; an icon in the first column marks identified persons) or as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both
     share order, selection, context menu and keys. Double-click opens a
     picture; Home/End (⌥↑/⌥↓) jump to the first or last picture, Page
     Down/Up (⌃F/⌃B) scroll one page, moving the selection along.
@@ -31,8 +31,10 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     asks for the name of the marked one, stores the person, and lists
     pictures showing the same person. Suggestions are stored only after
     **Confirm as …** in the context menu. Runs on this Mac only.
-  - **Editor**, for one picture: identifier, path, description, and
-    tag/group checkboxes.
+  - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
+    before, optionally without searching new and changed pictures first.
+  - **Editor**, for one picture: identifier, path, description, the
+    names of identified persons, and tag/group checkboxes.
   - **Editor**, for several pictures: only the checkboxes, for mass
     assignment. An entry that only some of the pictures have shows a dash.
   - Assigning an entry also assigns its ancestors; removing it also removes

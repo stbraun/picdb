@@ -53,6 +53,78 @@ extension Repository {
         }
     }
 
+    /// Persons identified in a picture, sorted by name. Empty, not an
+    /// error, in a database without the person tables: the editor asks for
+    /// every selected picture.
+    public func persons(inPicture pictureID: Int) async throws -> [Person] {
+        do {
+            return try await read { db in
+                let rows = try await db.query("""
+                    SELECT id, identifier, description FROM persons
+                    WHERE id IN (SELECT person FROM faces WHERE picture = \(pictureID))
+                    """, logger: logger)
+                var result: [Person] = []
+                for try await (id, identifier, description)
+                    in rows.decode((Int, String, String?).self) {
+                    result.append(Person(id: id, identifier: identifier, description: description))
+                }
+                return result.sorted {
+                    $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending
+                }
+            }
+        } catch let error as PSQLError where error.sqlState == "42P01" {
+            return []
+        }
+    }
+
+    /// Fill in the names of identified persons. Like `persons(inPicture:)`,
+    /// this does nothing in a database without the person tables.
+    func withPersonNames(_ pictures: [PictureRecord]) async throws -> [PictureRecord] {
+        guard !pictures.isEmpty else { return pictures }
+        let ids = pictures.map(\.id)
+        do {
+            let names = try await read { db in
+                let rows = try await db.query("""
+                    SELECT DISTINCT f.picture, p.identifier
+                    FROM faces f JOIN persons p ON p.id = f.person
+                    WHERE f.picture = ANY(\(ids))
+                    """, logger: logger)
+                var result: [Int: [String]] = [:]
+                for try await (picture, name) in rows.decode((Int, String).self) {
+                    result[picture, default: []].append(name)
+                }
+                return result
+            }
+            return pictures.map { picture in
+                var picture = picture
+                picture.personNames = (names[picture.id] ?? []).sorted {
+                    $0.localizedStandardCompare($1) == .orderedAscending
+                }
+                return picture
+            }
+        } catch let error as PSQLError where error.sqlState == "42P01" {
+            return pictures
+        }
+    }
+
+    /// Number of pictures each person was identified in, by person id;
+    /// persons without any are absent.
+    public func identifiedPictureCounts() async throws -> [Int: Int] {
+        try await withPersonTables {
+            try await read { db in
+                let rows = try await db.query("""
+                    SELECT person, count(DISTINCT picture) FROM faces
+                    WHERE person IS NOT NULL GROUP BY person
+                    """, logger: logger)
+                var result: [Int: Int] = [:]
+                for try await (person, count) in rows.decode((Int, Int).self) {
+                    result[person] = count
+                }
+                return result
+            }
+        }
+    }
+
     /// Faces of a scanned picture, largest first.
     public func faces(forPicture pictureID: Int) async throws -> [FaceRecord] {
         try await withPersonTables {

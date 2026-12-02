@@ -77,6 +77,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "The list shows the pictures as a **table** or as **thumbnails**: switch with the buttons above the list or with **View › Pictures as Table** (⌥⌘1) and **Pictures as Thumbnails** (⌥⌘2). The slider next to the buttons sets the thumbnail size.",
                 "**Go to Picture List** (⌥⌘F) moves the keyboard focus to the list; without a selection it selects the first picture (the top-left thumbnail).",
                 "**Home** and **End** (or ⌥↑ and ⌥↓; fn← and fn→ on laptops) jump to the first and last picture; with ⇧ they extend the selection to there. **Page Down** and **Page Up** (or ⌃F and ⌃B; fn↓ and fn↑ on laptops) scroll one page; the selection moves along and keeps its place on screen.",
+                "In the table, a person icon in the first column marks pictures with identified persons. Point at it to see the names; click the column header to bring these pictures to the top.",
                 "Click a column header to sort; the thumbnails use the same order. Select several pictures with ⌘-click or ⇧-click, or drag a frame around thumbnails. Selection, context menu, Quick Look and keys work the same in both views.",
                 "A thumbnail with a warning sign belongs to a missing file; a globe marks a web address.",
             ]),
@@ -84,6 +85,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .editingPictures: [
             HelpSection("One picture", [
                 "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The preview below shows images and videos (MPEG files cannot be previewed).",
+                "**Persons** lists the people identified in the picture, if there are any. Use **Find Person…** (⇧⌘P) to change them.",
             ]),
             HelpSection("Several pictures", [
                 "With several pictures selected, the editor changes tags and groups for all of them at once. A dash marks an entry that only some of them have; click it to assign it to all, click again to remove it from all.",
@@ -103,6 +105,10 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "3. Enter the name, or choose one under **Known Persons**. If the face looks like someone you named before, the name is filled in; check it.",
                 "4. **Save and Find Pictures** stores the person and lists the pictures showing them. **Save Name** only stores the person.",
                 "To correct a mistake, open the picture again and save another name, or choose **Remove Name**.",
+            ]),
+            HelpSection("Search by name", [
+                "**Pictures › Find Person by Name…** (⌥⌘P, also in the toolbar's **Find** menu) lists the persons you named before. Type part of a name, choose the person and press **Find Pictures**. No picture needs to be selected.",
+                "Turn off **Search new and changed pictures first** for a quick answer from the pictures already searched for faces.",
             ]),
             HelpSection("The result", [
                 "Pictures you confirmed come first, then suggestions, the most similar first. Suggestions are not stored: select the right ones and choose **Confirm as …** in the context menu. Each confirmed picture makes later searches better.",
@@ -227,6 +233,7 @@ enum HelpContent {
             Shortcut(keys: "⇧⌘D", action: "Find duplicates"),
             Shortcut(keys: "⇧⌘U", action: "Find pictures without tags"),
             Shortcut(keys: "⇧⌘P", action: "Find a person in the selected picture"),
+            Shortcut(keys: "⌥⌘P", action: "Find a person by name"),
             Shortcut(keys: "⌘I", action: "Import new pictures"),
             Shortcut(keys: "⌘S", action: "Save the editor's changes"),
             Shortcut(keys: "Esc", action: "Cancel a running search"),

@@ -223,8 +223,43 @@ import PicDBTestSupport
         #expect(model.isSuggested([similar]) && !model.isSuggested([anna, nobody]))
         #expect(model.listingNote?.hasPrefix("1 confirmed, 1 suggested") == true)
 
+        model.reset()
+        // By name without scanning: what is known already; no detector runs.
+        let late = try await picture(file: "similar")
+        model.findPerson(person, scan: false) { _ in
+            Issue.record("scanned")
+            return []
+        }
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.pictures.map(\.id) == [anna.id, similar.id])
+        #expect(!model.pictures.contains { $0.id == late.id })
+
         model.selection = [similar.id]
+        await model.selectionChanged()
+        #expect(model.persons.isEmpty)
+        #expect(model.pictures.map(\.personNames) == [[person.identifier], []])
+        model.draft?.description = "unsaved"
         await model.confirmPerson()
+        #expect(model.persons == [person])
+        #expect(model.pictures.allSatisfy { $0.personNames == [person.identifier] })
+        #expect(try await repo.picturesWithoutTags().first { $0.id == anna.id }?
+            .personNames == [person.identifier])
+        let descriptor = NSSortDescriptor(key: PictureListColumn.personsID, ascending: false)
+        #expect(PictureListColumn.sorted([nobody, anna], by: [descriptor])
+            .map(\.id) == [nobody.id, anna.id])  // equal values keep their order
+        #expect(PictureListColumn.sorted([nobody] + model.pictures, by: [descriptor])
+            .last?.id == nobody.id)
+        #expect(model.draft?.description == "unsaved")
+        model.selection = [anna.id, similar.id]
+        await model.selectionChanged()
+        #expect(model.persons.isEmpty)  // several pictures
+        model.selection = [anna.id]
+        await model.selectionChanged()
+        #expect(model.persons == [person])
+        model.selection = []
+        await model.selectionChanged()
+        #expect(model.persons.isEmpty)
+        #expect(try await repo.identifiedPictureCounts()[person.id] == 2)
         #expect(!model.isSuggested([similar]))
         #expect(try await repo.faces(forPicture: similar.id).first?.personID == person.id)
     }

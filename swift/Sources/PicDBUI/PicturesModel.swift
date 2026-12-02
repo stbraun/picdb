@@ -94,6 +94,8 @@ public final class PicturesModel {
     /// Pictures the editor was loaded for (sorted ids).
     public private(set) var editedIDs: [Int] = []
     public private(set) var isSaving = false
+    /// Persons identified in the edited picture; empty for several pictures.
+    public private(set) var persons: [Person] = []
 
     public var isDirty: Bool {
         draft != baseline || tagSelection.hasChanges || groupSelection.hasChanges
@@ -187,15 +189,24 @@ public final class PicturesModel {
     /// Pictures of a person: all pictures are searched for faces (only new
     /// and changed files, after the first time), identified pictures come
     /// first, then similar faces. Nothing is identified automatically.
-    public func findPerson(_ person: Person, pathPattern: String = "%",
+    ///
+    /// - Parameter scan: false compares only faces found before.
+    public func findPerson(_ person: Person, scan: Bool = true, pathPattern: String = "%",
                            detector: Repository.FaceDetector? = nil) {
-        search(.person(person), activity: "Loading pictures…") { repo, report in
-            if detector == nil { try FaceRecognition.requireModel() }
-            let scan = try await repo.scanFaces(
-                of: repo.picturesToScan(pathPattern: pathPattern),
-                detector: detector ?? FaceRecognition.detectFaces(at:)
-            ) { done, total in
-                await report(Activity(title: "Searching for faces…", done: done, total: total))
+        let empty = Notice(
+            title: "No Pictures Found",
+            message: "There is no picture of \(person.identifier). "
+                + "Name a face of this person with Find Person… first.")
+        search(.person(person), activity: "Loading pictures…", whenEmpty: empty) { repo, report in
+            var unreadable = 0
+            if scan {
+                if detector == nil { try FaceRecognition.requireModel() }
+                unreadable = try await repo.scanFaces(
+                    of: repo.picturesToScan(pathPattern: pathPattern),
+                    detector: detector ?? FaceRecognition.detectFaces(at:)
+                ) { done, total in
+                    await report(Activity(title: "Searching for faces…", done: done, total: total))
+                }.skipped.count
             }
             try Task.checkCancellation()
             await report(Activity(title: "Comparing faces…"))
@@ -206,7 +217,7 @@ public final class PicturesModel {
             for match in matches where match.similarity != nil {
                 found.suggestedFaces[match.pictureID] = match.faceID
             }
-            found.unreadableFiles = scan.skipped.count
+            found.unreadableFiles = unreadable
             return found
         }
     }
@@ -239,6 +250,8 @@ public final class PicturesModel {
             try await app.repository.confirmFaces(Array(faces.values), as: person.id)
             for id in faces.keys { suggestedFaces[id] = nil }
         }
+        await refresh(Array(faces.keys))
+        await loadPersons()
     }
 
     /// Stop the running search; the list keeps its previous contents.
@@ -299,10 +312,33 @@ public final class PicturesModel {
             try Task.checkCancellation()
             loadEditor(pictures, groupsByPicture: groupsByPicture)
         }
+        await loadPersons()
+    }
+
+    /// Persons of a picture may have changed (Find Person sheet closed):
+    /// update its row and the editor, keeping unsaved edits.
+    public func personsChanged(inPicture id: Int) async {
+        await refresh([id])
+        await loadPersons()
+    }
+
+    /// Load the names for the editor again, keeping unsaved edits.
+    public func loadPersons() async {
+        guard editedIDs.count == 1, let id = editedIDs.first else {
+            persons = []
+            return
+        }
+        await app.perform {
+            let found = try await app.repository.persons(inPicture: id)
+            // Another picture may have been selected meanwhile.
+            if editedIDs == [id] { persons = found }
+        }
     }
 
     private func loadEditor(_ pictures: [PictureRecord], groupsByPicture: [Int: Set<Int>]) {
-        editedIDs = pictures.map(\.id).sorted()
+        let ids = pictures.map(\.id).sorted()
+        if ids != editedIDs { persons = [] }
+        editedIDs = ids
         if pictures.count == 1, let picture = pictures.first {
             baseline = Draft(identifier: picture.identifier, path: picture.path,
                              description: picture.description ?? "")
@@ -317,6 +353,7 @@ public final class PicturesModel {
 
     private func resetEditor() {
         editedIDs = []
+        persons = []
         draft = nil
         baseline = nil
         tagSelection = .empty

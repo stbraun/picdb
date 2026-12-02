@@ -127,13 +127,14 @@ extension Repository {
     /// Pictures without any tag, the first `limit` by path. Tags are not
     /// loaded since there are none.
     public func picturesWithoutTags(limit: Int? = nil) async throws -> [PictureRecord] {
-        try await read { db in
+        let pictures = try await read { db in
             try await db.query("""
                 SELECT \(unescaped: Self.pictureColumns) FROM pictures p
                 WHERE NOT EXISTS (SELECT 1 FROM picture2tag x WHERE x.picture = p.id)
                 ORDER BY p.path LIMIT \(limit)
                 """, logger: logger).pictures()
-        }.sortedByPath()
+        }
+        return try await withPersonNames(pictures).sortedByPath()
     }
 
     /// Pictures whose hash occurs more than once, ordered by hash, then path.
@@ -216,7 +217,8 @@ extension Repository {
         }
     }
 
-    /// Fill in the tags of many pictures with one query (no N+1).
+    /// Fill in tags and person names of many pictures, with one query each
+    /// (no N+1).
     func withTags(_ pictures: [PictureRecord]) async throws -> [PictureRecord] {
         guard !pictures.isEmpty else { return pictures }
         let ids = pictures.map(\.id)
@@ -234,11 +236,11 @@ extension Repository {
             }
             return result
         }
-        return pictures.map { picture in
+        return try await withPersonNames(pictures.map { picture in
             var picture = picture
             picture.tags = tagsByPicture[picture.id] ?? []
             return picture
-        }
+        })
     }
 
     // MARK: Writes

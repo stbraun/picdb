@@ -14,6 +14,7 @@ struct PicturesCommandContext {
     let focusList: () -> Void
     /// nil unless one local image is selected.
     let findPerson: (() -> Void)?
+    let findPersonByName: () -> Void
 }
 
 /// What the tags or groups tab offers to the menu bar.
@@ -115,6 +116,9 @@ public struct PicDBCommands: Commands {
             Button("Find Person…") { pictures?.findPerson?() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(pictures?.findPerson == nil)
+            Button("Find Person by Name…") { pictures?.findPersonByName() }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(inactive)
             Button("Import New Pictures…") { pictures?.importPictures() }
                 .keyboardShortcut("i")
                 .disabled(inactive)

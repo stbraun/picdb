@@ -53,6 +53,9 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
     public var hash: String?
     /// Assigned tags, including implied ancestors, as loaded or to be saved.
     public var tags: [Tag]
+    /// Names of the persons identified in the picture, as loaded (sorted);
+    /// never saved with the picture.
+    public var personNames: [String] = []
 
     public init(id: Int, identifier: String, path: String, description: String? = nil,
                 hash: String? = nil, tags: [Tag] = []) {

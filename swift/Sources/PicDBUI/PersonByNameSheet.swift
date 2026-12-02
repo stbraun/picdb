@@ -1,0 +1,116 @@
+// Find Person by Name: choose a person who was identified before and list
+// the pictures showing them.
+
+import PicDBCore
+import SwiftUI
+
+/// Rules of the name search.
+enum PersonSearch {
+    static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+
+    /// Persons whose name contains `query`; all for an empty query.
+    static func matches(_ persons: [Person], query: String) -> [Person] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return persons }
+        return persons.filter { $0.identifier.range(of: query, options: options) != nil }
+    }
+
+    /// The person to search for: the selected one if it is still listed,
+    /// else the one with exactly this name, else the only match.
+    static func target(_ persons: [Person], query: String, selection: Int?) -> Person? {
+        let matches = matches(persons, query: query)
+        if let selected = matches.first(where: { $0.id == selection }) { return selected }
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return nil }
+        let exact = matches.filter { $0.identifier.compare(query, options: options) == .orderedSame }
+        return exact.first { $0.identifier == query }
+            ?? (exact.count == 1 ? exact[0] : matches.count == 1 ? matches[0] : nil)
+    }
+}
+
+struct PersonByNameSheet: View {
+    let app: AppModel
+    /// Look for the person; the flag tells whether to scan pictures first.
+    let find: (Person, _ scan: Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var persons: [Person]?
+    @State private var counts: [Int: Int] = [:]
+    @State private var errorMessage: String?
+    @State private var query = ""
+    @State private var selection: Int?
+    @AppStorage("scanBeforeNameSearch") private var scan = true
+    @FocusState private var nameFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Find Person by Name").font(.title2.bold())
+            TextField("Name", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .focused($nameFocused)
+            List(matches, selection: $selection) { person in
+                HStack {
+                    Text(person.identifier)
+                    Spacer()
+                    Text("\(counts[person.id] ?? 0) confirmed")
+                        .foregroundStyle(.secondary).monospacedDigit()
+                }
+                .help(person.description ?? "")
+            }
+            .frame(height: 220)
+            .overlay { placeholder }
+            Toggle("Search new and changed pictures first", isOn: $scan)
+            Text("Without this, only pictures already searched for faces are listed, "
+                 + "which is much faster.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                HelpButton(topic: .persons)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Find Pictures") {
+                    guard let target else { return }
+                    dismiss()
+                    find(target, scan)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(target == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+        .task { await load() }
+        .onAppear { nameFocused = true }
+    }
+
+    private var matches: [Person] { PersonSearch.matches(persons ?? [], query: query) }
+
+    private var target: Person? {
+        PersonSearch.target(persons ?? [], query: query, selection: selection)
+    }
+
+    @ViewBuilder
+    private var placeholder: some View {
+        if let errorMessage {
+            Text(errorMessage).foregroundStyle(.red).padding()
+        } else if let persons {
+            if persons.isEmpty {
+                Text("No persons yet. Name a face with Find Person… first.")
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+            } else if matches.isEmpty {
+                Text("No person with this name.").foregroundStyle(.secondary)
+            }
+        } else {
+            ProgressView()
+        }
+    }
+
+    private func load() async {
+        do {
+            counts = try await app.repository.identifiedPictureCounts()
+            persons = try await app.repository.allPersons()
+        } catch is CancellationError {
+        } catch {
+            errorMessage = String(describing: error)
+        }
+    }
+}
