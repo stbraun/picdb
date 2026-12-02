@@ -175,6 +175,34 @@ import PicDBTestSupport
         }
     }
 
+    @Test func groupsWithPersons() async throws {
+        try await with { [self] repo in
+            let parent = try await repo.addGroup(NewGroup(identifier: db.name("G")))
+            let child = try await repo.addGroup(NewGroup(identifier: db.name("G"), parentID: parent.id))
+            let other = try await repo.addGroup(NewGroup(identifier: db.name("G")))
+            let empty = try await repo.addGroup(NewGroup(identifier: db.name("G")))
+            let a = try await picture(repo, "1,0,0,0,0,0,0")
+            let b = try await picture(repo, "0,1,0,0,0,0,0")
+            let unconfirmed = try await picture(repo, "1,0,0,0,0,0,0")
+            _ = try await scan(repo, [a, b, unconfirmed])
+            try await repo.addPicture(a.id, toGroup: child.id)
+            try await repo.addPicture(b.id, toGroup: other.id)
+            try await repo.addPicture(unconfirmed.id, toGroup: empty.id)
+            let anna = try await repo.identifyFace(
+                try await repo.faces(forPicture: a.id)[0].id, as: db.name("Anna"))
+            let bob = try await repo.identifyFace(
+                try await repo.faces(forPicture: b.id)[0].id, as: db.name("Bob"))
+            func groups(_ persons: [Int]?) async throws -> [Int] {
+                try await repo.groups(matching: db.prefix + "%", anyPerson: persons).map(\.id)
+            }
+            #expect(try await groups([anna.id]) == [parent.id, child.id])
+            #expect(try await groups([bob.id]) == [other.id])
+            #expect(try await groups([anna.id, bob.id]) == [parent.id, child.id, other.id])
+            #expect(try await groups([]).isEmpty)  // unknown name
+            #expect(try await groups(nil) == [parent.id, child.id, other.id, empty.id])
+        }
+    }
+
     @Test func renameAndDeletePersons() async throws {
         try await with { [self] repo in
             let a = try await picture(repo, "1,0,0,0,0,0")

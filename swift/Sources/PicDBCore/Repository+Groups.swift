@@ -33,11 +33,18 @@ extension Repository {
     }
 
     /// Groups matching the LIKE patterns that have *all* `tagIDs` assigned.
+    /// With `personIDs`, only groups with a picture in which one of these
+    /// persons was identified (directly or in a subgroup).
     /// A nil limit means no limit. (Python's version has no ORDER BY, so a
     /// limited result was arbitrary; this one orders by id.)
     public func groups(matching identifier: String, description: String = "%",
-                       allTags tagIDs: [Int] = [], limit: Int? = nil) async throws -> [PictureGroup] {
-        try await read { db in
+                       allTags tagIDs: [Int] = [], anyPerson personIDs: [Int]? = nil,
+                       limit: Int? = nil) async throws -> [PictureGroup] {
+        // A query of its own, so that the others do not need the person tables.
+        var groupIDs: [Int] = []
+        if let personIDs { groupIDs = try await self.groupIDs(withPersons: personIDs) }
+        let anyGroup = personIDs == nil
+        return try await read { db in
             try await db.query("""
                 SELECT \(unescaped: Self.groupColumns) FROM groups g
                 WHERE g.identifier LIKE \(identifier)
@@ -46,6 +53,7 @@ extension Repository {
                     SELECT 1 FROM unnest(\(tagIDs)::int[]) AS wanted(tag)
                     WHERE NOT EXISTS (SELECT 1 FROM group2tag gt
                                       WHERE gt."group" = g.id AND gt.tag = wanted.tag))
+                  AND (\(anyGroup) OR g.id = ANY(\(groupIDs)))
                 ORDER BY g.id LIMIT \(limit)
                 """, logger: logger).groups()
         }

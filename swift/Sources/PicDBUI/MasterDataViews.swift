@@ -70,7 +70,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 6) {
-                FilterSection(filter: filter, app: app, tagTree: tagTree)
+                FilterSection(filter: filter, app: app, tagTree: tagTree, isActive: isActive)
                 HStack(spacing: 4) {
                     TextField("Search \(title.lowercased())", text: $query)
                         .textFieldStyle(.roundedBorder)
@@ -431,9 +431,14 @@ public struct GroupsView: View {
         self.addToPictureFilter = addToPictureFilter
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
-            try await repository.groups(matching: query.identifier,
-                                        description: query.description,
-                                        allTags: query.tagIDs.sorted(), limit: query.limit)
+            var personIDs: [Int]?
+            if !query.person.isEmpty {
+                personIDs = PersonSearch.named(query.person,
+                                               in: try await repository.allPersons()).map(\.id)
+            }
+            return try await repository.groups(
+                matching: query.identifier, description: query.description,
+                allTags: query.tagIDs.sorted(), anyPerson: personIDs, limit: query.limit)
         })
     }
 
@@ -616,8 +621,11 @@ struct NameList: View {
 struct FilterSection<Entry: HierarchyEntry>: View {
     @Bindable var filter: EntryFilter<Entry>
     let app: AppModel
+    /// Groups only, with the person filter.
     let tagTree: [TreeNode<Tag>]?
+    let isActive: Bool
     @State private var expanded = false
+    @State private var personNames: [String] = []
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
@@ -629,6 +637,13 @@ struct FilterSection<Entry: HierarchyEntry>: View {
                         .help("SQL LIKE pattern on the description")
                     TextField("Max. records", text: limitText, prompt: Text("all"))
                         .frame(maxWidth: 180)
+                    if tagTree != nil {
+                        LabeledContent("Person") {
+                            PersonNameField(name: $filter.query.person, names: personNames,
+                                            placeholder: "any", onSubmit: apply)
+                        }
+                        .help("Groups with pictures of this person: a name or part of it")
+                    }
                 }
                 .onSubmit(apply)
                 if let tagTree {
@@ -654,6 +669,15 @@ struct FilterSection<Entry: HierarchyEntry>: View {
                 }
             }
         }
+        // Again when the tab is shown: persons may have been named meanwhile.
+        .task(id: [expanded, isActive]) { await loadPersonNames() }
+    }
+
+    /// Names for the Person field. Without the person tables there are none;
+    /// applying the filter then explains why.
+    private func loadPersonNames() async {
+        guard expanded, isActive, tagTree != nil else { return }
+        personNames = (try? await app.repository.allPersons().map(\.identifier)) ?? []
     }
 
     private var limitText: Binding<String> {

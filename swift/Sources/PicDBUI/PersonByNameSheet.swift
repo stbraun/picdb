@@ -15,6 +15,16 @@ enum PersonSearch {
         return persons.filter { $0.identifier.range(of: query, options: options) != nil }
     }
 
+    /// Persons a filter text stands for: those with exactly this name, else
+    /// all whose name contains it.
+    static func named(_ text: String, in persons: [Person]) -> [Person] {
+        let found = matches(persons, query: text)
+        let exact = found.filter {
+            $0.identifier.compare(text.trimmed, options: options) == .orderedSame
+        }
+        return exact.isEmpty ? found : exact
+    }
+
     /// The person to search for: the selected one if it is still listed,
     /// else the one with exactly this name, else the only match.
     static func target(_ persons: [Person], query: String, selection: Int?) -> Person? {

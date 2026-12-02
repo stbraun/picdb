@@ -220,6 +220,14 @@ typealias Tag = PicDBCore.Tag
         #expect(PersonSearch.matches(persons, query: "Bob").isEmpty)
     }
 
+    @Test func filterTextStandsForExactNameOrAllContainingIt() {
+        func named(_ text: String) -> [Int] { PersonSearch.named(text, in: persons).map(\.id) }
+        #expect(named(" ann ") == [1])       // exact: not Anna
+        #expect(named("ANNA") == [2, 4])
+        #expect(named("nn") == [1, 2, 4])
+        #expect(named("Bob").isEmpty)
+    }
+
     @Test func targetIsSelectedExactOrOnlyMatch() {
         func target(_ query: String, _ selection: Int? = nil) -> Int? {
             PersonSearch.target(persons, query: query, selection: selection)?.id
@@ -253,11 +261,12 @@ typealias Tag = PicDBCore.Tag
 
     /// Typing in the real field completes the name and reports it.
     @Test @MainActor func typingCompletes() async throws {
-        final class Box { var name = "" }
+        final class Box { var name = ""; var submitted: [String] = [] }
         let box = Box()
         let binding = Binding(get: { box.name }, set: { box.name = $0 })
         let hosting = NSHostingView(rootView: PersonNameField(
-            name: binding, names: Self.names, focusID: nil).frame(width: 200))
+            name: binding, names: Self.names, focusID: nil,
+            onSubmit: { box.submitted.append(box.name) }).frame(width: 200))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 220, height: 60),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -276,6 +285,11 @@ typealias Tag = PicDBCore.Tag
         await type("z")
         #expect(combo.stringValue == "Zoë" && box.name == "Zoë")
         #expect(editor.selectedRange() == NSRange(location: 1, length: 2))
+        editor.insertNewline(nil)  // Return
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(box.submitted == ["Zoë"])
+        window.makeFirstResponder(combo)
+        editor.setSelectedRange(NSRange(location: 1, length: 2))
         await type("a")  // replaces the completion: a new name
         #expect(combo.stringValue.lowercased() == "za" && box.name == combo.stringValue)
         window.close()

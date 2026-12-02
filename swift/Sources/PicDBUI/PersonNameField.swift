@@ -1,4 +1,4 @@
-// Name field of the Find Person sheet: a combo box that completes the names
+// Name field of the Find Person sheet and the group filter: a combo box that completes the names
 // of persons in the database while typing and lists them.
 
 import AppKit
@@ -11,6 +11,9 @@ struct PersonNameField: NSViewRepresentable {
     var placeholder = ""
     /// The field takes the keyboard focus whenever this changes.
     var focusID: Int?
+    /// Return, or a name chosen from the list. Without it, Return goes to
+    /// the default button.
+    var onSubmit: (() -> Void)?
     @Environment(\.isEnabled) private var isEnabled
 
     /// The known name that `text` starts, regardless of case. A complete
@@ -39,6 +42,10 @@ struct PersonNameField: NSViewRepresentable {
         box.setAccessibilityLabel(placeholder)
         box.dataSource = context.coordinator
         box.delegate = context.coordinator
+        if onSubmit != nil {
+            box.target = context.coordinator
+            box.action = #selector(Coordinator.submit(_:))
+        }
         box.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return box
     }
@@ -46,6 +53,7 @@ struct PersonNameField: NSViewRepresentable {
     func updateNSView(_ box: NSComboBox, context: Context) {
         let coordinator = context.coordinator
         coordinator.name = $name
+        coordinator.onSubmit = onSubmit
         if coordinator.names != names {
             coordinator.names = names
             box.reloadData()
@@ -64,6 +72,7 @@ struct PersonNameField: NSViewRepresentable {
         var name: Binding<String>
         var names: [String] = []
         var focusedID: Int?
+        var onSubmit: (() -> Void)?
         private(set) var isReporting = false
 
         init(name: Binding<String>) { self.name = name }
@@ -81,6 +90,15 @@ struct PersonNameField: NSViewRepresentable {
         func comboBox(_ comboBox: NSComboBox, indexOfItemWithStringValue string: String) -> Int {
             names.firstIndex { $0.compare(string, options: .caseInsensitive) == .orderedSame }
                 ?? NSNotFound
+        }
+
+        /// After the pending `report`, with the final text in the model.
+        @objc func submit(_ box: NSComboBox) {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if name.wrappedValue != box.stringValue { name.wrappedValue = box.stringValue }
+                onSubmit?()
+            }
         }
 
         // Both are sent before the combo box has its final text (completed

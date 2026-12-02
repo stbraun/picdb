@@ -444,6 +444,20 @@ extension Repository {
 extension Repository {
     // MARK: Persons
 
+    /// Groups with a picture in which one of the persons was identified.
+    /// Ancestors are included, as pictures are assigned to them, too.
+    func groupIDs(withPersons personIDs: [Int]) async throws -> [Int] {
+        try await withPersonTables {
+            try await read { db in
+                try await db.query("""
+                    SELECT DISTINCT x."group" FROM picture2group x
+                    JOIN faces f ON f.picture = x.picture
+                    WHERE f.person = ANY(\(personIDs))
+                    """, logger: logger).collect(Int.self)
+            }
+        }
+    }
+
     /// Give a person another name. Names that differ only in case count as
     /// the same, as in the name fields.
     ///

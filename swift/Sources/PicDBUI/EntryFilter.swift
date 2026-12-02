@@ -1,6 +1,7 @@
 // Filter of the tags and groups tabs (Python: TagFilteredTreeView and
 // GroupFilteredTreeView): identifier and description as SQL LIKE patterns,
-// max. records, and for groups the tags they must all have. Runs as a
+// max. records, and for groups the tags they must all have and a person
+// shown in their pictures. Runs as a
 // database query, like Python; the outline then shows the matches with
 // their ancestors.
 
@@ -15,13 +16,17 @@ public struct EntryQuery: Equatable, Sendable {
     public var limit: Int?
     /// Groups only: tags a group must all have.
     public var tagIDs: Set<Int> = []
+    /// Groups only: name (or part of it) of a person identified in the
+    /// group's pictures; empty means any group.
+    public var person = ""
 
     public init(identifier: String = "%", description: String = "%", limit: Int? = nil,
-                tagIDs: Set<Int> = []) {
+                tagIDs: Set<Int> = [], person: String = "") {
         self.identifier = identifier
         self.description = description
         self.limit = limit
         self.tagIDs = tagIDs
+        self.person = person
     }
 
     /// Empty patterns mean "any", as in the picture filter.
@@ -29,6 +34,7 @@ public struct EntryQuery: Equatable, Sendable {
         var query = self
         if query.identifier.isEmpty { query.identifier = "%" }
         if query.description.isEmpty { query.description = "%" }
+        query.person = query.person.trimmed
         return query
     }
 

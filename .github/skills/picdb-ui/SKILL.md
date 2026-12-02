@@ -36,7 +36,7 @@ user-invocable: true
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
   - persons: `PersonSheet` (mark and name a face; `PersonNameField` is a
-    combo box completing known names), `PersonByNameSheet` (also renames
+    combo box completing known names, also in the group filter), `PersonByNameSheet` (also renames
     and deletes persons), and
     `PicturesModel.findPerson`/`confirmPerson`/`rejectPerson` for the
     listing `.person`; names are loaded with the pictures (`personNames`,
