@@ -1,5 +1,5 @@
 // Find Person by Name: choose a person who was identified before and list
-// the pictures showing them. Persons are renamed and deleted here, too.
+// the pictures showing them.
 
 import PicDBCore
 import SwiftUI
@@ -8,39 +8,51 @@ import SwiftUI
 enum PersonSearch {
     static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
 
-    /// Persons whose name contains `query`; all for an empty query.
+    /// Persons with a name or alias containing `query`; all for an empty query.
     static func matches(_ persons: [Person], query: String) -> [Person] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return persons }
-        return persons.filter { $0.identifier.range(of: query, options: options) != nil }
+        return persons.filter { person in
+            person.allNames.contains { $0.range(of: query, options: options) != nil }
+        }
     }
 
-    /// Persons a filter text stands for: those with exactly this name, else
-    /// all whose name contains it.
+    private static func isExact(_ person: Person, _ text: String) -> Bool {
+        person.allNames.contains { $0.compare(text, options: options) == .orderedSame }
+    }
+
+    /// Names and aliases of all, sorted, for completion.
+    static func names(_ persons: [Person]) -> [String] {
+        persons.flatMap(\.allNames).sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        }
+    }
+
+    /// Persons a filter text stands for: those with exactly this name or
+    /// alias, else all with a name containing it.
     static func named(_ text: String, in persons: [Person]) -> [Person] {
         let found = matches(persons, query: text)
-        let exact = found.filter {
-            $0.identifier.compare(text.trimmed, options: options) == .orderedSame
-        }
+        let exact = found.filter { isExact($0, text.trimmed) }
         return exact.isEmpty ? found : exact
     }
 
     /// The person to search for: the selected one if it is still listed,
-    /// else the one with exactly this name, else the only match.
+    /// else the one with exactly this name or alias, else the only match.
     static func target(_ persons: [Person], query: String, selection: Int?) -> Person? {
         let matches = matches(persons, query: query)
         if let selected = matches.first(where: { $0.id == selection }) { return selected }
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
-        let exact = matches.filter { $0.identifier.compare(query, options: options) == .orderedSame }
-        return exact.first { $0.identifier == query }
+        let exact = matches.filter { isExact($0, query) }
+        return exact.first { $0.allNames.contains(query) }
             ?? (exact.count == 1 ? exact[0] : matches.count == 1 ? matches[0] : nil)
     }
 }
 
 struct PersonByNameSheet: View {
     let app: AppModel
-    let model: PicturesModel
+    /// Chosen at the start.
+    let initial: Person?
     /// Look for the person; the flag tells whether to scan pictures first.
     let find: (Person, _ scan: Bool) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -49,11 +61,6 @@ struct PersonByNameSheet: View {
     @State private var errorMessage: String?
     @State private var query = ""
     @State private var selection: Int?
-    @State private var renamed: Person?
-    @State private var newName = ""
-    @State private var doomed: Person?
-    /// A rename or delete failed.
-    @State private var failure: String?
     @AppStorage("scanBeforeNameSearch") private var scan = true
     @FocusState private var nameFocused: Bool
 
@@ -66,6 +73,8 @@ struct PersonByNameSheet: View {
             List(matches, selection: $selection) { person in
                 HStack {
                     Text(person.identifier)
+                    Text(person.aliases.joined(separator: ", "))
+                        .foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                     Text("\(counts[person.id] ?? 0) confirmed")
                         .foregroundStyle(.secondary).monospacedDigit()
@@ -74,23 +83,6 @@ struct PersonByNameSheet: View {
             }
             .frame(height: 220)
             .overlay { placeholder }
-            .contextMenu(forSelectionType: Int.self) { ids in
-                let person = persons?.first { ids.contains($0.id) }
-                Button("Rename…") { startRenaming(person) }
-                    .disabled(person == nil || model.isLoading)
-                Button("Delete…") { doomed = person }
-                    .disabled(person == nil || model.isLoading)
-            }
-            HStack {
-                Button("Rename…") { startRenaming(selected) }
-                Button("Delete…") { doomed = selected }
-            }
-            .disabled(selected == nil || model.isLoading)
-            .help("Change the selected person")
-            if let failure {
-                Text(failure).foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             Toggle("Search new and changed pictures first", isOn: $scan)
             Text("Without this, only pictures already searched for faces are listed, "
                  + "which is much faster.")
@@ -112,51 +104,9 @@ struct PersonByNameSheet: View {
         .padding(20)
         .frame(width: 420)
         .task { await load() }
-        .onAppear { nameFocused = true }
-        .alert("Rename Person", isPresented: shown($renamed), presenting: renamed) { person in
-            TextField("Name", text: $newName)
-            Button("Rename") {
-                let name = newName
-                change { try await model.renamePerson(person, to: name) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { person in
-            Text("New name for \(person.identifier). It applies to all pictures.")
-        }
-        .confirmationDialog("Delete \(doomed?.identifier ?? "")?", isPresented: shown($doomed),
-                            presenting: doomed) { person in
-            Button("Delete", role: .destructive) {
-                change { try await model.deletePerson(person) }
-            }
-        } message: { person in
-            Text("The name is removed from \(pictureCount(person)). "
-                 + "The pictures stay. This cannot be undone.")
-        }
-    }
-
-    /// The selected person, if the search still shows it.
-    private var selected: Person? { matches.first { $0.id == selection } }
-
-    private func pictureCount(_ person: Person) -> String {
-        let count = counts[person.id] ?? 0
-        return "\(count) confirmed picture\(count == 1 ? "" : "s")"
-    }
-
-    private func shown(_ person: Binding<Person?>) -> Binding<Bool> {
-        Binding(get: { person.wrappedValue != nil },
-                set: { if !$0 { person.wrappedValue = nil } })
-    }
-
-    private func startRenaming(_ person: Person?) {
-        newName = person?.identifier ?? ""
-        renamed = person
-    }
-
-    private func change(_ body: @escaping @MainActor () async throws -> Void) {
-        failure = nil
-        Task {
-            do { try await body() } catch { failure = String(describing: error) }
-            await load()
+        .onAppear {
+            selection = initial?.id
+            nameFocused = true
         }
     }
 

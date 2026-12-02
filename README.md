@@ -37,7 +37,6 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
-    Persons are renamed and deleted in the same window.
   - **Editor**, for one picture: identifier, path, description, the
     names of identified persons, and tag/group checkboxes.
   - **Editor**, for several pictures: only the checkboxes, for mass
@@ -64,7 +63,10 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     entry) makes a tag or group required in the Pictures filter.
   - The details show an entry's path, picture count and first pictures,
     as a table or as thumbnails.
-- **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘3 for
+- **Persons** (⌘4): the identified persons with name, description, aliases
+  and confirmed pictures; edit or delete them. An alias works wherever a
+  name is entered.
+- **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘4 for
   the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
@@ -91,12 +93,13 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    psql -U sb -d <database> -p 5432 -f scripts/migrate_unique_nulls_not_distinct.sql
    ```
 
-   `scripts/migrate_persons.sql` and then
-   `scripts/migrate_face_rejections.sql` add the tables for face recognition:
+   these scripts, in this order, add the tables for face recognition and
+   aliases of persons:
 
    ```bash
    psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_persons.sql
    psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_face_rejections.sql
+   psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_person_aliases.sql
    ```
 
    For face recognition, also install its model once with
@@ -203,7 +206,7 @@ make help      # all targets
   make cleardb
   ```
 
-  `--snapshot-steps` also takes `tab:groups`, `tab:tags`, `select:N` and
+  `--snapshot-steps` also takes `tab:groups`, `tab:tags`, `tab:persons`, `select:N` and
   `select:N-M`.
 - **Core API:**
 
@@ -266,6 +269,10 @@ erDiagram
          FLOAT height
          BYTEA embedding
       }
+      PERSON_ALIASES {
+         TEXT alias PK
+         INTEGER person FK
+      }
       FACE_REJECTIONS {
          INTEGER face FK
          INTEGER person FK
@@ -293,6 +300,7 @@ erDiagram
       FACE_SCANS ||--o{ FACES : found
       FACES ||--o{ FACE_REJECTIONS : rejected
       PERSONS ||--o{ FACE_REJECTIONS : rejected
+      PERSONS ||--o{ PERSON_ALIASES : has
       PERSONS ||--o{ FACES : identified_as
       TAGS ||--o{ TAGS : parent_child
       GROUPS ||--o{ GROUPS : parent_child

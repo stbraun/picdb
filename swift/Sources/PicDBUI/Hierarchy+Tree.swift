@@ -11,6 +11,10 @@ public protocol HierarchyEntry: Identifiable, Hashable, Sendable where ID == Int
 
 extension Tag: HierarchyEntry {}
 extension PictureGroup: HierarchyEntry {}
+/// Persons are a flat list in the same outline view.
+extension Person: HierarchyEntry {
+    public var parentID: Int? { nil }
+}
 
 /// A node of an outline. `children` is nil for leaves, as `List(children:)`
 /// and `OutlineGroup` expect.

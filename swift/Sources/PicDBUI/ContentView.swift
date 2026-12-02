@@ -1,4 +1,4 @@
-// Main window: the three tabs of the Python app above a status bar.
+// Main window: the tabs (pictures, groups, tags, persons) above a status bar.
 
 import Darwin
 import PicDBCore
@@ -11,16 +11,17 @@ public struct ContentView: View {
     /// The pictures tab's state; the groups and tags tabs add entries to its filter.
     @State private var pictures: PicturesModel
 
-    enum Tab: Hashable { case pictures, groups, tags }
+    enum Tab: Hashable { case pictures, groups, tags, persons }
 
     /// - Parameter automation: development-only UI steps for window
-    ///   snapshots (`--snapshot-steps`): "tab:groups", "tab:tags", "load",
+    ///   snapshots (`--snapshot-steps`): "tab:groups", "tab:tags", "tab:persons", "load",
     ///   "select".
     public init(app: AppModel, automation: [String] = []) {
         self.app = app
         self.automation = automation
         _tab = State(initialValue: automation.contains("tab:groups") ? .groups
-                     : automation.contains("tab:tags") ? .tags : .pictures)
+                     : automation.contains("tab:tags") ? .tags
+                     : automation.contains("tab:persons") ? .persons : .pictures)
         _pictures = State(initialValue: PicturesModel(app: app))
     }
 
@@ -41,6 +42,14 @@ public struct ContentView: View {
                          addToPictureFilter: { [pictures] in pictures.requireTag($0.id) })
                     .tabItem { Label("Tags", systemImage: "tag") }
                     .tag(Tab.tags)
+                PersonsView(app: app, pictures: pictures,
+                            selectFirst: automation.contains("select"),
+                            isActive: tab == .persons) { person in
+                    tab = .pictures
+                    pictures.requestedPerson = person
+                }
+                .tabItem { Label("Persons", systemImage: "person.2") }
+                .tag(Tab.persons)
             }
             .padding(.top, 4)
             Divider()

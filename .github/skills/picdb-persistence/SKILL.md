@@ -46,6 +46,8 @@ user-invocable: true
 - Databases without the person tables must keep working: reads for lists
   and the editor return no names, the others explain the missing tables
   (`withPersonTables`).
+- A failed query ends a transaction: ask `hasAliases(on:)` before using
+  `person_aliases`, which older databases lack.
 - `allPicturePaths()` stays path-only (import discovery).
 - Lists of pictures are sorted by path in code-point order (`sortedByPath`).
 - There are no entity caches; reads after writes are always fresh.

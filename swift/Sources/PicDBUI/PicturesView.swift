@@ -10,6 +10,8 @@ public struct PicturesView: View {
     @State private var confirmingRejection = false
     @State private var showingImport = false
     @State private var showingPersonByName = false
+    /// Person chosen at the start of that sheet.
+    @State private var searchedPerson: Person?
     /// Picture of the Find Person sheet.
     @State private var personPicture: PictureRecord?
     @State private var listHandle = PictureListHandle()
@@ -85,7 +87,12 @@ public struct PicturesView: View {
             ImportSheet(model: model)
         }
         .sheet(isPresented: $showingPersonByName) {
-            PersonByNameSheet(app: app, model: model) { model.findPerson($0, scan: $1) }
+            PersonByNameSheet(app: app, initial: searchedPerson) { model.findPerson($0, scan: $1) }
+        }
+        .onChange(of: model.requestedPerson, initial: true) {
+            guard let person = model.requestedPerson else { return }
+            model.requestedPerson = nil
+            findByName(person)
         }
         .sheet(item: $personPicture) { picture in
             PersonSheet(picture: picture, app: app) { model.findPerson($0) }
@@ -108,12 +115,17 @@ public struct PicturesView: View {
             listMode: $listMode,
             focusList: focusList,
             findPerson: canFindPerson ? { personPicture = model.selectedPicture } : nil,
-            findPersonByName: { showingPersonByName = true })
+            findPersonByName: { findByName(nil) })
     }
 
     /// One local image is selected.
     private var canFindPerson: Bool {
         model.selectedPicture.map { FaceRecognition.canSearch($0.path) } ?? false
+    }
+
+    private func findByName(_ person: Person?) {
+        searchedPerson = person
+        showingPersonByName = true
     }
 
     /// Keyboard focus to the table or thumbnails. Waits for the current
@@ -173,7 +185,7 @@ public struct PicturesView: View {
         if automation.contains("thumbnails") { listMode = .thumbnails }
         if automation.contains("table") { listMode = .table }
         defer {
-            if automation.contains("person-name") { showingPersonByName = true }
+            if automation.contains("person-name") { findByName(nil) }
             if automation.contains("person") { personPicture = model.selectedPicture }
         }
         guard automation.contains("load") else { return }
@@ -224,7 +236,7 @@ public struct PicturesView: View {
                 Divider()
                 Button("Person in Selected Picture… (⇧⌘P)") { personPicture = model.selectedPicture }
                     .disabled(!canFindPerson)
-                Button("Person by Name… (⌥⌘P)") { showingPersonByName = true }
+                Button("Person by Name… (⌥⌘P)") { findByName(nil) }
             }
             Button("Import New Pictures…", systemImage: "square.and.arrow.down.on.square") {
                 showingImport = true
@@ -287,6 +299,7 @@ struct PictureEditor: View {
                     Text(model.persons.map(\.identifier).joined(separator: ", "))
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
+                        .help(personDetails)
                 }
             }
             LabeledContent("Hash") {
@@ -297,6 +310,15 @@ struct PictureEditor: View {
         .scrollDisabled(true)
         // Natural height for the fields; the outlines get the rest.
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One line per person: name, aliases and description.
+    private var personDetails: String {
+        model.persons.map { person in
+            var text = person.allNames.joined(separator: ", ")
+            if let description = person.description { text += " – \(description)" }
+            return text
+        }.joined(separator: "\n")
     }
 
     private func draftBinding(_ key: WritableKeyPath<PicturesModel.Draft, String>)

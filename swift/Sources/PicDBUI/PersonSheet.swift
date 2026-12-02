@@ -42,11 +42,15 @@ final class PersonIdentification {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// The known person with the entered name.
-    var enteredPerson: Person? {
-        persons.first {
-            $0.identifier.compare(trimmedName, options: .caseInsensitive) == .orderedSame
-        }
+    /// The known person with the entered name or alias.
+    var enteredPerson: Person? { persons.first { $0.isNamed(trimmedName) } }
+
+    /// Set if an alias was entered: "Grandpa is Karl."
+    var aliasHint: String? {
+        guard let person = enteredPerson,
+              person.identifier.compare(trimmedName, options: .caseInsensitive) != .orderedSame
+        else { return nil }
+        return "\(trimmedName) is \(person.identifier)."
     }
 
     /// The entered name will create a person.
@@ -102,7 +106,7 @@ final class PersonIdentification {
     }
 
     /// Store the marked face under the entered name; nil if that failed.
-    /// The name of a known person matches regardless of case.
+    /// The name or alias of a known person matches regardless of case.
     func save() async -> Person? {
         guard canSave, let face = marked else { return nil }
         let known = enteredPerson
@@ -157,7 +161,7 @@ struct PersonSheet: View {
             Text(hint)
                 .foregroundStyle(model.errorMessage == nil ? Color.secondary : Color.red)
                 .fixedSize(horizontal: false, vertical: true)
-            PersonNameField(name: $model.name, names: model.persons.map(\.identifier),
+            PersonNameField(name: $model.name, names: PersonSearch.names(model.persons),
                             placeholder: "Name of the marked person",
                             focusID: model.markedID)
             .disabled(model.marked == nil || model.isBusy)
@@ -193,6 +197,7 @@ struct PersonSheet: View {
         if model.faces.isEmpty { return "No face found in this picture." }
         guard let face = model.marked else { return "Click the face of the person." }
         if model.isNewPerson { return "This name is new: the person will be added." }
+        if let alias = model.aliasHint { return alias }
         if let name = model.personName(of: face), model.enteredPerson?.id == face.personID {
             return "This face is saved as \(name)."
         }

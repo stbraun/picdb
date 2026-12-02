@@ -175,6 +175,71 @@ import PicDBTestSupport
         }
     }
 
+    @Test func personDetailsAndAliases() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0,0,0,0,0;0,1,0,0,0,0,0,0")
+            let b = try await picture(repo, "1,0,0,0,0,0,0,0")
+            _ = try await scan(repo, [a, b])
+            let faces = try await repo.faces(forPicture: a.id)
+            let karl = try await repo.identifyFace(faces[0].id, as: db.name("Karl"))
+            let bob = try await repo.identifyFace(faces[1].id, as: db.name("Bob"))
+            let (opa, boss) = (db.name("Opa"), db.name("Boss"))
+
+            let saved = try await repo.updatePerson(Person(
+                id: karl.id, identifier: karl.identifier, description: " from Berlin ",
+                aliases: [" \(opa) ", "", opa.uppercased(), karl.identifier.lowercased(), boss]))
+            #expect(saved == Person(id: karl.id, identifier: karl.identifier,
+                                    description: "from Berlin", aliases: [boss, opa]))
+            #expect(try await repo.allPersons().first { $0.id == karl.id } == saved)
+            #expect(try await repo.persons(inPicture: a.id).contains(saved))
+
+            // Names and aliases are unique together, in any case.
+            func taken(_ name: String, by owner: String, _ person: Person) async {
+                await #expect(throws: PicDBError.nameTaken(name, person: owner)) {
+                    try await repo.updatePerson(person)
+                }
+            }
+            await taken(opa.uppercased(), by: karl.identifier,
+                        Person(id: bob.id, identifier: opa.uppercased()))
+            await taken(opa.lowercased(), by: karl.identifier,
+                        Person(id: bob.id, identifier: bob.identifier, aliases: [opa.lowercased()]))
+            await taken(bob.identifier.uppercased(), by: bob.identifier,
+                        Person(id: karl.id, identifier: karl.identifier,
+                               aliases: [bob.identifier.uppercased()]))
+            #expect(try await repo.allPersons().first { $0.id == karl.id } == saved)  // rolled back
+
+            // An alias names its person, in any case; nobody is added.
+            let bFace = try await repo.faces(forPicture: b.id)[0]
+            #expect(try await repo.identifyFace(bFace.id, as: opa.uppercased()) == saved)
+            #expect(try await repo.pictures(withPerson: karl.id).map(\.id).sorted() == [a.id, b.id].sorted())
+            #expect(try await repo.pictures(withPerson: karl.id, limit: 1).count == 1)
+            #expect(try await repo.pictures(withPerson: bob.id).map(\.id) == [a.id])
+
+            // Swapping name and alias is possible; saving without clears them.
+            let swapped = try await repo.updatePerson(Person(
+                id: karl.id, identifier: opa, aliases: [karl.identifier]))
+            #expect(swapped.aliases == [karl.identifier] && swapped.description == nil)
+
+            try await repo.deletePerson(karl.id)
+            let reused = try await repo.updatePerson(Person(
+                id: bob.id, identifier: bob.identifier, aliases: [opa]))  // free again
+            #expect(reused.aliases == [opa])
+        }
+    }
+
+    /// A database before migrate_person_aliases.sql: no aliases, no error.
+    @Test func aliasesWithoutTheirTable() async throws {
+        try await with { repo in
+            try await repo.transaction { db in
+                #expect(try await repo.hasAliases(on: db))
+                // Only for this transaction: the table is out of sight.
+                _ = try await db.query("SET LOCAL search_path TO pg_catalog", logger: repo.logger)
+                #expect(try await !repo.hasAliases(on: db))
+                #expect(try await repo.aliases(on: db).isEmpty)
+            }
+        }
+    }
+
     @Test func groupsWithPersons() async throws {
         try await with { [self] repo in
             let parent = try await repo.addGroup(NewGroup(identifier: db.name("G")))
@@ -215,17 +280,20 @@ import PicDBTestSupport
             try await repo.rejectPerson(anna.id, faceIDs: [other.id], identifiedIn: [])
 
             let name = db.name("Anne")
-            #expect(try await repo.renamePerson(anna.id, to: " \(name) ").identifier == name)
+            #expect(try await repo.updatePerson(Person(id: anna.id, identifier: " \(name) ")).identifier == name)
             #expect(try await repo.persons(inPicture: a.id).map(\.identifier) == [name])
             #expect(try await repo.pictures(ids: [a.id])[0].personNames == [name])
             // Own name in another case is fine, somebody else's is not.
-            _ = try await repo.renamePerson(anna.id, to: name.replacingOccurrences(of: "Anne", with: "ANNE"))
+            _ = try await repo.updatePerson(Person(
+                id: anna.id, identifier: name.replacingOccurrences(of: "Anne", with: "ANNE")))
             for taken in [bob.identifier, bob.identifier.replacingOccurrences(of: "Bob", with: "BOB")] {
-                await #expect(throws: PicDBError.duplicate(bob.identifier)) {
-                    try await repo.renamePerson(anna.id, to: taken)
+                await #expect(throws: PicDBError.nameTaken(taken, person: bob.identifier)) {
+                    try await repo.updatePerson(Person(id: anna.id, identifier: taken))
                 }
             }
-            await #expect(throws: PicDBError.self) { try await repo.renamePerson(anna.id, to: " ") }
+            await #expect(throws: PicDBError.self) {
+                try await repo.updatePerson(Person(id: anna.id, identifier: " "))
+            }
 
             try await repo.deletePerson(anna.id)
             #expect(try await repo.faces(forPicture: a.id).map(\.personID) == [nil])
@@ -233,7 +301,7 @@ import PicDBTestSupport
             #expect(try await repo.persons(inPicture: b.id) == [bob])
             #expect(try await repo.picture(id: a.id) != nil)
             await #expect(throws: PicDBError.unknownEntity("The person does not exist any more.")) {
-                try await repo.renamePerson(anna.id, to: db.name("X"))
+                try await repo.updatePerson(Person(id: anna.id, identifier: db.name("X")))
             }
         }
     }

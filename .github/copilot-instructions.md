@@ -33,6 +33,8 @@ PostgreSQL database. The former Python app is gone; the git tag
 - Settings (⌘,) are stored by `AppSettings` (defaults domain
   `io.github.stbraun.picdb`, password in the Keychain); there are no
   configuration files any more.
+- Persons have their own tab (`PersonsView`); aliases count as names
+  everywhere (`PersonSearch`, `Person.isNamed`).
 - The Help window's text (`HelpContent.swift`) must follow UI changes.
 - Destructive actions and moves ask for confirmation (`confirmationDialog`).
 - See skill `picdb-ui` for UI conventions.

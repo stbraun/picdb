@@ -3,8 +3,8 @@ Database ER Diagram — PicDB
 This document describes the PicDB database model and provides a Mermaid ER diagram plus example SQL queries and inserts.
 
 Background
-- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections` (face recognition), and the association tables `picture2tag`, `picture2group`, `group2tag`.
-- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. Older databases get these tables from `scripts/migrate_persons.sql` and then `scripts/migrate_face_rejections.sql`.
+- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), and the association tables `picture2tag`, `picture2group`, `group2tag`.
+- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. Older databases get these tables from `scripts/migrate_persons.sql` then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`.
 - All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
 ER diagram (Mermaid)
@@ -49,6 +49,10 @@ erDiagram
       FLOAT height
       BYTEA embedding
     }
+    PERSON_ALIASES {
+      TEXT alias PK
+      INTEGER person FK
+    }
     FACE_REJECTIONS {
       INTEGER face FK
       INTEGER person FK
@@ -76,6 +80,7 @@ erDiagram
     FACE_SCANS ||--o{ FACES : found
     FACES ||--o{ FACE_REJECTIONS : rejected
     PERSONS ||--o{ FACE_REJECTIONS : rejected
+    PERSONS ||--o{ PERSON_ALIASES : has
     PERSONS ||--o{ FACES : identified_as
     TAGS ||--o{ TAGS : parent_child
     GROUPS ||--o{ GROUPS : parent_child

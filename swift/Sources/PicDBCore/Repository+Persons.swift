@@ -7,8 +7,9 @@ import PostgresNIO
 
 extension PicDBError {
     static let personTablesMissing = PicDBError.faceRecognition(
-        "This database lacks tables for face recognition. Run scripts/migrate_persons.sql "
-        + "and scripts/migrate_face_rejections.sql on it (see README).")
+        "This database lacks tables for face recognition. Run scripts/migrate_persons.sql, "
+        + "scripts/migrate_face_rejections.sql and scripts/migrate_person_aliases.sql on it "
+        + "(see README).")
 }
 
 public struct FaceScanReport: Sendable, Equatable {
@@ -39,16 +40,7 @@ extension Repository {
     public func allPersons() async throws -> [Person] {
         try await withPersonTables {
             try await read { db in
-                let rows = try await db.query("SELECT id, identifier, description FROM persons",
-                                              logger: logger)
-                var result: [Person] = []
-                for try await (id, identifier, description)
-                    in rows.decode((Int, String, String?).self) {
-                    result.append(Person(id: id, identifier: identifier, description: description))
-                }
-                return result.sorted {
-                    $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending
-                }
+                try await persons(on: db)
             }
         }
     }
@@ -59,18 +51,7 @@ extension Repository {
     public func persons(inPicture pictureID: Int) async throws -> [Person] {
         do {
             return try await read { db in
-                let rows = try await db.query("""
-                    SELECT id, identifier, description FROM persons
-                    WHERE id IN (SELECT person FROM faces WHERE picture = \(pictureID))
-                    """, logger: logger)
-                var result: [Person] = []
-                for try await (id, identifier, description)
-                    in rows.decode((Int, String, String?).self) {
-                    result.append(Person(id: id, identifier: identifier, description: description))
-                }
-                return result.sorted {
-                    $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending
-                }
+                try await persons(on: db, inPicture: pictureID)
             }
         } catch let error as PSQLError where error.sqlState == "42P01" {
             return []
@@ -355,7 +336,8 @@ extension Repository {
 
     // MARK: Identification
 
-    /// Identify a face: the person with this name is created if necessary.
+    /// Identify a face: the person with this name or alias, created if
+    /// necessary.
     @discardableResult
     public func identifyFace(_ faceID: Int, as name: String) async throws -> Person {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -364,17 +346,17 @@ extension Repository {
         }
         return try await withPersonTables {
             try await transaction(duplicate: name) { db in
-                // A no-op update, so that an existing row is returned, too.
-                let rows = try await db.query("""
-                    INSERT INTO persons (identifier) VALUES (\(name))
-                    ON CONFLICT (identifier) DO UPDATE SET identifier = EXCLUDED.identifier
-                    RETURNING id, description
-                    """, logger: logger)
-                var person: Person?
-                for try await (id, description) in rows.decode((Int, String?).self) {
-                    person = Person(id: id, identifier: name, description: description)
+                let known = try await persons(on: db)
+                let person: Person
+                if let match = known.first(where: { $0.identifier == name })
+                    ?? known.first(where: { $0.isNamed(name) }) {
+                    person = match
+                } else {
+                    let id = try await db.query(
+                        "INSERT INTO persons (identifier) VALUES (\(name)) RETURNING id",
+                        logger: logger).collect(Int.self)[0]
+                    person = Person(id: id, identifier: name)
                 }
-                guard let person else { throw PicDBError.unknownEntity("Person not saved: \(name)") }
                 let updated = try await db.query("""
                     UPDATE faces SET person = \(person.id) WHERE id = \(faceID) RETURNING id
                     """, logger: logger).collect(Int.self)
@@ -458,38 +440,106 @@ extension Repository {
         }
     }
 
-    /// Give a person another name. Names that differ only in case count as
-    /// the same, as in the name fields.
+    /// Persons with their aliases, sorted by name; of one picture or all.
+    func persons(on db: PostgresConnection, inPicture pictureID: Int? = nil) async throws
+        -> [Person] {
+        var result: [Person] = []
+        let rows = try await db.query("""
+            SELECT id, identifier, description FROM persons
+            WHERE \(pictureID)::int IS NULL
+               OR id IN (SELECT person FROM faces WHERE picture = \(pictureID)::int)
+            """, logger: logger)
+        for try await (id, identifier, description) in rows.decode((Int, String, String?).self) {
+            result.append(Person(id: id, identifier: identifier, description: description))
+        }
+        if !result.isEmpty {
+            let aliases = try await aliases(on: db)
+            for index in result.indices {
+                result[index].aliases = (aliases[result[index].id] ?? []).sorted {
+                    $0.localizedStandardCompare($1) == .orderedAscending
+                }
+            }
+        }
+        return result.sorted {
+            $0.identifier.localizedStandardCompare($1.identifier) == .orderedAscending
+        }
+    }
+
+    /// Whether the database has the aliases table (later migration). Asked
+    /// first, because a failed query would end the transaction.
+    func hasAliases(on db: PostgresConnection) async throws -> Bool {
+        try await db.query("SELECT to_regclass('person_aliases') IS NOT NULL", logger: logger)
+            .collect(Bool.self).first ?? false
+    }
+
+    /// Aliases by person id; none without the table.
+    func aliases(on db: PostgresConnection) async throws -> [Int: [String]] {
+        guard try await hasAliases(on: db) else { return [:] }
+        var result: [Int: [String]] = [:]
+        let rows = try await db.query("SELECT person, alias FROM person_aliases", logger: logger)
+        for try await (person, alias) in rows.decode((Int, String).self) {
+            result[person, default: []].append(alias)
+        }
+        return result
+    }
+
+    /// Save name, description and aliases. Returns the person as stored.
     ///
-    /// - Throws: `.duplicate` if another person has the name.
+    /// - Throws: `.nameTaken` if a name or alias belongs to somebody else.
     @discardableResult
-    public func renamePerson(_ personID: Int, to name: String) async throws -> Person {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else {
+    public func updatePerson(_ person: Person) async throws -> Person {
+        let person = person.normalized
+        guard !person.identifier.isEmpty else {
             throw PicDBError.faceRecognition("Enter the name of the person.")
         }
         return try await withPersonTables {
-            try await transaction(duplicate: name) { db in
-                let others = try await db.query(
-                    "SELECT identifier FROM persons WHERE id <> \(personID)", logger: logger)
-                    .collect(String.self)
-                if let other = others.first(where: {
-                    $0.compare(name, options: .caseInsensitive) == .orderedSame
-                }) { throw PicDBError.duplicate(other) }
-                let rows = try await db.query("""
-                    UPDATE persons SET identifier = \(name) WHERE id = \(personID)
-                    RETURNING description
-                    """, logger: logger).collect(String?.self)
-                guard let description = rows.first else {
+            try await transaction(duplicate: person.identifier) { db in
+                let others = try await persons(on: db).filter { $0.id != person.id }
+                for name in person.allNames {
+                    if let other = others.first(where: { $0.isNamed(name) }) {
+                        throw PicDBError.nameTaken(name, person: other.identifier)
+                    }
+                }
+                let updated = try await db.query("""
+                    UPDATE persons SET identifier = \(person.identifier),
+                      description = \(person.description)
+                    WHERE id = \(person.id) RETURNING id
+                    """, logger: logger).collect(Int.self)
+                guard !updated.isEmpty else {
                     throw PicDBError.unknownEntity("The person does not exist any more.")
                 }
-                return Person(id: personID, identifier: name, description: description)
+                if try await hasAliases(on: db) {
+                    _ = try await db.query(
+                        "DELETE FROM person_aliases WHERE person = \(person.id)", logger: logger)
+                    _ = try await db.query("""
+                        INSERT INTO person_aliases (alias, person)
+                        SELECT unnest(\(person.aliases)::text[]), \(person.id)::int
+                        """, logger: logger)
+                } else if !person.aliases.isEmpty {
+                    throw PicDBError.personTablesMissing
+                }
+                return person
             }
         }
     }
 
-    /// Delete a person. The faces stay, without the name; rejections of the
-    /// person go.
+    /// Pictures in which the person was identified, by path, with tags.
+    public func pictures(withPerson personID: Int, limit: Int? = nil) async throws
+        -> [PictureRecord] {
+        let pictures = try await withPersonTables {
+            try await read { db in
+                try await db.query("""
+                    SELECT id, identifier, path, description, hash FROM pictures
+                    WHERE id IN (SELECT picture FROM faces WHERE person = \(personID))
+                    ORDER BY path LIMIT \(limit)
+                    """, logger: logger).pictures()
+            }
+        }
+        return try await withTags(pictures).sortedByPath()
+    }
+
+    /// Delete a person. The faces stay, without the name; rejections and
+    /// aliases of the person go.
     public func deletePerson(_ personID: Int) async throws {
         try await withPersonTables {
             try await transaction { db in

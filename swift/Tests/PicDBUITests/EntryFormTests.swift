@@ -118,6 +118,30 @@ import PicDBTestSupport
         #expect(saved?.description == "new description")
     }
 
+    /// The persons tab's form: typing, ⌘S, and the stored values shown.
+    @Test func personFormSaves() async throws {
+        final class Box { var saved: Person?; var fail = true }
+        let box = Box()
+        let person = Person(id: 1, identifier: "Anna", aliases: ["Anni"])
+        let window = await host(PersonForm(person: person) { edited in
+            box.saved = edited.normalized
+            return box.fail ? nil : edited.normalized
+        })
+        defer { window.close() }
+        try await type("text", intoField: 1, of: window)
+        try await pressSave(in: window)
+        try await waitFor { box.saved != nil }
+        #expect(box.saved == Person(id: 1, identifier: "Anna", description: "text",
+                                    aliases: ["Anni"]))
+        await settle(0.3)
+        #expect(editableFields(window)[1].stringValue == "text")  // kept after an error
+        box.fail = false
+        box.saved = nil
+        try await pressSave(in: window)
+        try await waitFor { box.saved != nil }
+        #expect(box.saved?.description == "text")
+    }
+
     /// The whole tags tab path: outline selection, form, details below it,
     /// master-data reload after saving. Only this test's tags are shown.
     @Test func tagDescriptionIsSavedInBrowser() async throws {

@@ -97,11 +97,18 @@
     <text class="field" x="12" y="62">person (FK → persons.id)</text>
   </g>
 
+  <g transform="translate(670,700)">
+    <rect class="box" x="0" y="0" width="220" height="72" />
+    <text class="title" x="12" y="22">PERSON_ALIASES</text>
+    <text class="field" x="12" y="44">alias (PK)</text>
+    <text class="field" x="12" y="62">person (FK → persons.id)</text>
+  </g>
+  <path class="line" d="M830,636 L830,700" />
   <path class="line" d="M80,178 L80,540" />
   <path class="line" d="M290,590 L350,590" />
   <path class="line" d="M670,590 L600,590" />
   <path class="line" d="M475,690 L475,740" />
-  <path class="line" d="M780,636 C780,720 700,780 600,780" />
+  <path class="line" d="M670,620 C640,640 630,700 630,740 C630,765 620,780 600,780" />
 
   <!-- Lines: PICTURES -> PICTURE2TAG -> TAGS -->
   <path class="line" d="M290,100 C300,180 290,260 290,320" />

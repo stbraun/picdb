@@ -7,7 +7,7 @@ user-invocable: true
 # PicDB UI
 
 ## Structure (`swift/Sources/PicDBUI`)
-- `ContentView`: the tabs (pictures, groups, tags) and the status bar.
+- `ContentView`: the tabs (pictures, groups, tags, persons) and the status bar.
 - `AppModel` (`@Observable`, main actor):
   - the repository and its connection pool
   - master data (tags, groups, trees, parent maps)
@@ -36,11 +36,14 @@ user-invocable: true
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
   - persons: `PersonSheet` (mark and name a face; `PersonNameField` is a
-    combo box completing known names, also in the group filter), `PersonByNameSheet` (also renames
-    and deletes persons), and
+    combo box completing known names, also in the group filter), `PersonByNameSheet`, and
     `PicturesModel.findPerson`/`confirmPerson`/`rejectPerson` for the
     listing `.person`; names are loaded with the pictures (`personNames`,
     icon column of the table)
+- Persons tab: `PersonsView` with `PersonsModel`, `PersonForm` and
+  `PersonPictures`; a flat `HierarchyOutline`. Changes go through
+  `PicturesModel.updatePerson`/`deletePerson`, which also update the
+  Pictures tab. `PicturesModel.requestedPerson` opens the name search there.
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`;
   their `PictureSample` shows the first pictures as table or thumbnails

@@ -17,10 +17,11 @@ struct PicturesCommandContext {
     let findPersonByName: () -> Void
 }
 
-/// What the tags or groups tab offers to the menu bar.
+/// What the tags, groups or persons tab offers to the menu bar.
 struct HierarchyCommandContext {
     let noun: String
-    let newTopLevel: () -> Void
+    /// nil where entries cannot be created (persons).
+    let newTopLevel: (() -> Void)?
     /// nil without a selection.
     let newBelowSelection: (() -> Void)?
     /// Require the selected tag or group in the pictures filter; nil
@@ -50,9 +51,9 @@ public struct PicDBCommands: Commands {
 
         // A single window: File > New creates tags and groups instead.
         CommandGroup(replacing: .newItem) {
-            Button("New \(hierarchy?.noun.capitalized ?? "Entry")") { hierarchy?.newTopLevel() }
+            Button("New \(hierarchy?.noun.capitalized ?? "Entry")") { hierarchy?.newTopLevel?() }
                 .keyboardShortcut("n")
-                .disabled(hierarchy == nil)
+                .disabled(hierarchy?.newTopLevel == nil)
             Button("New \(hierarchy?.noun.capitalized ?? "Entry") Below Selection") {
                 hierarchy?.newBelowSelection?()
             }
@@ -64,6 +65,7 @@ public struct PicDBCommands: Commands {
             tabButton("Pictures", .pictures, key: "1")
             tabButton("Groups", .groups, key: "2")
             tabButton("Tags", .tags, key: "3")
+            tabButton("Persons", .persons, key: "4")
             Divider()
             Button("Edit Filter") {
                 pictures?.focusFilter()

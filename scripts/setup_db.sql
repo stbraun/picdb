@@ -292,3 +292,23 @@ OWNER TO sb;
 
 CREATE INDEX IF NOT EXISTS face_rejections_person_idx
 ON public.face_rejections (person);
+
+
+-- Table: public.person_aliases
+-- Other names of a person. Names and aliases are unique together,
+-- regardless of case (checked by the app).
+
+CREATE TABLE IF NOT EXISTS public.person_aliases
+(
+  alias text NOT NULL,
+  person integer NOT NULL,
+  CONSTRAINT person_aliases_primary_key PRIMARY KEY (alias),
+  CONSTRAINT person_aliases_person_fk FOREIGN KEY (person)
+  REFERENCES public.persons (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
+);
+ALTER TABLE public.person_aliases
+OWNER TO sb;
+
+CREATE INDEX IF NOT EXISTS person_aliases_person_idx
+ON public.person_aliases (person);

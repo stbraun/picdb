@@ -16,6 +16,7 @@
 // imports QuickDraw's `struct Picture`.
 
 import CoreGraphics
+import Foundation
 
 public struct Tag: Identifiable, Hashable, Sendable {
     public let id: Int
@@ -68,16 +69,43 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
     }
 }
 
-/// A person identified in pictures. Identifiers are unique.
+/// A person identified in pictures. Identifiers and aliases are unique
+/// together, regardless of case.
 public struct Person: Identifiable, Hashable, Sendable {
     public let id: Int
     public var identifier: String
     public var description: String?
+    /// Other names, sorted.
+    public var aliases: [String]
 
-    public init(id: Int, identifier: String, description: String? = nil) {
+    public init(id: Int, identifier: String, description: String? = nil,
+                aliases: [String] = []) {
         self.id = id
         self.identifier = identifier
         self.description = description
+        self.aliases = aliases
+    }
+
+    /// The name and the aliases.
+    public var allNames: [String] { [identifier] + aliases }
+
+    /// Whether `text` is the name or an alias, regardless of case.
+    public func isNamed(_ text: String) -> Bool {
+        allNames.contains { $0.compare(text, options: .caseInsensitive) == .orderedSame }
+    }
+
+    /// As stored: trimmed, without empty or repeated aliases, or aliases
+    /// equal to the name; an empty description is none.
+    public var normalized: Person {
+        func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var result = Person(id: id, identifier: trim(identifier))
+        let text = trim(description ?? "")
+        result.description = text.isEmpty ? nil : text
+        for alias in aliases.map(trim) where !alias.isEmpty && !result.isNamed(alias) {
+            result.aliases.append(alias)
+        }
+        result.aliases.sort { $0.localizedStandardCompare($1) == .orderedAscending }
+        return result
     }
 }
 
@@ -158,12 +186,17 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case unknownEntity(String)
     /// A file operation was refused, e.g. deleting a remote reference.
     case invalidFile(String)
+    /// A name or alias already belongs to a person.
+    case nameTaken(String, person: String)
     /// Face recognition is not set up, or an identification is not possible.
     case faceRecognition(String)
 
     public var description: String {
         switch self {
         case .duplicate(let entity): "An entry with the same identifier already exists: \(entity)"
+        case .nameTaken(let name, let person):
+            name == person ? "There is already a person named “\(name)”."
+                : "“\(name)” is already used for \(person)."
         case .hasChildren(let message), .hierarchy(let message),
              .unknownEntity(let message), .invalidFile(let message),
              .faceRecognition(let message): message

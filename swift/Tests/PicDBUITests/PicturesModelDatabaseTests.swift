@@ -303,7 +303,7 @@ import PicDBTestSupport
         model.draft?.description = "unsaved"
 
         let newName = name("Renamed")
-        try await model.renamePerson(person, to: newName)
+        try await model.updatePerson(person, to: Person(id: person.id, identifier: newName))
         #expect(model.listedPerson?.identifier == newName)
         #expect(model.pictures.map(\.personNames) == [[newName]])
         #expect(model.persons.map(\.identifier) == [newName])
@@ -320,6 +320,44 @@ import PicDBTestSupport
 
         try await model.deletePerson(try #require(model.listedPerson))
         #expect(model.pictures.isEmpty && model.selection.isEmpty && model.listing == .empty)
+        #expect(try await repo.persons(inPicture: anna.id).isEmpty)
+    }
+
+    @Test func personsTab() async throws {
+        let anna = try await picture(file: "anna")
+        let similar = try await picture(file: "similar")
+        _ = try await repo.scanFaces(of: [(anna.id, anna.path), (similar.id, similar.path)],
+                                     detector: Self.detector)
+        let face = try #require(try await repo.faces(forPicture: anna.id).first)
+        let person = try await repo.identifyFace(face.id, as: name("Person"))
+        let alias = name("Alias")
+        let tab = PersonsModel(app: app, pictures: model)
+        await tab.load()
+        tab.selection = person.id
+        #expect(tab.counts[person.id] == 1)  // the similar face is not confirmed
+
+        let saved = await tab.save(person, as: Person(
+            id: person.id, identifier: person.identifier, description: "text", aliases: [alias]))
+        #expect(saved?.aliases == [alias] && tab.selected == saved)
+        tab.query = alias.lowercased()
+        #expect(tab.matches.map(\.id) == [person.id])
+
+        // Errors keep the person and are shown.
+        #expect(await tab.save(person, as: Person(id: person.id, identifier: " ")) == nil)
+        #expect(app.errorMessage != nil && tab.selected == saved)
+        app.errorMessage = nil
+
+        // Not while a search runs.
+        model.findPerson(person, scan: false)
+        #expect(await tab.save(person, as: person) == nil && app.errorMessage != nil)
+        app.errorMessage = nil
+        await tab.delete(person)
+        #expect(tab.selected == saved)
+        app.errorMessage = nil
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+
+        await tab.delete(person)
+        #expect(tab.selection == nil && !tab.persons.contains { $0.id == person.id })
         #expect(try await repo.persons(inPicture: anna.id).isEmpty)
     }
 
@@ -357,6 +395,15 @@ import PicDBTestSupport
         #expect(second.name == person && second.suggestion?.person.identifier == person)
         second.name = person.uppercased()
         #expect(await second.save()?.identifier == person)  // same person, any case
+        // An alias is the same person, too.
+        let known = try #require(second.enteredPerson)
+        let alias = name("Alias")
+        try await repo.updatePerson(Person(id: known.id, identifier: person, aliases: [alias]))
+        await second.load()
+        second.name = alias.uppercased()
+        #expect(!second.isNewPerson && second.enteredPerson?.id == known.id)
+        #expect(second.aliasHint == "\(alias.uppercased()) is \(person).")
+        #expect(await second.save()?.id == known.id)
         await second.removeName()
         #expect(second.marked?.personID == nil)
 

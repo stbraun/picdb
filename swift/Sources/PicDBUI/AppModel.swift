@@ -25,6 +25,9 @@ public final class AppModel {
     }
     public private(set) var counts = Counts()
 
+    /// The connection pool runs, so queries are possible.
+    public private(set) var isStarted = false
+
     /// Last error, shown as an alert. Set to nil to dismiss.
     public var errorMessage: String?
 
@@ -39,6 +42,7 @@ public final class AppModel {
     public func start() async {
         if pool == nil {
             pool = await repository.startPool()
+            isStarted = true
         }
         await reloadMasterData()
     }
@@ -46,6 +50,7 @@ public final class AppModel {
     public func stop() {
         pool?.cancel()
         pool = nil
+        isStarted = false
     }
 
     public func reloadMasterData() async {

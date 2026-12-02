@@ -54,6 +54,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("The window", [
                 "**Pictures** (⌘1): filter on the left, list in the middle, editor and preview on the right.",
                 "**Groups** (⌘2) and **Tags** (⌘3): the hierarchy on the left, the selected entry on the right.",
+                "**Persons** (⌘4): the identified persons on the left, details and pictures of the selected one on the right.",
                 "Every tag and group outline folds: click a triangle (or press → and ←) to unfold or fold one entry, ⌥-click it for the entry and everything below. The button next to the search field or heading unfolds the whole outline, or folds it while anything is unfolded. Search matches, assigned entries (with **Assigned only**) and the selected entry are unfolded automatically.",
                 "The status bar shows the database in use and how many pictures, groups and tags it holds.",
             ]),
@@ -85,7 +86,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .editingPictures: [
             HelpSection("One picture", [
                 "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The preview below shows images and videos (MPEG files cannot be previewed).",
-                "**Persons** lists the people identified in the picture, if there are any. Use **Find Person…** (⇧⌘P) to change them.",
+                "**Persons** lists the people identified in the picture, if there are any; point at them to see aliases and descriptions. Use **Find Person…** (⇧⌘P) to change them.",
             ]),
             HelpSection("Several pictures", [
                 "With several pictures selected, the editor changes tags and groups for all of them at once. A dash marks an entry that only some of them have; click it to assign it to all, click again to remove it from all.",
@@ -107,12 +108,14 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "To correct a mistake, open the picture again and save another name, or choose **Remove Name**.",
             ]),
             HelpSection("Search by name", [
-                "**Pictures › Find Person by Name…** (⌥⌘P, also in the toolbar's **Find** menu) lists the persons you named before. Type part of a name, choose the person and press **Find Pictures**. No picture needs to be selected.",
+                "**Pictures › Find Person by Name…** (⌥⌘P, also in the toolbar's **Find** menu) lists the persons you named before. Type part of a name or alias, choose the person and press **Find Pictures**. No picture needs to be selected.",
                 "Turn off **Search new and changed pictures first** for a quick answer from the pictures already searched for faces.",
             ]),
-            HelpSection("Rename or delete persons", [
-                "Open **Find Person by Name…** (⌥⌘P), select a person and choose **Rename…** or **Delete…** (also in the context menu). Two persons cannot have the same name.",
-                "Deleting a person removes the name from all pictures, after asking; pictures and files stay. If the person's pictures are listed, the list is emptied. Both are disabled while a search runs.",
+            HelpSection("The Persons tab", [
+                "**Persons** (⌘4) lists everyone you named, with aliases and the number of confirmed pictures. Select a person to edit the **name**, a **description** and **aliases** (one per line), and to see the confirmed pictures. **Save** (⌘S) stores the changes.",
+                "An **alias** is another name of the same person, such as a nickname. It works wherever you enter a name: in the searches, the group filter, and when you name a face. A name or alias can belong to one person only.",
+                "**Find Pictures…** looks for more pictures of the person in the Pictures tab. **Delete…** (⌫) deletes the person.",
+                "Deleting a person removes the name from all pictures, after asking; pictures and files stay. If the person's pictures are listed, the list is emptied. Persons cannot be changed or deleted while a search runs in the Pictures tab.",
             ]),
             HelpSection("The result", [
                 "Pictures you confirmed come first, then suggestions, the most similar first. Suggestions are not stored: select the right ones and choose **Confirm as …** in the context menu. Each confirmed picture makes later searches better.",
@@ -121,7 +124,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Privacy and setup", [
                 "Everything happens on this Mac. Names, face positions and face data (numbers describing a face) are stored in your database. If its server is another computer, they are sent there; nothing is sent anywhere else.",
-                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql` and `scripts/migrate_face_rejections.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
+                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql`, `scripts/migrate_face_rejections.sql` and, for aliases, `scripts/migrate_person_aliases.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
             ]),
         ]
         case .files: [
@@ -161,7 +164,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Filter", [
                 "The search field above the outline narrows it by name (⌘F jumps there). The filter section searches identifier and description with LIKE patterns; for groups it can also require tags.",
-                "For groups, **Person** finds those with pictures in which a person was identified: open **Filter**, enter a name or part of it (known names are completed) and press Return. Groups above a matching group match, too. Suggestions that were not confirmed do not count.",
+                "For groups, **Person** finds those with pictures in which a person was identified: open **Filter**, enter a name, an alias or part of it (known names are completed) and press Return. Groups above a matching group match, too. Suggestions that were not confirmed do not count.",
                 "**Add to Picture Filter** in the context menu of a tag or group, or **Pictures › Add Selected Tag/Group to Filter** (⇧⌘L) for the selected entry, marks it as required in the filter of the Pictures tab. Switch there with ⌘1 and load the pictures with ⌘L.",
             ]),
         ]
@@ -224,7 +227,7 @@ enum HelpContent {
 
     static let shortcuts: [ShortcutGroup] = [
         ShortcutGroup(title: "Window", entries: [
-            Shortcut(keys: "⌘1  ⌘2  ⌘3", action: "Pictures, Groups, Tags tab"),
+            Shortcut(keys: "⌘1  ⌘2  ⌘3  ⌘4", action: "Pictures, Groups, Tags, Persons tab"),
             Shortcut(keys: "⌘F", action: "Edit the filter or search field"),
             Shortcut(keys: "⌥⌘F", action: "Go to the picture list (selects the first picture)"),
             Shortcut(keys: "⌥⌘1  ⌥⌘2", action: "Pictures as table, as thumbnails"),

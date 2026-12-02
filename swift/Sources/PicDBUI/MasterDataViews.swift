@@ -642,7 +642,7 @@ struct FilterSection<Entry: HierarchyEntry>: View {
                             PersonNameField(name: $filter.query.person, names: personNames,
                                             placeholder: "any", onSubmit: apply)
                         }
-                        .help("Groups with pictures of this person: a name or part of it")
+                        .help("Groups with pictures of this person: a name, an alias or part of it")
                     }
                 }
                 .onSubmit(apply)
@@ -677,7 +677,7 @@ struct FilterSection<Entry: HierarchyEntry>: View {
     /// applying the filter then explains why.
     private func loadPersonNames() async {
         guard expanded, isActive, tagTree != nil else { return }
-        personNames = (try? await app.repository.allPersons().map(\.identifier)) ?? []
+        personNames = PersonSearch.names((try? await app.repository.allPersons()) ?? [])
     }
 
     private var limitText: Binding<String> {

@@ -75,6 +75,8 @@ public final class PicturesModel {
     public private(set) var filteredLoads = 0
     public private(set) var activity: Activity?
     public var notice: Notice?
+    /// The Persons tab asks for the Find Person by Name sheet.
+    public var requestedPerson: Person?
     public var selection: Set<Int> = []
 
     // Editor for the selection (Python: PictureMetadataEditor). One picture:
@@ -277,17 +279,29 @@ public final class PicturesModel {
         }
     }
 
-    /// Rename a person, also where the name is shown.
-    public func renamePerson(_ person: Person, to name: String) async throws {
-        let renamed = try await app.repository.renamePerson(person.id, to: name)
-        if listedPerson?.id == person.id { listing = .person(renamed) }
+    /// Save name, description and aliases of a person, also where the name
+    /// is shown. Returns the person as stored.
+    @discardableResult
+    public func updatePerson(_ person: Person, to changed: Person) async throws -> Person {
+        try refuseWhileSearching()
+        let saved = try await app.repository.updatePerson(changed)
+        if listedPerson?.id == person.id { listing = .person(saved) }
         await namesChanged(person.identifier)
-        app.logger.info("Renamed person \(person.id)")
+        app.logger.info("Changed person \(person.id)")
+        return saved
+    }
+
+    /// A running search would list the person as it was.
+    private func refuseWhileSearching() throws {
+        guard isLoading else { return }
+        throw PicDBError.faceRecognition(
+            "A search is running in the Pictures tab. Wait for it or cancel it first.")
     }
 
     /// Delete a person. If their pictures are listed, the list is emptied:
     /// there is nothing left to confirm or reject.
     public func deletePerson(_ person: Person) async throws {
+        try refuseWhileSearching()
         try await app.repository.deletePerson(person.id)
         if listedPerson?.id == person.id {
             pictures = []
