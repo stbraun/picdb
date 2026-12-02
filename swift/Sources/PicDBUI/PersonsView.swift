@@ -137,7 +137,11 @@ struct PersonsView: View {
     private var commands: HierarchyCommandContext {
         HierarchyCommandContext(noun: "person", newTopLevel: nil, newBelowSelection: nil,
                                 addSelectionToPictureFilter: nil,
-                                focusSearch: { searchFocused = true })
+                                focusSearch: { searchFocused = true },
+                                reset: {
+                                    model.query = ""
+                                    model.selection = nil
+                                })
     }
 
     private var countText: String {

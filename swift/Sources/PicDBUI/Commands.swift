@@ -28,6 +28,8 @@ struct HierarchyCommandContext {
     /// without a selection.
     let addSelectionToPictureFilter: (() -> Void)?
     let focusSearch: () -> Void
+    /// Clear filter, search and selection (⌘R).
+    let reset: () -> Void
 }
 
 extension FocusedValues {
@@ -95,9 +97,13 @@ public struct PicDBCommands: Commands {
             Button("Load Pictures") { model?.load() }
                 .keyboardShortcut("l")
                 .disabled(inactive)
-            Button("Reset Filter and List") { model?.reset() }
-                .keyboardShortcut("r")
-                .disabled(inactive)
+            // One item for all tabs: two could not share the shortcut.
+            Button(hierarchy == nil ? "Reset Filter and List" : "Reset Filter and Selection") {
+                model?.reset()
+                hierarchy?.reset()
+            }
+            .keyboardShortcut("r")
+            .disabled(inactive && hierarchy == nil)
             // In the Groups or Tags tab: the selected entry becomes required.
             Button("Add Selected \(hierarchy?.noun.capitalized ?? "Entry") to Filter") { hierarchy?.addSelectionToPictureFilter?() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])

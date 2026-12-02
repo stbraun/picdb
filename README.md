@@ -70,7 +70,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   and confirmed pictures; edit or delete them. An alias works wherever a
   name is entered.
 - **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘4 for
-  the tabs, ⌘L to load, ⌘F for the filter, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
+  the tabs, ⌘L to load, ⌘F for the filter, ⌘R to reset it, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and

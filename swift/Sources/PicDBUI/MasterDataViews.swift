@@ -59,7 +59,15 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
             addSelectionToPictureFilter: addToPictureFilter.flatMap { add in
                 selection.flatMap(entry).map { selected in { add(selected) } }
             },
-            focusSearch: { searchFocused = true })
+            focusSearch: { searchFocused = true },
+            reset: reset)
+    }
+
+    /// All entries again, none selected. A new entry being created stays.
+    private func reset() {
+        filter.reset()
+        query = ""
+        selection = nil
     }
 
     struct PendingMove: Equatable {

@@ -62,6 +62,7 @@ user-invocable: true
 - Menu bar: `PicDBCommands` (`Commands.swift`). Each tab publishes a
   command context with `.focusedSceneValue` only while it is the active tab
   (`isActive`), so other tabs' commands are disabled.
+  ⌘R is one item for all tabs (`HierarchyCommandContext.reset`).
 - `SettingsView` (Settings scene, `AppSettings`) and `HelpView` (Help
   window; text in `HelpContent.swift`, `HelpButton` opens a topic).
 
