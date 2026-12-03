@@ -1,5 +1,5 @@
 # Throwaway environment for scripts/convert_face_model.py (Python 3.12; torch 2.2.2 is the last Intel-Mac build).
-torch==2.2.2
+torch==2.13.0
 numpy==1.26.4
 onnx==1.23.2
 onnx2torch==1.5.15
