@@ -160,7 +160,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Flags", [
                 "Flag up to five tags, each with a color: choose the color under **Flag** in the tag's details, or in **Flag** in its context menu. **None** or **Remove Flag** removes it. Flags belong to the database, so every Mac using it sees them.",
-                "Pictures and groups with a flagged tag show a star in its color in front of their row, one place per flag in a fixed order; a flagged tag also counts for the tags below it. Point at the stars in the picture table to see the tags; click the column header to bring flagged pictures to the top. Tags show their own flag.",
+                "Pictures and groups with a flagged tag show a star in its color in front of their row, one place per flag in a fixed order; a flagged tag also counts for the tags below it. Point at the stars in the picture table to see the tags; click the column header to bring flagged pictures to the top. Thumbnails show the stars of their flagged tags on a badge in the top-left corner; their tooltip names the tags. Tags show their own flag.",
             ]),
             HelpSection("Moving", [
                 "Drag an entry onto another to move it there, or use **Move to Top Level** in the context menu. PicDB asks before moving. Pictures and groups assigned to the entry follow its new parent chain.",

@@ -143,10 +143,8 @@ public struct PictureTable: NSViewRepresentable {
 
         /// Stars of the flagged tags of a picture, else nothing.
         private func flagsCell(in tableView: NSTableView, picture: PictureRecord) -> NSView? {
-            let tags = Dictionary(picture.tags.map { ($0.id, $0.identifier) },
-                                  uniquingKeysWith: { first, _ in first })
-            let slots = TagFlag.slots(flags, for: Set(tags.keys))
-            guard let image = FlagStars.image(for: slots) else { return nil }
+            let flagged = FlaggedTags(picture, flags: flags)
+            guard let image = FlagStars.image(for: flagged.slots) else { return nil }
             let identifier = NSUserInterfaceItemIdentifier(PictureListColumn.flagsID)
             let cell = tableView.makeView(withIdentifier: identifier, owner: nil)
                 as? NSImageView ?? {
@@ -156,9 +154,8 @@ public struct PictureTable: NSViewRepresentable {
                     return view
                 }()
             cell.image = image
-            let names = flags.compactMap { tags[$0.tagID] }.joined(separator: ", ")
-            cell.toolTip = names
-            cell.setAccessibilityLabel("Flagged tags: \(names)")
+            cell.toolTip = flagged.names
+            cell.setAccessibilityLabel("Flagged tags: \(flagged.names)")
             return cell
         }
 

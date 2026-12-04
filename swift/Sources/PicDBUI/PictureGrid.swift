@@ -16,15 +16,19 @@ public struct PictureGrid: NSViewRepresentable {
     let handle: PictureListHandle
     /// Edge length of the thumbnail square in points.
     var thumbnailSize: CGFloat = 128
+    /// Flags of the database: stars on the thumbnails.
+    var flags: [TagFlag]
 
     init(pictures: [PictureRecord], selection: Binding<Set<Int>>,
          actions: PictureListActions = PictureListActions(),
-         handle: PictureListHandle = PictureListHandle(), thumbnailSize: CGFloat = 128) {
+         handle: PictureListHandle = PictureListHandle(), thumbnailSize: CGFloat = 128,
+         flags: [TagFlag] = []) {
         self.pictures = pictures
         _selection = selection
         self.actions = actions
         self.handle = handle
         self.thumbnailSize = thumbnailSize
+        self.flags = flags
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -81,7 +85,7 @@ public struct PictureGrid: NSViewRepresentable {
             coordinator.reloadView()
             coordinator.select(selection)
         }
-        coordinator.update(pictures: pictures, selection: selection)
+        coordinator.update(pictures: pictures, selection: selection, flags: flags)
     }
 
     @MainActor
@@ -134,7 +138,7 @@ public struct PictureGrid: NSViewRepresentable {
                                                for: indexPath)
             if let item = item as? PictureGridItem, rows.indices.contains(indexPath.item) {
                 item.show(rows[indexPath.item], size: thumbnailSize,
-                          scale: collectionView.window?.backingScaleFactor ?? 2)
+                          scale: collectionView.window?.backingScaleFactor ?? 2, flags: flags)
                 item.isSelected = collectionView.selectionIndexPaths.contains(indexPath)
             }
             return item
@@ -238,7 +242,7 @@ final class PictureGridItem: NSCollectionViewItem {
         NSSize(width: thumbnail + 2 * padding, height: thumbnail + 2 * padding + labelHeight + 4)
     }
 
-    private let cell = PictureGridCell()
+    let cell = PictureGridCell()
     private var path: String?
     private var request: QLThumbnailGenerator.Request?
 
@@ -264,9 +268,16 @@ final class PictureGridItem: NSCollectionViewItem {
         cell.thumbnail.image = nil
     }
 
-    func show(_ picture: PictureRecord, size: CGFloat, scale: CGFloat) {
+    func show(_ picture: PictureRecord, size: CGFloat, scale: CGFloat, flags: [TagFlag] = []) {
         cell.label.stringValue = picture.identifier
-        cell.toolTip = [picture.identifier, picture.path, picture.description ?? ""]
+        // Only the stars the picture has, in the order of the flags: a
+        // compact badge on the image.
+        let flagged = FlaggedTags(picture, flags: flags)
+        // filter, not compactMap: with [FlagColor?] expected, compactMap
+        // would keep the nils.
+        cell.showStars(FlagStars.image(for: flagged.slots.filter { $0 != nil }, scale: 1.3))
+        cell.toolTip = [picture.identifier, picture.path, picture.description ?? "",
+                        flagged.names.isEmpty ? "" : "Flags: " + flagged.names]
             .filter { !$0.isEmpty }.joined(separator: "\n")
         guard path != picture.path || cell.thumbnail.image == nil else { return }
         cancelRequest()
@@ -302,6 +313,11 @@ final class PictureGridCell: NSView {
     let thumbnail = NSImageView()
     let label = NSTextField(labelWithString: "")
     private let backdrop = NSView()
+    /// Stars of flagged tags on a rounded badge, top left on the image.
+    private let starBadge = NSView()
+    private let stars = NSImageView()
+    private lazy var starsWidth = stars.widthAnchor.constraint(equalToConstant: 0)
+    private lazy var starsHeight = stars.heightAnchor.constraint(equalToConstant: 0)
 
     var isSelected = false { didSet { refresh() } }
     var isMenuTarget = false { didSet { refresh() } }
@@ -317,10 +333,15 @@ final class PictureGridCell: NSView {
         label.lineBreakMode = .byTruncatingMiddle
         label.wantsLayer = true
         label.layer?.cornerRadius = 4
-        for view in [backdrop, thumbnail, label] {
+        starBadge.wantsLayer = true
+        starBadge.layer?.cornerRadius = 4
+        starBadge.isHidden = true
+        for view in [backdrop, thumbnail, label, starBadge] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        stars.translatesAutoresizingMaskIntoConstraints = false
+        starBadge.addSubview(stars)
         NSLayoutConstraint.activate([
             backdrop.topAnchor.constraint(equalTo: topAnchor),
             backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -334,11 +355,30 @@ final class PictureGridCell: NSView {
             label.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
             label.bottomAnchor.constraint(equalTo: bottomAnchor),
             label.heightAnchor.constraint(equalToConstant: 18),
+            starBadge.topAnchor.constraint(equalTo: thumbnail.topAnchor, constant: 2),
+            starBadge.leadingAnchor.constraint(equalTo: thumbnail.leadingAnchor, constant: 2),
+            stars.topAnchor.constraint(equalTo: starBadge.topAnchor, constant: 2),
+            stars.bottomAnchor.constraint(equalTo: starBadge.bottomAnchor, constant: -2),
+            stars.leadingAnchor.constraint(equalTo: starBadge.leadingAnchor, constant: 3),
+            stars.trailingAnchor.constraint(equalTo: starBadge.trailingAnchor, constant: -3),
+            starsWidth, starsHeight,
         ])
         refresh()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// The stars shown, nil without (for tests).
+    var starsImage: NSImage? { starBadge.isHidden ? nil : stars.image }
+
+    /// Star badge; nil hides it.
+    func showStars(_ image: NSImage?) {
+        stars.image = image
+        // The badge fits the stars (NSImageView keeps an old intrinsic size).
+        starsWidth.constant = image?.size.width ?? 0
+        starsHeight.constant = image?.size.height ?? 0
+        starBadge.isHidden = image == nil
+    }
 
     func show(_ image: NSImage) {
         thumbnail.imageScaling = .scaleProportionallyUpOrDown
@@ -367,6 +407,9 @@ final class PictureGridCell: NSView {
             backdrop.layer?.borderColor = NSColor.controlAccentColor.cgColor
             label.layer?.backgroundColor = isSelected
                 ? NSColor.selectedContentBackgroundColor.cgColor : nil
+            // Readable over light and dark images.
+            starBadge.layer?.backgroundColor =
+                NSColor.windowBackgroundColor.withAlphaComponent(0.85).cgColor
         }
         label.textColor = isSelected ? .alternateSelectedControlTextColor : .labelColor
     }

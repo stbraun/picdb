@@ -79,7 +79,8 @@ Flags
 - Up to `TagFlag.limit` (5) tags with a `FlagColor`, table `tag_flags`
   (`scripts/migrate_tag_flags.sql`), `Repository+Flags.swift`; databases
   without the table have no flags. Stars: `Flags.swift` (`FlagStars`,
-  `FlagPicker`), the flags column of the picture table, rows of the tag and
+  `FlagPicker`, `FlaggedTags`), the flags column of the picture table, the
+  badge on thumbnails (`PictureGridCell.showStars`), rows of the tag and
   group outlines. `AppModel.flags` / `groupFlagTags`; reload with
   `reloadFlags()` after changing a group's tags.
 - Flags count for the whole database: database tests that set them live in

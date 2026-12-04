@@ -640,7 +640,7 @@ struct PictureSample: View {
                              highlightedPersonID: highlightedPersonID, flags: flags)
             case .thumbnails:
                 PictureGrid(pictures: pictures, selection: $selection, handle: handle,
-                            thumbnailSize: thumbnailSize)
+                            thumbnailSize: thumbnailSize, flags: flags)
             }
         }
         .frame(minHeight: 160)

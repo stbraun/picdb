@@ -145,7 +145,7 @@ public struct PicturesView: View {
         case .thumbnails:
             PictureGrid(pictures: model.pictures, selection: $model.selection,
                         actions: listActions, handle: listHandle,
-                        thumbnailSize: thumbnailSize)
+                        thumbnailSize: thumbnailSize, flags: app.flags)
         }
     }
 

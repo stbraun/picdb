@@ -65,8 +65,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - Move an entry by dragging it onto another one, after a confirmation.
   - A group's tags are edited in its editor.
   - **Flags**: up to five tags, each with a color (tag details or context
-    menu), stored in the database. Pictures (table) and groups with a
-    flagged tag, or a tag below it, show a star in its color.
+    menu), stored in the database. Pictures (table and thumbnails) and
+    groups with a flagged tag, or a tag below it, show a star in its color.
   - **Add to Picture Filter** (context menu, or ⇧⌘L for the selected
     entry) makes a tag or group required in the Pictures filter.
   - The details show an entry's path, picture count and first pictures,

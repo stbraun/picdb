@@ -478,6 +478,36 @@ typealias Tag = PicDBCore.Tag
         #expect(image?.size.width == FlagStars.width(3))
         #expect(FlagStars.image(for: [nil, .red, .blue]) === image)  // cached
         for color in FlagColor.allCases { #expect(color.starImage != nil) }
+        #expect(FlagStars.image(for: [.red], scale: 2)?.size.width == 2 * FlagStars.slotWidth)
+    }
+
+    @Test func flaggedTagsOfAPicture() {
+        let picture = PictureRecord(id: 1, identifier: "p", path: "/p",
+                                    tags: [Tag(id: 20, identifier: "beach"),
+                                           Tag(id: 10, identifier: "best"),
+                                           Tag(id: 30, identifier: "other")])
+        let flags = [TagFlag(tagID: 10, color: .red), TagFlag(tagID: 40, color: .green),
+                     TagFlag(tagID: 20, color: .blue)]
+        let flagged = FlaggedTags(picture, flags: flags)
+        #expect(flagged.slots == [.red, nil, .blue])
+        #expect(flagged.names == "best, beach")  // in the order of the flags
+        #expect(FlaggedTags(picture, flags: []).names.isEmpty)
+    }
+
+    @Test func thumbnailBadgeShowsOnlyTheStarsOfThePicture() {
+        let item = PictureGridItem()
+        item.loadView()
+        let flags = [TagFlag(tagID: 1, color: .red), TagFlag(tagID: 2, color: .blue),
+                     TagFlag(tagID: 3, color: .green)]
+        func show(_ tags: [Int]) -> NSImage? {
+            item.show(PictureRecord(id: 1, identifier: "p", path: "/UT/none.jpg",
+                                    tags: tags.map { Tag(id: $0, identifier: "t\($0)") }),
+                      size: 64, scale: 1, flags: flags)
+            return item.cell.starsImage
+        }
+        #expect(show([3])?.size == FlagStars.image(for: [.green], scale: 1.3)?.size)
+        #expect(show([1, 3])?.size == FlagStars.image(for: [.red, .green], scale: 1.3)?.size)
+        #expect(show([]) == nil)
     }
 
     @Test func flaggedPicturesSortFirst() {

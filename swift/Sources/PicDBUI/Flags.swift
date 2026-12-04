@@ -25,6 +25,20 @@ extension FlagColor {
     @MainActor var starImage: NSImage? { FlagStars.image(for: [self]) }
 }
 
+/// The flagged tags of a picture: star slots and their names.
+struct FlaggedTags {
+    let slots: [FlagColor?]
+    /// Identifiers of the flagged tags, in the order of the flags.
+    let names: String
+
+    init(_ picture: PictureRecord, flags: [TagFlag]) {
+        let tags = Dictionary(picture.tags.map { ($0.id, $0.identifier) },
+                              uniquingKeysWith: { first, _ in first })
+        slots = TagFlag.slots(flags, for: Set(tags.keys))
+        names = flags.compactMap { tags[$0.tagID] }.joined(separator: ", ")
+    }
+}
+
 /// A row of stars, an empty place for unset slots so stars line up.
 struct FlagStars: View {
     let slots: [FlagColor?]
@@ -58,18 +72,19 @@ struct FlagStars: View {
         count == 0 ? 0 : CGFloat(count) * slotWidth + CGFloat(count - 1) * spacing
     }
 
-    /// The stars as one image (table cells, menu items); nil without a set
-    /// slot.
-    @MainActor static func image(for slots: [FlagColor?]) -> NSImage? {
+    /// The stars as one image (table cells, menu items, thumbnails); nil
+    /// without a set slot. `scale` enlarges them, e.g. on thumbnails.
+    @MainActor static func image(for slots: [FlagColor?], scale: CGFloat = 1) -> NSImage? {
         guard slots.contains(where: { $0 != nil }) else { return nil }
-        let key = slots.map { $0?.rawValue ?? "-" }.joined(separator: ",")
+        let key = "\(scale)|" + slots.map { $0?.rawValue ?? "-" }.joined(separator: ",")
         if let cached = cache[key] { return cached }
-        let size = NSSize(width: width(slots.count), height: slotWidth)
+        let (slotWidth, spacing) = (slotWidth * scale, spacing * scale)
+        let size = NSSize(width: width(slots.count) * scale, height: slotWidth)
         let stars = slots.map { color in
             color.flatMap { color in
                 NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil)?
                     .withSymbolConfiguration(
-                        NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
+                        NSImage.SymbolConfiguration(pointSize: pointSize * scale, weight: .regular)
                             .applying(.init(paletteColors: [color.nsColor])))
             }
         }
