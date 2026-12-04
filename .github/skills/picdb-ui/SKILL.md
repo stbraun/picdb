@@ -39,7 +39,14 @@ user-invocable: true
     combo box completing known names, also in the group filter), `PersonByNameSheet`, and
     `PicturesModel.findPerson`/`confirmPerson`/`rejectPerson` for the
     listing `.person`; names are loaded with the pictures (`personNames`,
-    icon column of the table)
+    icon column of the table: `PersonMark`, accent color for the listed
+    person via `highlightedPersonID`, orange question-mark badge for
+    unnamed faces)
+  - flags: `Flags.swift` (`FlagStars`, `FlaggedTags`, `FlagPicker`); the
+    flags column of the table (hidden without flags, one slot per flag),
+    a star badge on thumbnails (only the set stars), stars in the tag and
+    group outline rows. Rows read `app.flags` in the view body, not in the
+    row closure, or they are not redrawn when flags change
 - Persons tab: `PersonsView` with `PersonsModel`, `PersonForm` and
   `PersonPictures`; a flat `HierarchyOutline`. Changes go through
   `PicturesModel.updatePerson`/`deletePerson`, which also update the

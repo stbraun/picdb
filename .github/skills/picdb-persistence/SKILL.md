@@ -49,6 +49,15 @@ user-invocable: true
   (`withPersonTables`).
 - A failed query ends a transaction: ask `hasAliases(on:)` before using
   `person_aliases`, which older databases lack.
+- Flags (`Repository+Flags`): at most `TagFlag.limit` (5) rows in
+  `tag_flags`; `setFlag` locks the table, counts and refuses a sixth
+  (`PicDBError.flags`). Without the table, reads return no flags.
+  Picture flags come from the loaded tags (ancestors included); groups use
+  `flaggedTagsOfGroups()`.
+- Picture loads also fill `personIDs` and `unnamedFaces` (faces without a
+  person) next to `personNames`, in the same query.
+- `FaceRecognition.similarity` and `References` (matching) use Accelerate;
+  keep comparisons there, a Swift loop is very slow in debug builds.
 - `allPicturePaths()` stays path-only (import discovery).
 - Lists of pictures are sorted by path in code-point order (`sortedByPath`).
 - There are no entity caches; reads after writes are always fresh.

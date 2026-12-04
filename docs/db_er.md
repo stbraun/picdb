@@ -3,8 +3,8 @@ Database ER Diagram — PicDB
 This document describes the PicDB database model and provides a Mermaid ER diagram plus example SQL queries and inserts.
 
 Background
-- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), `picture_content` (filter by content), and the association tables `picture2tag`, `picture2group`, `group2tag`.
-- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. `picture_content` is deleted with its picture, too. Older databases get these tables from `scripts/migrate_persons.sql`, then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`; `picture_content` from `scripts/migrate_picture_content.sql`.
+- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), `picture_content` (filter by content), `tag_flags` (up to five flagged tags with a color), and the association tables `picture2tag`, `picture2group`, `group2tag`.
+- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. `picture_content` is deleted with its picture, too. Older databases get these tables from `scripts/migrate_persons.sql`, then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`; `picture_content` from `scripts/migrate_picture_content.sql`. `tag_flags` is deleted with its tag; older databases get it from `scripts/migrate_tag_flags.sql` (the app limits it to five rows).
 - All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
 ER diagram (Mermaid)
@@ -55,6 +55,11 @@ erDiagram
       TEXT stamp
       BYTEA embedding
     }
+    TAG_FLAGS {
+      INTEGER tag PK
+      TEXT color
+      INTEGER position
+    }
     PERSON_ALIASES {
       TEXT alias PK
       INTEGER person FK
@@ -89,6 +94,7 @@ erDiagram
     PERSONS ||--o{ FACE_REJECTIONS : rejected
     PERSONS ||--o{ PERSON_ALIASES : has
     PERSONS ||--o{ FACES : identified_as
+    TAGS ||--o| TAG_FLAGS : flagged
     TAGS ||--o{ TAGS : parent_child
     GROUPS ||--o{ GROUPS : parent_child
 ```

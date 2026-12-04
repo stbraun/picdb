@@ -56,6 +56,8 @@ PostgreSQL database. The former Python app is gone; the git tag
   not stored.
 - The filter by content (`ContentSearch`) is local only, too; its models are
   installed by `make content-models`.
+- Flags: up to five tags with a color per database (`tag_flags`,
+  `Repository+Flags`); databases without the table have no flags.
 - See skill `picdb-persistence` for persistence rules.
 
 ## Releases & Packaging

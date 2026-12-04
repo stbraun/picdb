@@ -63,6 +63,16 @@
     <text class="field" x="12" y="60">tag (FK → tags.id)</text>
   </g>
 
+  <!-- Flags: up to five tags with a color -->
+  <g transform="translate(100,400)">
+    <rect class="box" x="0" y="0" width="200" height="96" />
+    <text class="title" x="12" y="22">TAG_FLAGS</text>
+    <text class="field" x="12" y="44">tag (PK, FK → tags.id)</text>
+    <text class="field" x="12" y="62">color</text>
+    <text class="field" x="12" y="80">position</text>
+  </g>
+  <path class="line" d="M360,180 C300,200 200,220 180,400" />
+
   <!-- Face recognition -->
   <g transform="translate(40,540)">
     <rect class="box" x="0" y="0" width="250" height="96" />
