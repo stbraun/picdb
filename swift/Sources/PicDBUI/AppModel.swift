@@ -19,6 +19,10 @@ public final class AppModel {
     public private(set) var groupTree: [TreeNode<PictureGroup>] = []
     public private(set) var tagParents: Hierarchy.ParentMap = [:]
     public private(set) var groupParents: Hierarchy.ParentMap = [:]
+    /// Flagged tags of this database, in the order of their stars.
+    public private(set) var flags: [TagFlag] = []
+    /// Flagged tags of each group (groups without any are absent).
+    public private(set) var groupFlagTags: [Int: Set<Int>] = [:]
 
     public struct Counts: Equatable, Sendable {
         public var pictures = 0, tags = 0, groups = 0
@@ -69,7 +73,27 @@ public final class AppModel {
             groupParents = Self.parents(of: loadedGroups)
             counts = Counts(pictures: pictures, tags: loadedTags.count, groups: loadedGroups.count)
         }
+        await reloadFlags()
     }
+
+    /// Reload flags and the flagged tags of groups (after changing either,
+    /// or the tags of a group).
+    public func reloadFlags() async {
+        await perform {
+            async let flags = repository.tagFlags()
+            async let groupTags = repository.flaggedTagsOfGroups()
+            (self.flags, groupFlagTags) = try await (flags, groupTags)
+        }
+    }
+
+    /// Flag a tag in this color, or remove its flag (nil).
+    public func setFlag(_ color: FlagColor?, forTag tagID: Int) async {
+        await perform { try await repository.setFlag(color, forTag: tagID) }
+        await reloadFlags()
+    }
+
+    /// The flag of a tag, if it has one.
+    public func flag(ofTag tagID: Int) -> TagFlag? { flags.first { $0.tagID == tagID } }
 
     /// Reload only the counts of the status bar (after adding or deleting
     /// pictures).

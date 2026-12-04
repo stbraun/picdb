@@ -260,7 +260,7 @@ struct PersonPictures: View {
             }
             .padding(.horizontal, 10)
             PictureSample(pictures: pictures, total: total, selection: $selection,
-                          highlightedPersonID: person.id)
+                          highlightedPersonID: person.id, flags: app.flags)
         }
         .task(id: [AnyHashable(person), AnyHashable(total)]) {
             await app.perform {

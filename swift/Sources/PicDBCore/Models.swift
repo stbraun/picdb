@@ -73,6 +73,33 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Color of a flag; stored by name.
+public enum FlagColor: String, CaseIterable, Sendable {
+    case red, orange, yellow, green, blue, purple, pink, gray
+
+    public var name: String { rawValue.capitalized }
+}
+
+/// A flagged tag: pictures and groups with this tag get a star in its color.
+/// A database has at most `limit` of them.
+public struct TagFlag: Hashable, Sendable {
+    public static let limit = 5
+
+    public let tagID: Int
+    public var color: FlagColor
+
+    public init(tagID: Int, color: FlagColor) {
+        self.tagID = tagID
+        self.color = color
+    }
+
+    /// One slot per flag, in the order of `flags`: the color where `tagIDs`
+    /// contains the flagged tag, else nil.
+    public static func slots(_ flags: [TagFlag], for tagIDs: Set<Int>) -> [FlagColor?] {
+        flags.map { tagIDs.contains($0.tagID) ? $0.color : nil }
+    }
+}
+
 /// A person identified in pictures. Identifiers and aliases are unique
 /// together, regardless of case.
 public struct Person: Identifiable, Hashable, Sendable {
@@ -196,6 +223,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case faceRecognition(String)
     /// The filter by content is not set up, or the description is empty.
     case contentSearch(String)
+    /// Flags are not set up, or there are too many.
+    case flags(String)
 
     public var description: String {
         switch self {
@@ -205,7 +234,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
                 : "“\(name)” is already used for \(person)."
         case .hasChildren(let message), .hierarchy(let message),
              .unknownEntity(let message), .invalidFile(let message),
-             .faceRecognition(let message), .contentSearch(let message): message
+             .faceRecognition(let message), .contentSearch(let message),
+             .flags(let message): message
         }
     }
 }

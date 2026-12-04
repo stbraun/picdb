@@ -169,31 +169,45 @@ struct PictureListColumn: Sendable {
     let id: String
     let title: String
     let width: CGFloat
-    let value: @Sendable (PictureRecord) -> String
+    /// The value to sort by; the flags of the database for the stars.
+    let value: @Sendable (PictureRecord, [TagFlag]) -> String
 
+    /// Shows stars for flagged tags (`TagFlag.slots`); hidden without flags.
+    static let flagsID = "flags"
     /// Shows an icon, with the names as its tooltip.
     static let personsID = "persons"
 
     static let all: [PictureListColumn] = [
-        PictureListColumn(id: personsID, title: "", width: 20) {
-            $0.personNames.joined(separator: ", ")
+        PictureListColumn(id: flagsID, title: "", width: FlagStars.width(1)) { picture, flags in
+            // "1" per set slot: descending brings the first flag to the top.
+            TagFlag.slots(flags, for: Set(picture.tags.map(\.id)))
+                .map { $0 == nil ? "0" : "1" }.joined()
         },
-        PictureListColumn(id: "identifier", title: "Identifier", width: 180) { $0.identifier },
-        PictureListColumn(id: "path", title: "Path", width: 420) { $0.path },
-        PictureListColumn(id: "description", title: "Description", width: 220) {
-            $0.description ?? ""
+        PictureListColumn(id: personsID, title: "", width: 20) { picture, _ in
+            picture.personNames.joined(separator: ", ")
+        },
+        PictureListColumn(id: "identifier", title: "Identifier", width: 180) { picture, _ in
+            picture.identifier
+        },
+        PictureListColumn(id: "path", title: "Path", width: 420) { picture, _ in picture.path },
+        PictureListColumn(id: "description", title: "Description", width: 220) { picture, _ in
+            picture.description ?? ""
         },
     ]
 
-    static func sorted(_ pictures: [PictureRecord],
-                       by descriptors: [NSSortDescriptor]) -> [PictureRecord] {
+    /// Columns with an icon instead of text: fixed width, flagged or
+    /// identified pictures first on the first click.
+    static let iconIDs: Set<String> = [flagsID, personsID]
+
+    static func sorted(_ pictures: [PictureRecord], by descriptors: [NSSortDescriptor],
+                       flags: [TagFlag] = []) -> [PictureRecord] {
         guard let descriptor = descriptors.first, let key = descriptor.key,
               let column = all.first(where: { $0.id == key })
         else { return pictures }  // repository order: path, code-point order
         // Pictures with equal values keep their order in both directions.
         let wanted: ComparisonResult = descriptor.ascending ? .orderedAscending : .orderedDescending
         return pictures.sorted {
-            column.value($0).localizedStandardCompare(column.value($1)) == wanted
+            column.value($0, flags).localizedStandardCompare(column.value($1, flags)) == wanted
         }
     }
 }
@@ -206,6 +220,8 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     var actions = PictureListActions()
     let handle: PictureListHandle
     private var source: [PictureRecord] = []
+    /// Flags of the database: stars, and the order of the stars column.
+    private(set) var flags: [TagFlag] = []
     private(set) var rows: [PictureRecord] = []
     private var applyingSelection = false
 
@@ -227,14 +243,18 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     func scrollTo(index: Int) {}
     /// The context menu closed.
     func menuClosed() {}
+    /// The flags of the database changed (before the reload).
+    func flagsChanged(_ flags: [TagFlag]) {}
 
     // MARK: Content and selection
 
-    func update(pictures: [PictureRecord], selection ids: Set<Int>) {
+    func update(pictures: [PictureRecord], selection ids: Set<Int>, flags: [TagFlag] = []) {
         // Reload when content changed (value equality covers edits).
-        if pictures != source {
+        if pictures != source || flags != self.flags {
+            if flags != self.flags { flagsChanged(flags) }
             source = pictures
-            rows = PictureListColumn.sorted(pictures, by: handle.sortDescriptors)
+            self.flags = flags
+            rows = PictureListColumn.sorted(pictures, by: handle.sortDescriptors, flags: flags)
             reloadView()
         }
         if selectedIDs != ids { select(ids) }
@@ -243,7 +263,7 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     /// Re-sort after the sort order changed, keeping the selection.
     func resort() {
         let ids = selection.wrappedValue
-        rows = PictureListColumn.sorted(source, by: handle.sortDescriptors)
+        rows = PictureListColumn.sorted(source, by: handle.sortDescriptors, flags: flags)
         reloadView()
         select(ids)
     }

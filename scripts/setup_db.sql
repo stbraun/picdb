@@ -332,3 +332,21 @@ CREATE TABLE IF NOT EXISTS public.picture_content
 );
 ALTER TABLE public.picture_content
 OWNER TO sb;
+
+
+-- Table: public.tag_flags
+-- Flagged tags of this database: color is a name (red, orange, ...),
+-- position the order of the stars. At most five (checked by the app).
+
+CREATE TABLE IF NOT EXISTS public.tag_flags
+(
+  tag integer NOT NULL,
+  color text NOT NULL,
+  position integer NOT NULL,
+  CONSTRAINT tag_flags_primary_key PRIMARY KEY (tag),
+  CONSTRAINT tag_flags_tag_fk FOREIGN KEY (tag)
+  REFERENCES public.tags (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
+);
+ALTER TABLE public.tag_flags
+OWNER TO sb;

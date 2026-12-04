@@ -64,6 +64,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     deleted.
   - Move an entry by dragging it onto another one, after a confirmation.
   - A group's tags are edited in its editor.
+  - **Flags**: up to five tags, each with a color (tag details or context
+    menu), stored in the database. Pictures (table) and groups with a
+    flagged tag, or a tag below it, show a star in its color.
   - **Add to Picture Filter** (context menu, or ⇧⌘L for the selected
     entry) makes a tag or group required in the Pictures filter.
   - The details show an entry's path, picture count and first pictures,
@@ -118,6 +121,9 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    It goes to `~/Library/Application Support/PicDB/Models`. The InsightFace
    model is for **non-commercial research use only**, so it is neither in
    this repository nor in the app. PicDB itself downloads nothing.
+
+   For flags, run `scripts/migrate_tag_flags.sql` in the same way; without
+   it, PicDB works without flags.
 
    For the filter by content, run `scripts/migrate_picture_content.sql` in the
    same way and install its models once (about 100 MB, needs Xcode), or copy

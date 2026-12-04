@@ -10,6 +10,10 @@ import SwiftUI
 /// A context-menu entry of an outline row.
 enum OutlineMenuItem {
     case action(String, enabled: Bool = true, @MainActor () -> Void)
+    /// An entry with an image and a checkmark (e.g. the flag color).
+    case choice(String, image: NSImage?, checked: Bool, enabled: Bool = true,
+                @MainActor () -> Void)
+    case submenu(String, [OutlineMenuItem])
     case separator
 }
 
@@ -326,20 +330,40 @@ final class OutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineView
         menu.removeAllItems()
         guard let outline, let menuItems,
               let item = outline.item(atRow: outline.clickedRow) as? Item else { return }
+        add(menuItems(item.id), to: menu)
+    }
+
+    private func add(_ entries: [OutlineMenuItem], to menu: NSMenu) {
         menu.autoenablesItems = false
-        for entry in menuItems(item.id) {
+        for entry in entries {
             switch entry {
             case .separator:
                 menu.addItem(.separator())
             case .action(let title, let enabled, let action):
-                let menuItem = NSMenuItem(title: title, action: #selector(menuClicked(_:)),
-                                          keyEquivalent: "")
-                menuItem.target = self
-                menuItem.isEnabled = enabled
-                menuItem.representedObject = MenuAction(action)
+                menu.addItem(item(title, enabled: enabled, action))
+            case .choice(let title, let image, let checked, let enabled, let action):
+                let menuItem = item(title, enabled: enabled, action)
+                menuItem.image = image
+                menuItem.state = checked ? .on : .off
+                menu.addItem(menuItem)
+            case .submenu(let title, let children):
+                let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                let submenu = NSMenu(title: title)
+                add(children, to: submenu)
+                menuItem.submenu = submenu
                 menu.addItem(menuItem)
             }
         }
+    }
+
+    private func item(_ title: String, enabled: Bool, _ action: @escaping @MainActor () -> Void)
+        -> NSMenuItem {
+        let menuItem = NSMenuItem(title: title, action: #selector(menuClicked(_:)),
+                                  keyEquivalent: "")
+        menuItem.target = self
+        menuItem.isEnabled = enabled
+        menuItem.representedObject = MenuAction(action)
+        return menuItem
     }
 
     @objc private func menuClicked(_ sender: NSMenuItem) {

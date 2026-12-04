@@ -16,16 +16,19 @@ public struct PictureTable: NSViewRepresentable {
     let handle: PictureListHandle
     /// Pictures in which this person is identified get a colored icon.
     var highlightedPersonID: Int?
+    /// Flags of the database: stars in front of the rows.
+    var flags: [TagFlag]
 
     init(pictures: [PictureRecord], selection: Binding<Set<Int>>,
          actions: PictureListActions = PictureListActions(),
          handle: PictureListHandle = PictureListHandle(),
-         highlightedPersonID: Int? = nil) {
+         highlightedPersonID: Int? = nil, flags: [TagFlag] = []) {
         self.pictures = pictures
         _selection = selection
         self.actions = actions
         self.handle = handle
         self.highlightedPersonID = highlightedPersonID
+        self.flags = flags
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -43,15 +46,16 @@ public struct PictureTable: NSViewRepresentable {
             tableColumn.title = column.title
             tableColumn.width = column.width
             tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.id, ascending: true)
-            if column.id == PictureListColumn.personsID {
-                tableColumn.minWidth = column.width
-                tableColumn.maxWidth = column.width
-                tableColumn.resizingMask = []
-                tableColumn.headerToolTip = "Identified persons"
-                // The first click brings pictures with persons to the top.
+            if PictureListColumn.iconIDs.contains(column.id) {
+                Coordinator.fix(tableColumn, width: column.width)
+                tableColumn.headerToolTip = column.id == PictureListColumn.flagsID
+                    ? "Flagged tags" : "Identified persons"
+                // The first click brings marked pictures to the top.
                 tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.id,
                                                                        ascending: false)
             }
+            // Shown once the database has flags (`flagsChanged`).
+            tableColumn.isHidden = column.id == PictureListColumn.flagsID
             table.addTableColumn(tableColumn)
         }
         // Before the delegate is set: restoring the order is not a change.
@@ -90,7 +94,7 @@ public struct PictureTable: NSViewRepresentable {
             coordinator.highlightedPersonID = highlightedPersonID
             coordinator.reloadView()
         }
-        coordinator.update(pictures: pictures, selection: selection)
+        coordinator.update(pictures: pictures, selection: selection, flags: flags)
     }
 
     @MainActor
@@ -121,6 +125,9 @@ public struct PictureTable: NSViewRepresentable {
             if column.id == PictureListColumn.personsID {
                 return personsCell(in: tableView, picture: rows[row])
             }
+            if column.id == PictureListColumn.flagsID {
+                return flagsCell(in: tableView, picture: rows[row])
+            }
             let cell = tableView.makeView(withIdentifier: tableColumn.identifier, owner: nil)
                 as? NSTextField ?? {
                     let field = NSTextField(labelWithString: "")
@@ -128,10 +135,46 @@ public struct PictureTable: NSViewRepresentable {
                     field.lineBreakMode = column.id == "path" ? .byTruncatingHead : .byTruncatingTail
                     return field
                 }()
-            let value = column.value(rows[row])
+            let value = column.value(rows[row], flags)
             cell.stringValue = value
             cell.toolTip = value
             return cell
+        }
+
+        /// Stars of the flagged tags of a picture, else nothing.
+        private func flagsCell(in tableView: NSTableView, picture: PictureRecord) -> NSView? {
+            let tags = Dictionary(picture.tags.map { ($0.id, $0.identifier) },
+                                  uniquingKeysWith: { first, _ in first })
+            let slots = TagFlag.slots(flags, for: Set(tags.keys))
+            guard let image = FlagStars.image(for: slots) else { return nil }
+            let identifier = NSUserInterfaceItemIdentifier(PictureListColumn.flagsID)
+            let cell = tableView.makeView(withIdentifier: identifier, owner: nil)
+                as? NSImageView ?? {
+                    let view = NSImageView()
+                    view.identifier = identifier
+                    view.imageAlignment = .alignLeft
+                    return view
+                }()
+            cell.image = image
+            let names = flags.compactMap { tags[$0.tagID] }.joined(separator: ", ")
+            cell.toolTip = names
+            cell.setAccessibilityLabel("Flagged tags: \(names)")
+            return cell
+        }
+
+        /// One fixed-width column per slot count; hidden without flags.
+        override func flagsChanged(_ flags: [TagFlag]) {
+            guard let column = table?.tableColumn(withIdentifier: .init(PictureListColumn.flagsID))
+            else { return }
+            Self.fix(column, width: FlagStars.width(max(flags.count, 1)) + 4)
+            column.isHidden = flags.isEmpty
+        }
+
+        static func fix(_ column: NSTableColumn, width: CGFloat) {
+            column.minWidth = width
+            column.maxWidth = width
+            column.width = width
+            column.resizingMask = []
         }
 
         /// Icon of a picture with identified persons, else nothing

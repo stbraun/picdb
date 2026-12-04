@@ -467,3 +467,31 @@ typealias Tag = PicDBCore.Tag
         #expect(link as? URL == AboutPanel.repository)
     }
 }
+
+@MainActor @Suite struct FlagStarsTests {
+    @Test func widthAndImage() {
+        #expect(FlagStars.width(0) == 0)
+        #expect(FlagStars.width(1) == FlagStars.slotWidth)
+        #expect(FlagStars.width(5) == 5 * FlagStars.slotWidth + 4 * FlagStars.spacing)
+        #expect(FlagStars.image(for: [nil, nil]) == nil)
+        let image = FlagStars.image(for: [nil, .red, .blue])
+        #expect(image?.size.width == FlagStars.width(3))
+        #expect(FlagStars.image(for: [nil, .red, .blue]) === image)  // cached
+        for color in FlagColor.allCases { #expect(color.starImage != nil) }
+    }
+
+    @Test func flaggedPicturesSortFirst() {
+        func picture(_ id: Int, tags: [Int]) -> PictureRecord {
+            PictureRecord(id: id, identifier: "p\(id)", path: "/p\(id)",
+                          tags: tags.map { Tag(id: $0, identifier: "t\($0)") })
+        }
+        let flags = [TagFlag(tagID: 10, color: .red), TagFlag(tagID: 20, color: .blue)]
+        let pictures = [picture(1, tags: []), picture(2, tags: [20]), picture(3, tags: [10]),
+                        picture(4, tags: [10, 20])]
+        let descriptor = NSSortDescriptor(key: PictureListColumn.flagsID, ascending: false)
+        #expect(PictureListColumn.sorted(pictures, by: [descriptor], flags: flags).map(\.id)
+            == [4, 3, 2, 1])
+        // Without flags, the order stays.
+        #expect(PictureListColumn.sorted(pictures, by: [descriptor]).map(\.id) == [1, 2, 3, 4])
+    }
+}

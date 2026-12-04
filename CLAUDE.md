@@ -75,6 +75,16 @@ Face recognition
   default argument (crashes with Swift 6.3).
 - Real-photo test: `PICDB_TEST_FACES=folder swift test --filter RealFaceTests`.
 
+Flags
+- Up to `TagFlag.limit` (5) tags with a `FlagColor`, table `tag_flags`
+  (`scripts/migrate_tag_flags.sql`), `Repository+Flags.swift`; databases
+  without the table have no flags. Stars: `Flags.swift` (`FlagStars`,
+  `FlagPicker`), the flags column of the picture table, rows of the tag and
+  group outlines. `AppModel.flags` / `groupFlagTags`; reload with
+  `reloadFlags()` after changing a group's tags.
+- Flags count for the whole database: database tests that set them live in
+  the serialized `FlagRepositoryTests`.
+
 Filter by content
 - `ContentSearch.swift` (MobileCLIP-S0, `CLIPTokenizer.swift`, installed by
   `make content-models`, never bundled), `Repository+Content.swift`,

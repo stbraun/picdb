@@ -40,6 +40,10 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     var isActive = true
     /// Require the entry in the pictures tab's filter (context menu, ⇧⌘L).
     var addToPictureFilter: ((Entry) -> Void)?
+    /// Stars in front of an entry, by id (`FlagStars`).
+    var flagSlots: ((Int) -> [FlagColor?])?
+    /// More context-menu entries, after Add to Picture Filter.
+    var extraMenu: ((Entry) -> [OutlineMenuItem])?
     @ViewBuilder let detail: (Entry) -> Detail
 
     @State private var selection: Int?
@@ -193,6 +197,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     /// Identifier and description, like the Python tree's two columns.
     private func row(_ entry: Entry) -> some View {
         HStack {
+            if let flagSlots { FlagStars(slots: flagSlots(entry.id)) }
             Text(entry.identifier)
                 .lineLimit(1)
             Spacer(minLength: 12)
@@ -209,7 +214,8 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
         let filterItems: [OutlineMenuItem] = addToPictureFilter.map { add in
             [.action("Add to Picture Filter") { add(entry) }, .separator]
         } ?? []
-        return filterItems + [
+        let extraItems = extraMenu.map { $0(entry) + [.separator] } ?? []
+        return filterItems + extraItems + [
             .action("New \(operations.noun.capitalized) Below") {
                 selection = nil
                 creatingBelow = .some(entry.id)
@@ -395,12 +401,37 @@ public struct TagsView: View {
     }
 
     public var body: some View {
+        // Read here, not in the rows: SwiftUI then redraws them for new flags.
+        let flags = app.flags
         HierarchyBrowser(title: "Tags", tree: app.tagTree, app: app,
                          operations: operations, filter: filter,
                          selectFirst: selectFirst, isActive: isActive,
-                         addToPictureFilter: addToPictureFilter) { tag in
+                         addToPictureFilter: addToPictureFilter,
+                         flagSlots: { id in
+                             // One slot: a tag's own flag.
+                             flags.isEmpty ? [] : [flags.first { $0.tagID == id }?.color]
+                         },
+                         extraMenu: flagMenu(for:)) { tag in
             TagDetail(tag: tag, app: app)
         }
+    }
+
+    /// Flag submenu: a color (checked: the current one) or Remove Flag.
+    private func flagMenu(for tag: Tag) -> [OutlineMenuItem] {
+        let current = app.flag(ofTag: tag.id)?.color
+        let canAdd = current != nil || app.flags.count < TagFlag.limit
+        let colors: [OutlineMenuItem] = FlagColor.allCases.map { color in
+            .choice(color.name, image: color.starImage, checked: color == current,
+                    enabled: canAdd) {
+                Task { await app.setFlag(color, forTag: tag.id) }
+            }
+        }
+        return [.submenu("Flag", colors + [
+            .separator,
+            .action("Remove Flag", enabled: current != nil) {
+                Task { await app.setFlag(nil, forTag: tag.id) }
+            },
+        ])]
     }
 
     var operations: EntryOperations<Tag> {
@@ -451,10 +482,13 @@ public struct GroupsView: View {
     }
 
     public var body: some View {
+        // Read here, not in the rows: SwiftUI then redraws them for new flags.
+        let (flags, flaggedTags) = (app.flags, app.groupFlagTags)
         HierarchyBrowser(title: "Groups", tree: app.groupTree, app: app,
                          operations: operations, filter: filter, tagTree: app.tagTree,
                          selectFirst: selectFirst, isActive: isActive,
-                         addToPictureFilter: addToPictureFilter) { group in
+                         addToPictureFilter: addToPictureFilter,
+                         flagSlots: { TagFlag.slots(flags, for: flaggedTags[$0] ?? []) }) { group in
             GroupDetail(group: group, app: app)
         }
     }
@@ -494,6 +528,7 @@ struct TagDetail: View {
         VSplitView {
             Form {
                 LabeledContent("Path", value: app.tagPath(tag))
+                FlagPicker(tag: tag, app: app)
                 LabeledContent("Pictures", value: pictureCount.map(String.init) ?? "…")
                 LabeledContent("Groups") {
                     NameList(names: groups.map(app.groupPath).sorted())
@@ -501,7 +536,8 @@ struct TagDetail: View {
             }
             .formStyle(.grouped)
             .frame(minHeight: 120)
-            PictureSample(pictures: pictures, total: pictureCount, selection: $selection)
+            PictureSample(pictures: pictures, total: pictureCount, selection: $selection,
+                          flags: app.flags)
         }
         .task(id: tag) {
             pictureCount = nil
@@ -539,7 +575,8 @@ struct GroupDetail: View {
                     .padding(.horizontal, 10)
             }
             .frame(minHeight: 180)
-            PictureSample(pictures: pictures, total: pictureCount, selection: $selection)
+            PictureSample(pictures: pictures, total: pictureCount, selection: $selection,
+                          flags: app.flags)
         }
         .task(id: group) { await load() }
     }
@@ -568,6 +605,7 @@ struct GroupDetail: View {
                                                     removing: changed.removing)
             }
             await load()
+            await app.reloadFlags()  // the group's stars
         }
     }
 }
@@ -581,6 +619,8 @@ struct PictureSample: View {
     @Binding var selection: Set<Int>
     /// Pictures in which this person is identified get a colored icon.
     var highlightedPersonID: Int?
+    /// Flags of the database: stars in front of the rows.
+    var flags: [TagFlag] = []
     @AppStorage("samplePictureListMode") private var listMode = PictureListMode.table
     @AppStorage("sampleThumbnailSize") private var thumbnailSize = 96.0
     @State private var handle = PictureListHandle()
@@ -597,7 +637,7 @@ struct PictureSample: View {
             switch listMode {
             case .table:
                 PictureTable(pictures: pictures, selection: $selection, handle: handle,
-                             highlightedPersonID: highlightedPersonID)
+                             highlightedPersonID: highlightedPersonID, flags: flags)
             case .thumbnails:
                 PictureGrid(pictures: pictures, selection: $selection, handle: handle,
                             thumbnailSize: thumbnailSize)

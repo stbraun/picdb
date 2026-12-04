@@ -141,7 +141,7 @@ public struct PicturesView: View {
         case .table:
             PictureTable(pictures: model.pictures, selection: $model.selection,
                          actions: listActions, handle: listHandle,
-                         highlightedPersonID: model.listedPerson?.id)
+                         highlightedPersonID: model.listedPerson?.id, flags: app.flags)
         case .thumbnails:
             PictureGrid(pictures: model.pictures, selection: $model.selection,
                         actions: listActions, handle: listHandle,

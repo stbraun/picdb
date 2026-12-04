@@ -158,6 +158,10 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "Select an entry to edit its identifier and description. The details show its full path, how many pictures have it, and sample pictures, as a table or as thumbnails (switch with the buttons above them; the Tags and Groups tabs share the choice, independent of the Pictures tab). They have the same context menu and keys as the picture list.",
                 "For a group, you can also assign tags; they are saved at once.",
             ]),
+            HelpSection("Flags", [
+                "Flag up to five tags, each with a color: choose the color under **Flag** in the tag's details, or in **Flag** in its context menu. **None** or **Remove Flag** removes it. Flags belong to the database, so every Mac using it sees them.",
+                "Pictures and groups with a flagged tag show a star in its color in front of their row, one place per flag in a fixed order; a flagged tag also counts for the tags below it. Point at the stars in the picture table to see the tags; click the column header to bring flagged pictures to the top. Tags show their own flag.",
+            ]),
             HelpSection("Moving", [
                 "Drag an entry onto another to move it there, or use **Move to Top Level** in the context menu. PicDB asks before moving. Pictures and groups assigned to the entry follow its new parent chain.",
             ]),
