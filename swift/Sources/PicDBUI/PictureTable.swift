@@ -145,15 +145,26 @@ public struct PictureTable: NSViewRepresentable {
                 as? NSImageView ?? {
                     let view = NSImageView()
                     view.identifier = identifier
-                    view.symbolConfiguration = .init(pointSize: 10, weight: .regular)
                     return view
                 }()
             cell.image = NSImage(systemSymbolName: mark.symbolName, accessibilityDescription: nil)
-                ?? NSImage(systemSymbolName: "person.fill", accessibilityDescription: nil)
-            cell.contentTintColor = mark.isHighlighted ? .controlAccentColor : .secondaryLabelColor
+            cell.symbolConfiguration = Self.symbolConfiguration(for: mark)
+            cell.contentTintColor = Self.color(of: mark)
             cell.toolTip = mark.toolTip
             cell.setAccessibilityLabel("Identified persons: \(mark.toolTip)")
             return cell
+        }
+
+        static func color(of mark: PersonMark) -> NSColor {
+            mark.isHighlighted ? .controlAccentColor : .secondaryLabelColor
+        }
+
+        /// One color, the person cut out of the circle; with unnamed faces
+        /// an orange badge (palette: the badge first).
+        static func symbolConfiguration(for mark: PersonMark) -> NSImage.SymbolConfiguration {
+            let size = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
+            guard mark.unnamedFaces > 0 else { return size }
+            return size.applying(.init(paletteColors: [.systemOrange, color(of: mark)]))
         }
 
         // AppKit forbids changing the table from inside its own callbacks

@@ -320,7 +320,7 @@ typealias Tag = PicDBCore.Tag
     @Test func iconOnlyForIdentifiedPersons() {
         #expect(PersonMark(picture(persons: [:], unnamed: 2), highlighting: nil) == nil)
         let mark = PersonMark(picture(persons: [1: "Anna", 2: "Bob"]), highlighting: nil)
-        #expect(mark?.symbolName == "person.fill")
+        #expect(mark?.symbolName == "person.crop.circle.fill")
         #expect(mark?.isHighlighted == false)
         #expect(mark?.toolTip == "Anna, Bob")
     }
@@ -333,11 +333,11 @@ typealias Tag = PicDBCore.Tag
 
     @Test func unnamedFacesGetAQuestionMark() {
         let mark = PersonMark(picture(persons: [1: "Anna"], unnamed: 2), highlighting: 1)
-        #expect(mark?.symbolName == "person.fill.questionmark")
+        #expect(mark?.symbolName == "person.crop.circle.fill.badge.questionmark")
         #expect(mark?.toolTip == "Anna\n2 more faces not named")
         #expect(PersonMark(picture(persons: [1: "Anna"], unnamed: 1), highlighting: nil)?
             .toolTip == "Anna\n1 more face not named")
-        #expect(NSImage(systemSymbolName: "person.fill.questionmark",
+        #expect(NSImage(systemSymbolName: "person.crop.circle.fill.badge.questionmark",
                         accessibilityDescription: nil) != nil)
     }
 }

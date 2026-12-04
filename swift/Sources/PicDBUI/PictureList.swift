@@ -133,7 +133,7 @@ extension PictureListView {
 
 /// The person icon of a table row: shown for pictures with identified
 /// persons, in the accent color when one of them is the listed person, with
-/// a question mark when other faces are not named yet.
+/// an orange question-mark badge when other faces are not named yet.
 struct PersonMark: Equatable {
     /// The listed person is identified in the picture.
     let isHighlighted: Bool
@@ -150,7 +150,8 @@ struct PersonMark: Equatable {
     }
 
     var symbolName: String {
-        unnamedFaces > 0 ? "person.fill.questionmark" : "person.fill"
+        unnamedFaces > 0 ? "person.crop.circle.fill.badge.questionmark"
+            : "person.crop.circle.fill"
     }
 
     var toolTip: String {

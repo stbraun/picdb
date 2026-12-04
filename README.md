@@ -23,7 +23,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     is found.
   - **List** as a table with sortable columns (identifier, path,
     description; an icon in the first column marks identified persons,
-    colored for the listed person, with a question mark when other faces
+    colored for the listed person, with an orange question mark when other faces
     are not named yet) or
     as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both share order, selection, context menu and keys. Double-click opens a
     picture; Home/End (⌥↑/⌥↓) jump to the first or last picture, Page
