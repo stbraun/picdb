@@ -308,6 +308,40 @@ typealias Tag = PicDBCore.Tag
     }
 }
 
+@Suite struct PersonMarkTests {
+    private func picture(persons: [Int: String], unnamed: Int = 0) -> PictureRecord {
+        var picture = PictureRecord(id: 1, identifier: "p", path: "/p.jpg")
+        picture.personIDs = persons.keys.sorted()
+        picture.personNames = persons.values.sorted()
+        picture.unnamedFaces = unnamed
+        return picture
+    }
+
+    @Test func iconOnlyForIdentifiedPersons() {
+        #expect(PersonMark(picture(persons: [:], unnamed: 2), highlighting: nil) == nil)
+        let mark = PersonMark(picture(persons: [1: "Anna", 2: "Bob"]), highlighting: nil)
+        #expect(mark?.symbolName == "person.fill")
+        #expect(mark?.isHighlighted == false)
+        #expect(mark?.toolTip == "Anna, Bob")
+    }
+
+    @Test func listedPersonIsHighlighted() {
+        let both = picture(persons: [1: "Anna", 2: "Bob"])
+        #expect(PersonMark(both, highlighting: 2)?.isHighlighted == true)
+        #expect(PersonMark(both, highlighting: 3)?.isHighlighted == false)
+    }
+
+    @Test func unnamedFacesGetAQuestionMark() {
+        let mark = PersonMark(picture(persons: [1: "Anna"], unnamed: 2), highlighting: 1)
+        #expect(mark?.symbolName == "person.fill.questionmark")
+        #expect(mark?.toolTip == "Anna\n2 more faces not named")
+        #expect(PersonMark(picture(persons: [1: "Anna"], unnamed: 1), highlighting: nil)?
+            .toolTip == "Anna\n1 more face not named")
+        #expect(NSImage(systemSymbolName: "person.fill.questionmark",
+                        accessibilityDescription: nil) != nil)
+    }
+}
+
 @Suite struct HelpTests {
     @Test func everyParagraphIsValidMarkdown() throws {
         for topic in HelpTopic.allCases {

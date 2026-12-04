@@ -140,7 +140,8 @@ public struct PicturesView: View {
         switch listMode {
         case .table:
             PictureTable(pictures: model.pictures, selection: $model.selection,
-                         actions: listActions, handle: listHandle)
+                         actions: listActions, handle: listHandle,
+                         highlightedPersonID: model.listedPerson?.id)
         case .thumbnails:
             PictureGrid(pictures: model.pictures, selection: $model.selection,
                         actions: listActions, handle: listHandle,

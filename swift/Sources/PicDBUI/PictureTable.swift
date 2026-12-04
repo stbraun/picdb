@@ -14,14 +14,18 @@ public struct PictureTable: NSViewRepresentable {
     @Binding var selection: Set<Int>
     var actions = PictureListActions()
     let handle: PictureListHandle
+    /// Pictures in which this person is identified get a colored icon.
+    var highlightedPersonID: Int?
 
     init(pictures: [PictureRecord], selection: Binding<Set<Int>>,
          actions: PictureListActions = PictureListActions(),
-         handle: PictureListHandle = PictureListHandle()) {
+         handle: PictureListHandle = PictureListHandle(),
+         highlightedPersonID: Int? = nil) {
         self.pictures = pictures
         _selection = selection
         self.actions = actions
         self.handle = handle
+        self.highlightedPersonID = highlightedPersonID
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -82,6 +86,10 @@ public struct PictureTable: NSViewRepresentable {
         coordinator.actions = actions
         handle.view = coordinator.table
         handle.coordinator = coordinator
+        if coordinator.highlightedPersonID != highlightedPersonID {
+            coordinator.highlightedPersonID = highlightedPersonID
+            coordinator.reloadView()
+        }
         coordinator.update(pictures: pictures, selection: selection)
     }
 
@@ -89,6 +97,7 @@ public struct PictureTable: NSViewRepresentable {
     public final class Coordinator: PictureListCoordinator, NSTableViewDataSource,
         NSTableViewDelegate {
         weak var table: PictureTableView?
+        var highlightedPersonID: Int?
 
         override var listView: (any PictureListView)? { table }
         override var selectedIndexes: IndexSet { table?.selectedRowIndexes ?? [] }
@@ -110,7 +119,7 @@ public struct PictureTable: NSViewRepresentable {
                       $0.id == tableColumn.identifier.rawValue
                   }) else { return nil }
             if column.id == PictureListColumn.personsID {
-                return personsCell(in: tableView, names: column.value(rows[row]))
+                return personsCell(in: tableView, picture: rows[row])
             }
             let cell = tableView.makeView(withIdentifier: tableColumn.identifier, owner: nil)
                 as? NSTextField ?? {
@@ -125,22 +134,25 @@ public struct PictureTable: NSViewRepresentable {
             return cell
         }
 
-        /// Icon of a picture with identified persons, else nothing.
-        private func personsCell(in tableView: NSTableView, names: String) -> NSView? {
-            guard !names.isEmpty else { return nil }
+        /// Icon of a picture with identified persons, else nothing
+        /// (`PersonMark`).
+        private func personsCell(in tableView: NSTableView, picture: PictureRecord) -> NSView? {
+            guard let mark = PersonMark(picture, highlighting: highlightedPersonID) else {
+                return nil
+            }
             let identifier = NSUserInterfaceItemIdentifier(PictureListColumn.personsID)
             let cell = tableView.makeView(withIdentifier: identifier, owner: nil)
                 as? NSImageView ?? {
                     let view = NSImageView()
                     view.identifier = identifier
-                    view.image = NSImage(systemSymbolName: "person.fill",
-                                         accessibilityDescription: nil)
                     view.symbolConfiguration = .init(pointSize: 10, weight: .regular)
-                    view.contentTintColor = .secondaryLabelColor
                     return view
                 }()
-            cell.toolTip = names
-            cell.setAccessibilityLabel("Identified persons: \(names)")
+            cell.image = NSImage(systemSymbolName: mark.symbolName, accessibilityDescription: nil)
+                ?? NSImage(systemSymbolName: "person.fill", accessibilityDescription: nil)
+            cell.contentTintColor = mark.isHighlighted ? .controlAccentColor : .secondaryLabelColor
+            cell.toolTip = mark.toolTip
+            cell.setAccessibilityLabel("Identified persons: \(mark.toolTip)")
             return cell
         }
 

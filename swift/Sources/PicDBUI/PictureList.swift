@@ -131,6 +131,38 @@ extension PictureListView {
     }
 }
 
+/// The person icon of a table row: shown for pictures with identified
+/// persons, in the accent color when one of them is the listed person, with
+/// a question mark when other faces are not named yet.
+struct PersonMark: Equatable {
+    /// The listed person is identified in the picture.
+    let isHighlighted: Bool
+    /// Faces nobody named yet.
+    let unnamedFaces: Int
+    let names: [String]
+
+    /// nil: no identified person, no icon.
+    init?(_ picture: PictureRecord, highlighting personID: Int?) {
+        guard !picture.personNames.isEmpty else { return nil }
+        isHighlighted = personID.map(picture.personIDs.contains) ?? false
+        unnamedFaces = picture.unnamedFaces
+        names = picture.personNames
+    }
+
+    var symbolName: String {
+        unnamedFaces > 0 ? "person.fill.questionmark" : "person.fill"
+    }
+
+    var toolTip: String {
+        var text = names.joined(separator: ", ")
+        if unnamedFaces > 0 {
+            text += unnamedFaces == 1 ? "\n1 more face not named"
+                : "\n\(unnamedFaces) more faces not named"
+        }
+        return text
+    }
+}
+
 /// Columns of the table; the first sort descriptor's key names one.
 struct PictureListColumn: Sendable {
     let id: String

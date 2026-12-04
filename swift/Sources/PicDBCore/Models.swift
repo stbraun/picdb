@@ -57,6 +57,10 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
     /// Names of the persons identified in the picture, as loaded (sorted);
     /// never saved with the picture.
     public var personNames: [String] = []
+    /// Ids of the persons identified in the picture, as loaded (sorted).
+    public var personIDs: [Int] = []
+    /// Faces found in the picture that nobody named yet, as loaded.
+    public var unnamedFaces = 0
 
     public init(id: Int, identifier: String, path: String, description: String? = nil,
                 hash: String? = nil, tags: [Tag] = []) {

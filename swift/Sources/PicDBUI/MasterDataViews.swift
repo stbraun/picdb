@@ -579,6 +579,8 @@ struct PictureSample: View {
     let pictures: [PictureRecord]
     let total: Int?
     @Binding var selection: Set<Int>
+    /// Pictures in which this person is identified get a colored icon.
+    var highlightedPersonID: Int?
     @AppStorage("samplePictureListMode") private var listMode = PictureListMode.table
     @AppStorage("sampleThumbnailSize") private var thumbnailSize = 96.0
     @State private var handle = PictureListHandle()
@@ -594,7 +596,8 @@ struct PictureSample: View {
             .padding(.horizontal, 10).padding(.vertical, 4)
             switch listMode {
             case .table:
-                PictureTable(pictures: pictures, selection: $selection, handle: handle)
+                PictureTable(pictures: pictures, selection: $selection, handle: handle,
+                             highlightedPersonID: highlightedPersonID)
             case .thumbnails:
                 PictureGrid(pictures: pictures, selection: $selection, handle: handle,
                             thumbnailSize: thumbnailSize)

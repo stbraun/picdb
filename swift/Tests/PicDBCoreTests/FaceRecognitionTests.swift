@@ -268,6 +268,20 @@ import PicDBTestSupport
         }
     }
 
+    @Test func loadedPicturesCountUnnamedFaces() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0,0;0,1,0,0,0;0,0,1,0,0")
+            let b = try await picture(repo, "0,0,0,1,0")
+            _ = try await scan(repo, [a, b])
+            let faces = try await repo.faces(forPicture: a.id)
+            let anna = try await repo.identifyFace(faces[0].id, as: db.name("Anna"))
+            let loaded = try await repo.pictures(ids: [a.id, b.id]).sorted { $0.id < $1.id }
+            #expect(loaded.map(\.personIDs) == [[anna.id], []])
+            #expect(loaded.map(\.personNames) == [[anna.identifier], []])
+            #expect(loaded.map(\.unnamedFaces) == [2, 1])
+        }
+    }
+
     @Test func renameAndDeletePersons() async throws {
         try await with { [self] repo in
             let a = try await picture(repo, "1,0,0,0,0,0")

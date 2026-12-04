@@ -50,29 +50,38 @@ extension Repository {
         }
     }
 
-    /// Fill in the names of identified persons. Like `persons(inPicture:)`,
-    /// this does nothing in a database without the person tables.
+    /// Fill in the identified persons and the number of faces nobody named
+    /// yet. Like `persons(inPicture:)`, this does nothing in a database
+    /// without the person tables.
     func withPersonNames(_ pictures: [PictureRecord]) async throws -> [PictureRecord] {
         guard !pictures.isEmpty else { return pictures }
         let ids = pictures.map(\.id)
         do {
-            let names = try await read { db in
+            let (named, unnamed) = try await read { db in
                 let rows = try await db.query("""
-                    SELECT DISTINCT f.picture, p.identifier
-                    FROM faces f JOIN persons p ON p.id = f.person
+                    SELECT f.picture, p.id, p.identifier
+                    FROM faces f LEFT JOIN persons p ON p.id = f.person
                     WHERE f.picture = ANY(\(ids))
                     """, logger: logger)
-                var result: [Int: [String]] = [:]
-                for try await (picture, name) in rows.decode((Int, String).self) {
-                    result[picture, default: []].append(name)
+                var named: [Int: [Int: String]] = [:]
+                var unnamed: [Int: Int] = [:]
+                for try await (picture, person, name) in rows.decode((Int, Int?, String?).self) {
+                    if let person, let name {
+                        named[picture, default: [:]][person] = name
+                    } else {
+                        unnamed[picture, default: 0] += 1
+                    }
                 }
-                return result
+                return (named, unnamed)
             }
             return pictures.map { picture in
                 var picture = picture
-                picture.personNames = (names[picture.id] ?? []).sorted {
+                let persons = named[picture.id] ?? [:]
+                picture.personNames = persons.values.sorted {
                     $0.localizedStandardCompare($1) == .orderedAscending
                 }
+                picture.personIDs = persons.keys.sorted()
+                picture.unnamedFaces = unnamed[picture.id] ?? 0
                 return picture
             }
         } catch let error as PSQLError where error.sqlState == "42P01" {

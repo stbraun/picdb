@@ -259,7 +259,8 @@ struct PersonPictures: View {
                     .help("Look for more pictures of this person in the Pictures tab")
             }
             .padding(.horizontal, 10)
-            PictureSample(pictures: pictures, total: total, selection: $selection)
+            PictureSample(pictures: pictures, total: total, selection: $selection,
+                          highlightedPersonID: person.id)
         }
         .task(id: [AnyHashable(person), AnyHashable(total)]) {
             await app.perform {
