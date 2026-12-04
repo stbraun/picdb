@@ -13,6 +13,20 @@ import PicDBTestSupport
         DetectedFace(box: CGRect(x: x, y: 0, width: 0.1, height: 0.1), embedding: embedding)
     }
 
+    @Test func referencesFindTheMostSimilar() {
+        let references = [[1, 0, 0], [0.6, 0.8, 0], [0, 0, 1, 0]] as [[Float]]
+        let matrix = FaceRecognition.References(references)
+        for face in [[0, 1, 0], [0.8, 0.6, 0], [-1, 0, 0]] as [[Float]] {
+            let expected = references.map { FaceRecognition.similarity($0, face) }.max()!
+            #expect(abs(matrix.bestSimilarity(to: face) - expected) < 1e-6)
+        }
+        #expect(matrix.bestSimilarity(to: [0, 0, 0, 1]) == 0)  // the one of length 4
+        #expect(matrix.bestSimilarity(to: [1, 0]) == -1)
+        #expect(matrix.bestSimilarity(to: []) == -1)
+        #expect(FaceRecognition.References([]).bestSimilarity(to: [1, 0, 0]) == -1)
+        #expect(FaceRecognition.similarity([1, 2], [1]) == -1)
+    }
+
     @Test func embeddingsSurviveEncoding() {
         let values: [Float] = [0, -1.5, 0.25, .pi]
         #expect(Embedding.decode(Embedding.encode(values)) == values)

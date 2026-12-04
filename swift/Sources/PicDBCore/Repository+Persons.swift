@@ -160,6 +160,7 @@ extension Repository {
         async throws -> [PersonMatch] {
         let references = try await identifiedFaces(of: personID)
         let identified = Set(references.map(\.pictureID))
+        let matrix = FaceRecognition.References(references.map(\.embedding))
         let best = try await withPersonTables { try await read { db in
             var best: [Int: PersonMatch] = [:]
             let rows = try await db.query("""
@@ -171,10 +172,7 @@ extension Repository {
                 """, logger: logger)
             for try await (id, picture, data) in rows.decode((Int, Int, ByteBuffer).self) {
                 guard !identified.contains(picture) else { continue }
-                let embedding = Embedding.decode(data)
-                let similarity = references.map {
-                    FaceRecognition.similarity($0.embedding, embedding)
-                }.max() ?? -1
+                let similarity = matrix.bestSimilarity(to: Embedding.decode(data))
                 if similarity >= threshold, similarity > best[picture]?.similarity ?? -1 {
                     best[picture] = PersonMatch(pictureID: picture, faceID: id,
                                                 similarity: similarity)
@@ -509,10 +507,20 @@ enum Embedding {
 
     static func decode(_ buffer: ByteBuffer) -> [Float] {
         buffer.withUnsafeReadableBytes { bytes in
-            (0..<bytes.count / 4).map {
+            let count = bytes.count / 4
+            #if _endian(little)
+            // One copy instead of a conversion per value: fast in debug builds.
+            return [Float](unsafeUninitializedCapacity: count) { values, initialized in
+                UnsafeMutableRawBufferPointer(values)
+                    .copyMemory(from: UnsafeRawBufferPointer(rebasing: bytes[..<(count * 4)]))
+                initialized = count
+            }
+            #else
+            return (0..<count).map {
                 Float(bitPattern: UInt32(littleEndian: bytes.loadUnaligned(
                     fromByteOffset: $0 * 4, as: UInt32.self)))
             }
+            #endif
         }
     }
 }

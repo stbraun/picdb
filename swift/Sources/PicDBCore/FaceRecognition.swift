@@ -5,6 +5,7 @@
 // The model is installed by `make face-model`, not bundled, because its
 // license allows non-commercial research use only.
 
+import Accelerate
 import CoreGraphics
 import Foundation
 import Vision
@@ -102,12 +103,35 @@ public enum FaceRecognition {
     /// Cosine of two unit-length embeddings; -1 if they do not fit together.
     public static func similarity(_ a: [Float], _ b: [Float]) -> Float {
         guard a.count == b.count, !a.isEmpty else { return -1 }
-        return a.withUnsafeBufferPointer { a in
-            b.withUnsafeBufferPointer { b in
-                var sum: Float = 0
-                for index in a.indices { sum += a[index] * b[index] }
-                return sum
+        // Accelerate: also fast in debug builds, where a Swift loop is not.
+        var sum: Float = 0
+        vDSP_dotpr(a, 1, b, 1, &sum, vDSP_Length(a.count))
+        return sum
+    }
+
+    /// Embeddings to compare many faces with: the largest `similarity` to
+    /// any of them in one matrix-vector product.
+    struct References: Sendable {
+        /// Row-major matrix of the embeddings of one length, by length.
+        private var matrices: [Int: [Float]] = [:]
+
+        init(_ embeddings: [[Float]]) {
+            for embedding in embeddings where !embedding.isEmpty {
+                matrices[embedding.count, default: []].append(contentsOf: embedding)
             }
+        }
+
+        /// The largest similarity to a reference; -1 without a fitting one.
+        func bestSimilarity(to embedding: [Float]) -> Float {
+            let length = embedding.count
+            guard length > 0, let matrix = matrices[length] else { return -1 }
+            let rows = matrix.count / length
+            var products = [Float](repeating: 0, count: rows)
+            vDSP_mmul(matrix, 1, embedding, 1, &products, 1,
+                      vDSP_Length(rows), 1, vDSP_Length(length))
+            var best: Float = 0
+            vDSP_maxv(products, 1, &best, vDSP_Length(rows))
+            return best
         }
     }
 
