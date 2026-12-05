@@ -28,7 +28,8 @@ user-invocable: true
   - tree, filter and selection logic
   - `PicturesModelDatabaseTests`: view models against `pictest`
   - `EntryFormTests`: SwiftUI views in an `NSWindow`; text goes in through
-    the field editor's `insertText`, and saving is triggered with ⌘S via
+    the field editor's `insertText` (descriptions: the `NSTextView` of
+    `DescriptionEditor`, `type(_:intoEditor:)`), and saving is triggered with ⌘S via
     `performKeyEquivalent`
 
 ## Fixtures
