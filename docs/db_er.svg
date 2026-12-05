@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="860" viewBox="0 0 1000 860">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="930" viewBox="0 0 1000 930">
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L10,5 L0,10 z" fill="#222" />
@@ -107,6 +107,13 @@
     <text class="field" x="12" y="62">person (FK → persons.id)</text>
   </g>
 
+  <g transform="translate(350,830)">
+    <rect class="box" x="0" y="0" width="250" height="54" />
+    <text class="title" x="12" y="22">IGNORED_FACES</text>
+    <text class="field" x="12" y="44">face (PK, FK → faces.id)</text>
+  </g>
+  <path class="line" d="M360,690 C320,740 320,830 350,857" />
+
   <g transform="translate(670,700)">
     <rect class="box" x="0" y="0" width="220" height="72" />
     <text class="title" x="12" y="22">PERSON_ALIASES</text>
@@ -146,5 +153,5 @@
   <text class="field" x="410" y="136">parent</text>
 
   <!-- Footer note -->
-  <text class="field" x="20" y="845">Generated: ER diagram for PicDB — see scripts/setup_db.sql for canonical DDL</text>
+  <text class="field" x="20" y="910">Generated: ER diagram for PicDB — see scripts/setup_db.sql for canonical DDL</text>
 </svg>

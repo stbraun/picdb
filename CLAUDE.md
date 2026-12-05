@@ -68,6 +68,10 @@ Face recognition
   `PicturesModel.findPerson`. Local only: no network code.
 - Only the user identifies faces; matches are suggestions and not stored.
   Rejections (Not …) are stored per face and person (`face_rejections`).
+- Faces marked Not Relevant (`ignored_faces`, `setFaceIgnored`) have no
+  person, are never suggested and do not count as unnamed
+  (`PictureRecord.unnamedFaces`); naming the face clears the mark, a rescan
+  carries it over. Databases without the table must keep working.
 - Persons tab: `PersonsView.swift` (`PersonsModel`). Names and aliases are
   unique together regardless of case (`updatePerson`, `Person.isNamed`);
   databases without `person_aliases` must keep working.

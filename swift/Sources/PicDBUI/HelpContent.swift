@@ -80,7 +80,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "The list shows the pictures as a **table** or as **thumbnails**: switch with the buttons above the list or with **View › Pictures as Table** (⌥⌘1) and **Pictures as Thumbnails** (⌥⌘2). The slider next to the buttons sets the thumbnail size.",
                 "**Go to Picture List** (⌥⌘F) moves the keyboard focus to the list; without a selection it selects the first picture (the top-left thumbnail).",
                 "**Home** and **End** (or ⌥↑ and ⌥↓; fn← and fn→ on laptops) jump to the first and last picture; with ⇧ they extend the selection to there. **Page Down** and **Page Up** (or ⌃F and ⌃B; fn↓ and fn↑ on laptops) scroll one page; the selection moves along and keeps its place on screen.",
-                "In the table, a person icon in the first column marks pictures with identified persons. While the pictures of one person are listed, the icon is colored where this person is identified. An orange question mark on the icon means further faces in the picture are not named yet. Point at the icon to see the names; click the column header to bring these pictures to the top.",
+                "In the table, a person icon in the first column marks pictures with identified persons. While the pictures of one person are listed, the icon is colored where this person is identified. An orange question mark on the icon means further faces in the picture are not named yet; faces marked as not relevant do not count. Point at the icon to see the names; click the column header to bring these pictures to the top.",
                 "Click a column header to sort; the thumbnails use the same order. Select several pictures with ⌘-click or ⇧-click, or drag a frame around thumbnails. Selection, context menu, Quick Look and keys work the same in both views.",
                 "A thumbnail with a warning sign belongs to a missing file; a globe marks a web address.",
             ]),
@@ -108,6 +108,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "3. Enter the name. Names you used before are completed while you type (press ⌫ to reject the completion); the arrow in the field lists them all. The text above the field says whether the name is new. If the face looks like someone you named before, the name is filled in; check it.",
                 "4. **Save and Find Pictures** stores the person and lists the pictures showing them. **Save Name** only stores the person.",
                 "To correct a mistake, open the picture again and save another name, or choose **Remove Name**.",
+                "**Not Relevant** marks the face as a bystander, or as something that is no face at all. It is drawn dashed, loses its name, is never suggested for a person and does not count for the question mark on the person icon. **Relevant**, or saving a name, takes the mark back.",
             ]),
             HelpSection("Search by name", [
                 "**Pictures › Find Person by Name…** (⌥⌘P, also in the toolbar's **Find** menu) lists the persons you named before. Type part of a name or alias, choose the person and press **Find Pictures**. No picture needs to be selected.",
@@ -126,7 +127,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Privacy and setup", [
                 "Everything happens on this Mac. Names, face positions and face data (numbers describing a face) are stored in your database. If its server is another computer, they are sent there; nothing is sent anywhere else.",
-                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql`, `scripts/migrate_face_rejections.sql` and, for aliases, `scripts/migrate_person_aliases.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
+                "Two things are needed once: the tables for persons (`scripts/migrate_persons.sql`, `scripts/migrate_face_rejections.sql`, for aliases `scripts/migrate_person_aliases.sql` and, for faces that are not relevant, `scripts/migrate_ignored_faces.sql`) and the face recognition model (`make face-model`). The model is for non-commercial use only. The README describes both.",
             ]),
         ]
         case .files: [

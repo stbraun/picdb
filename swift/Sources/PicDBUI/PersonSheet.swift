@@ -70,7 +70,7 @@ final class PersonIdentification {
                 detector: detector ?? FaceRecognition.detectFaces(at:))
             if let reason = report.skipped[path] { throw PicDBError.faceRecognition(reason) }
             try await reload()
-            let open = faces.filter { $0.personID == nil }
+            let open = faces.filter { $0.personID == nil && !$0.isIgnored }
             if faces.count == 1 { mark(faces[0].id) } else if open.count == 1 { mark(open[0].id) }
         }
     }
@@ -83,12 +83,13 @@ final class PersonIdentification {
     }
 
     /// Mark a face and fill in its name, or the most similar person's
-    /// (never one rejected for this face).
+    /// (never one rejected for this face, none for a face that is not
+    /// relevant).
     func mark(_ id: Int) {
         markedID = id
         suggestion = nil
         name = ""
-        guard let face = marked else { return }
+        guard let face = marked, !face.isIgnored else { return }
         if let known = personName(of: face) {
             name = known
             return
@@ -127,6 +128,17 @@ final class PersonIdentification {
             markedID = face.id
             suggestion = nil
             name = ""
+        }
+    }
+
+    /// Mark the marked face as not relevant (it loses its name), or take
+    /// the mark back.
+    func setIgnored(_ ignored: Bool) async {
+        guard let face = marked else { return }
+        await perform {
+            try await repository.setFaceIgnored(face.id, ignored)
+            try await reload()
+            mark(face.id)
         }
     }
 
@@ -171,6 +183,14 @@ struct PersonSheet: View {
                     Button("Remove Name") { Task { await model.removeName() } }
                         .disabled(model.isBusy)
                 }
+                if let face = model.marked {
+                    Button(face.isIgnored ? "Relevant" : "Not Relevant") {
+                        Task { await model.setIgnored(!face.isIgnored) }
+                    }
+                    .help(face.isIgnored ? "Count this face again"
+                          : "Ignore this face: a bystander, or no face at all")
+                    .disabled(model.isBusy)
+                }
                 Spacer()
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save Name") { Task { _ = await model.save() } }
@@ -196,6 +216,9 @@ struct PersonSheet: View {
         if model.isBusy { return "Looking for faces…" }
         if model.faces.isEmpty { return "No face found in this picture." }
         guard let face = model.marked else { return "Click the face of the person." }
+        if face.isIgnored, model.name.isEmpty {
+            return "This face is marked as not relevant. Save a name to count it again."
+        }
         if model.isNewPerson { return "This name is new: the person will be added." }
         if let alias = model.aliasHint { return alias }
         if let name = model.personName(of: face), model.enteredPerson?.id == face.personID {
@@ -217,7 +240,7 @@ struct PersonSheet: View {
                 .overlay {
                     GeometryReader { geometry in
                         ForEach(model.faces) { face in
-                            FaceBox(name: model.personName(of: face),
+                            FaceBox(name: model.personName(of: face), isIgnored: face.isIgnored,
                                     isMarked: face.id == model.markedID) { model.mark(face.id) }
                                 .frame(width: face.box.width * geometry.size.width,
                                        height: face.box.height * geometry.size.height)
@@ -237,13 +260,18 @@ struct PersonSheet: View {
 
 private struct FaceBox: View {
     let name: String?
+    /// Marked as not relevant: drawn dashed and dimmed.
+    let isIgnored: Bool
     let isMarked: Bool
     let mark: () -> Void
 
     var body: some View {
         Button(action: mark) {
             Rectangle()
-                .strokeBorder(isMarked ? Color.yellow : Color.white, lineWidth: isMarked ? 3 : 2)
+                .strokeBorder(isMarked ? Color.yellow : Color.white,
+                              style: StrokeStyle(lineWidth: isMarked ? 3 : 2,
+                                                 dash: isIgnored ? [5, 4] : []))
+                .opacity(isIgnored && !isMarked ? 0.5 : 1)
                 .shadow(color: .black, radius: 1)
                 .contentShape(Rectangle())
                 .overlay(alignment: .bottom) {
@@ -258,7 +286,7 @@ private struct FaceBox: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Face: \(name ?? "not named")")
+        .accessibilityLabel("Face: \(isIgnored ? "not relevant" : name ?? "not named")")
         .accessibilityAddTraits(isMarked ? .isSelected : [])
     }
 }

@@ -24,7 +24,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **List** as a table with sortable columns (identifier, path,
     description; an icon in the first column marks identified persons,
     colored for the listed person, with an orange question mark when other faces
-    are not named yet) or
+    are not named yet; faces marked as not relevant do not count) or
     as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both share order, selection, context menu and keys. Double-click opens a
     picture; Home/End (⌥↑/⌥↓) jump to the first or last picture, Page
     Down/Up (⌃F/⌃B) scroll one page, moving the selection along.
@@ -38,8 +38,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     type), stores the person, and lists
     pictures showing the same person. Suggestions are stored only after
     **Confirm as …** in the context menu; **Not …** rejects
-    them, so they are not suggested again. Faces are recognized on this
-    Mac only.
+    them, so they are not suggested again. **Not Relevant** marks a face
+    as a bystander or no face at all: it is neither suggested nor counted
+    as not named. Faces are recognized on this Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
   - **Editor**, for one picture: identifier, path, description, the
@@ -108,6 +109,7 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_persons.sql
    psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_face_rejections.sql
    psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_person_aliases.sql
+   psql -U sb -d <database> -p 5432 -v ON_ERROR_STOP=1 -f scripts/migrate_ignored_faces.sql
    ```
 
    For face recognition, also install its model once with
@@ -306,6 +308,9 @@ erDiagram
          INTEGER face FK
          INTEGER person FK
       }
+      IGNORED_FACES {
+         INTEGER face PK
+      }
       PICTURE2TAG {
          INTEGER picture FK
          INTEGER tag FK
@@ -330,6 +335,7 @@ erDiagram
       FACE_SCANS ||--o{ FACES : found
       FACES ||--o{ FACE_REJECTIONS : rejected
       PERSONS ||--o{ FACE_REJECTIONS : rejected
+      FACES ||--o| IGNORED_FACES : ignored
       PERSONS ||--o{ PERSON_ALIASES : has
       PERSONS ||--o{ FACES : identified_as
       TAGS ||--o{ TAGS : parent_child

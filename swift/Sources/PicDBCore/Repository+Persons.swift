@@ -8,8 +8,8 @@ import PostgresNIO
 extension PicDBError {
     static let personTablesMissing = PicDBError.faceRecognition(
         "This database lacks tables for face recognition. Run scripts/migrate_persons.sql, "
-        + "scripts/migrate_face_rejections.sql and scripts/migrate_person_aliases.sql on it "
-        + "(see README).")
+        + "scripts/migrate_face_rejections.sql, scripts/migrate_person_aliases.sql and "
+        + "scripts/migrate_ignored_faces.sql on it (see README).")
 }
 
 extension Repository {
@@ -51,24 +51,27 @@ extension Repository {
     }
 
     /// Fill in the identified persons and the number of faces nobody named
-    /// yet. Like `persons(inPicture:)`, this does nothing in a database
-    /// without the person tables.
+    /// yet, apart from those marked as not relevant. Like
+    /// `persons(inPicture:)`, this does nothing in a database without the
+    /// person tables.
     func withPersonNames(_ pictures: [PictureRecord]) async throws -> [PictureRecord] {
         guard !pictures.isEmpty else { return pictures }
         let ids = pictures.map(\.id)
         do {
             let (named, unnamed) = try await read { db in
+                let ignored = try await ignoredFaceIDs(on: db, inPictures: ids)
                 let rows = try await db.query("""
-                    SELECT f.picture, p.id, p.identifier
+                    SELECT f.id, f.picture, p.id, p.identifier
                     FROM faces f LEFT JOIN persons p ON p.id = f.person
                     WHERE f.picture = ANY(\(ids))
                     """, logger: logger)
                 var named: [Int: [Int: String]] = [:]
                 var unnamed: [Int: Int] = [:]
-                for try await (picture, person, name) in rows.decode((Int, Int?, String?).self) {
+                for try await (face, picture, person, name)
+                    in rows.decode((Int, Int, Int?, String?).self) {
                     if let person, let name {
                         named[picture, default: [:]][person] = name
-                    } else {
+                    } else if !ignored.contains(face) {
                         unnamed[picture, default: 0] += 1
                     }
                 }
@@ -111,10 +114,15 @@ extension Repository {
     public func faces(forPicture pictureID: Int) async throws -> [FaceRecord] {
         try await withPersonTables {
             try await read { db in
-                try await db.query("""
+                let ignored = try await ignoredFaceIDs(on: db, inPictures: [pictureID])
+                return try await db.query("""
                     SELECT id, picture, person, x, y, width, height, embedding FROM faces
                     WHERE picture = \(pictureID) ORDER BY width * height DESC, id
-                    """, logger: logger).faces()
+                    """, logger: logger).faces().map { face in
+                        var face = face
+                        face.isIgnored = ignored.contains(face.id)
+                        return face
+                    }
             }
         }
     }
@@ -154,7 +162,8 @@ extension Repository {
 
     /// Pictures of a person: identified ones first (by path), then
     /// suggestions, the most similar first. Faces identified as somebody
-    /// else, or rejected for this person, are never suggested.
+    /// else, rejected for this person or marked as not relevant are never
+    /// suggested.
     public func matches(forPerson personID: Int,
                         threshold: Float = FaceRecognition.matchThreshold)
         async throws -> [PersonMatch] {
@@ -163,6 +172,7 @@ extension Repository {
         let matrix = FaceRecognition.References(references.map(\.embedding))
         let best = try await withPersonTables { try await read { db in
             var best: [Int: PersonMatch] = [:]
+            let ignored = try await ignoredFaceIDs(on: db)
             let rows = try await db.query("""
                 SELECT f.id, f.picture, f.embedding
                 FROM faces f JOIN face_scans s ON s.picture = f.picture
@@ -171,7 +181,7 @@ extension Repository {
                                   WHERE r.face = f.id AND r.person = \(personID))
                 """, logger: logger)
             for try await (id, picture, data) in rows.decode((Int, Int, ByteBuffer).self) {
-                guard !identified.contains(picture) else { continue }
+                guard !identified.contains(picture), !ignored.contains(id) else { continue }
                 let similarity = matrix.bestSimilarity(to: Embedding.decode(data))
                 if similarity >= threshold, similarity > best[picture]?.similarity ?? -1 {
                     best[picture] = PersonMatch(pictureID: picture, faceID: id,
@@ -237,8 +247,8 @@ extension Repository {
         }
     }
 
-    /// Replace the faces of a picture, keeping identifications and
-    /// rejections where the face is still there. Does nothing if this scan is stored already, so
+    /// Replace the faces of a picture, keeping identifications, rejections
+    /// and not-relevant marks where the face is still there. Does nothing if this scan is stored already, so
     /// face ids stay valid when two scans meet.
     func saveFaces(_ faces: [DetectedFace], ofPicture pictureID: Int, stamp: String)
         async throws {
@@ -256,6 +266,7 @@ extension Repository {
                 SELECT id, picture, person, x, y, width, height, embedding FROM faces
                 WHERE picture = \(pictureID)
                 """, logger: logger).faces()
+            let keepsIgnored = try await hasIgnoredFaces(on: db)
             let origins = FaceRecognition.carryOver(old.map {
                 DetectedFace(box: $0.box, embedding: $0.embedding)
             }, to: faces)
@@ -274,6 +285,12 @@ extension Repository {
                         INSERT INTO face_rejections (face, person)
                         SELECT \(id)::int, person FROM face_rejections WHERE face = \(earlier.id)
                         """, logger: logger)
+                    if keepsIgnored {
+                        _ = try await db.query("""
+                            INSERT INTO ignored_faces (face)
+                            SELECT \(id)::int FROM ignored_faces WHERE face = \(earlier.id)
+                            """, logger: logger)
+                    }
                 }
             }
             let oldIDs = old.map(\.id)
@@ -284,7 +301,7 @@ extension Repository {
     // MARK: Identification
 
     /// Identify a face: the person with this name or alias, created if
-    /// necessary.
+    /// necessary. A face marked as not relevant becomes relevant.
     @discardableResult
     public func identifyFace(_ faceID: Int, as name: String) async throws -> Person {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -313,6 +330,7 @@ extension Repository {
                 _ = try await db.query("""
                     DELETE FROM face_rejections WHERE face = \(faceID) AND person = \(person.id)
                     """, logger: logger)
+                try await unignore([faceID], on: db)
                 return person
             }
         }
@@ -332,6 +350,10 @@ extension Repository {
                     WHERE f.id = r.face AND f.id = ANY(\(faceIDs))
                       AND f.person = \(personID) AND r.person = \(personID)
                     """, logger: logger)
+                let named = try await db.query("""
+                    SELECT id FROM faces WHERE id = ANY(\(faceIDs)) AND person = \(personID)
+                    """, logger: logger).collect(Int.self)
+                try await unignore(named, on: db)
             }
         }
     }
@@ -357,6 +379,62 @@ extension Repository {
                     """, logger: logger)
             }
         }
+    }
+
+    /// Mark a face as not relevant (a bystander, or no face at all), or
+    /// take the mark back. A face marked as not relevant loses its name.
+    public func setFaceIgnored(_ faceID: Int, _ ignored: Bool) async throws {
+        try await withPersonTables {
+            try await transaction { db in
+                guard try await hasIgnoredFaces(on: db) else {
+                    throw PicDBError.personTablesMissing
+                }
+                guard ignored else {
+                    try await unignore([faceID], on: db)
+                    return
+                }
+                let updated = try await db.query("""
+                    UPDATE faces SET person = NULL WHERE id = \(faceID) RETURNING id
+                    """, logger: logger).collect(Int.self)
+                guard !updated.isEmpty else {
+                    throw PicDBError.unknownEntity("The picture has changed. Open it again.")
+                }
+                _ = try await db.query("""
+                    INSERT INTO ignored_faces (face) VALUES (\(faceID)) ON CONFLICT DO NOTHING
+                    """, logger: logger)
+            }
+        }
+    }
+
+    /// Whether the database has the table of faces marked as not relevant
+    /// (later migration). Asked first, because a failed query would end the
+    /// transaction.
+    func hasIgnoredFaces(on db: PostgresConnection) async throws -> Bool {
+        try await db.query("SELECT to_regclass('ignored_faces') IS NOT NULL", logger: logger)
+            .collect(Bool.self).first ?? false
+    }
+
+    /// Faces marked as not relevant, of the given pictures or all; none
+    /// without the table.
+    func ignoredFaceIDs(on db: PostgresConnection, inPictures pictureIDs: [Int]? = nil)
+        async throws -> Set<Int> {
+        guard try await hasIgnoredFaces(on: db) else { return [] }
+        let query: PostgresQuery = if let pictureIDs {
+            """
+            SELECT i.face FROM ignored_faces i JOIN faces f ON f.id = i.face
+            WHERE f.picture = ANY(\(pictureIDs))
+            """
+        } else {
+            "SELECT face FROM ignored_faces"
+        }
+        return Set(try await db.query(query, logger: logger).collect(Int.self))
+    }
+
+    /// Take back the not-relevant mark of faces; nothing without the table.
+    private func unignore(_ faceIDs: [Int], on db: PostgresConnection) async throws {
+        guard !faceIDs.isEmpty, try await hasIgnoredFaces(on: db) else { return }
+        _ = try await db.query("DELETE FROM ignored_faces WHERE face = ANY(\(faceIDs))",
+                               logger: logger)
     }
 
     /// Take back the identification of a face. The person stays.

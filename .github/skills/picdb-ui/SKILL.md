@@ -35,13 +35,14 @@ user-invocable: true
     paging and Home/End
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
-  - persons: `PersonSheet` (mark and name a face; `PersonNameField` is a
+  - persons: `PersonSheet` (mark and name a face, or mark it Not Relevant:
+    dashed box, `PersonIdentification.setIgnored`; `PersonNameField` is a
     combo box completing known names, also in the group filter), `PersonByNameSheet`, and
     `PicturesModel.findPerson`/`confirmPerson`/`rejectPerson` for the
     listing `.person`; names are loaded with the pictures (`personNames`,
     icon column of the table: `PersonMark`, accent color for the listed
     person via `highlightedPersonID`, orange question-mark badge for
-    unnamed faces)
+    unnamed faces, not counting faces marked as not relevant)
   - flags: `Flags.swift` (`FlagStars`, `FlaggedTags`, `FlagPicker`); the
     flags column of the table (hidden without flags, one slot per flag),
     a star badge on thumbnails (only the set stars), stars in the tag and

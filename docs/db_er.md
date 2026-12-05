@@ -3,8 +3,8 @@ Database ER Diagram — PicDB
 This document describes the PicDB database model and provides a Mermaid ER diagram plus example SQL queries and inserts.
 
 Background
-- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `person_aliases` (face recognition), `picture_content` (filter by content), `tag_flags` (up to five flagged tags with a color), and the association tables `picture2tag`, `picture2group`, `group2tag`.
-- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. `picture_content` is deleted with its picture, too. Older databases get these tables from `scripts/migrate_persons.sql`, then `scripts/migrate_face_rejections.sql` and `scripts/migrate_person_aliases.sql`; `picture_content` from `scripts/migrate_picture_content.sql`. `tag_flags` is deleted with its tag; older databases get it from `scripts/migrate_tag_flags.sql` (the app limits it to five rows).
+- The schema is defined in `scripts/setup_db.sql` and includes tables: `pictures`, `tags`, `groups`, `persons`, `face_scans`, `faces`, `face_rejections`, `ignored_faces`, `person_aliases` (face recognition), `picture_content` (filter by content), `tag_flags` (up to five flagged tags with a color), and the association tables `picture2tag`, `picture2group`, `group2tag`.
+- `faces` and `face_scans` are deleted with their picture. Deleting a person keeps the faces but removes the name. `picture_content` is deleted with its picture, too. Older databases get these tables from `scripts/migrate_persons.sql`, then `scripts/migrate_face_rejections.sql`, `scripts/migrate_person_aliases.sql` and `scripts/migrate_ignored_faces.sql` (faces marked as not relevant, deleted with their face); `picture_content` from `scripts/migrate_picture_content.sql`. `tag_flags` is deleted with its tag; older databases get it from `scripts/migrate_tag_flags.sql` (the app limits it to five rows).
 - All association tables reference their entities with `ON DELETE CASCADE` foreign keys. Databases created before `picture2tag` and `picture2group` had them can be upgraded with `scripts/migrate_join_table_fks.sql`, which first removes orphaned assignment rows.
 
 ER diagram (Mermaid)
@@ -68,6 +68,9 @@ erDiagram
       INTEGER face FK
       INTEGER person FK
     }
+    IGNORED_FACES {
+      INTEGER face PK
+    }
     PICTURE2TAG {
       INTEGER picture FK
       INTEGER tag FK
@@ -92,6 +95,7 @@ erDiagram
     FACE_SCANS ||--o{ FACES : found
     FACES ||--o{ FACE_REJECTIONS : rejected
     PERSONS ||--o{ FACE_REJECTIONS : rejected
+    FACES ||--o| IGNORED_FACES : ignored
     PERSONS ||--o{ PERSON_ALIASES : has
     PERSONS ||--o{ FACES : identified_as
     TAGS ||--o| TAG_FLAGS : flagged

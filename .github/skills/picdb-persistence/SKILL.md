@@ -41,21 +41,25 @@ user-invocable: true
 - No N+1: hydrate tags and person names with `withTags`; use `pictures(ids:)` and
   `groupIDs(forPictures:)` for batches.
 - Faces (`Repository+Persons`): `saveFaces` replaces a picture's faces and
-  carries names and rejections over; embeddings are little-endian floats in
-  `bytea`. Naming a face deletes its rejection for that person. Change
+  carries names, rejections and not-relevant marks over; embeddings are
+  little-endian floats in `bytea`. Naming a face deletes its rejection for
+  that person and its not-relevant mark. `setFaceIgnored` marks a face as
+  not relevant (`ignored_faces`) and removes its name; such faces are not
+  suggested by `matches` and not counted in `unnamedFaces`. Change
   `FaceRecognition.modelID` when detection or the model changes.
 - Databases without the person tables must keep working: reads for lists
   and the editor return no names, the others explain the missing tables
   (`withPersonTables`).
 - A failed query ends a transaction: ask `hasAliases(on:)` before using
-  `person_aliases`, which older databases lack.
+  `person_aliases` and `hasIgnoredFaces(on:)` before `ignored_faces`,
+  which older databases lack.
 - Flags (`Repository+Flags`): at most `TagFlag.limit` (5) rows in
   `tag_flags`; `setFlag` locks the table, counts and refuses a sixth
   (`PicDBError.flags`). Without the table, reads return no flags.
   Picture flags come from the loaded tags (ancestors included); groups use
   `flaggedTagsOfGroups()`.
 - Picture loads also fill `personIDs` and `unnamedFaces` (faces without a
-  person) next to `personNames`, in the same query.
+  person, apart from those marked as not relevant) next to `personNames`.
 - `FaceRecognition.similarity` and `References` (matching) use Accelerate;
   keep comparisons there, a Swift loop is very slow in debug builds.
 - `allPicturePaths()` stays path-only (import discovery).

@@ -52,8 +52,8 @@ PostgreSQL database. The former Python app is gone; the git tag
   `scripts/migrate_*.sql`.
 - Face recognition is local only (Vision plus an InsightFace model installed
   by `make face-model`; never bundle the model, its license is
-  non-commercial). Only the user identifies or rejects faces; matches are
-  not stored.
+  non-commercial). Only the user identifies or rejects faces, or marks
+  them as not relevant (`ignored_faces`); matches are not stored.
 - The filter by content (`ContentSearch`) is local only, too; its models are
   installed by `make content-models`.
 - Flags: up to five tags with a color per database (`tag_flags`,

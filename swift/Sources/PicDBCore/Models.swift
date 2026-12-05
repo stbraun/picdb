@@ -59,7 +59,8 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
     public var personNames: [String] = []
     /// Ids of the persons identified in the picture, as loaded (sorted).
     public var personIDs: [Int] = []
-    /// Faces found in the picture that nobody named yet, as loaded.
+    /// Faces found in the picture that nobody named yet, as loaded; faces
+    /// marked as not relevant do not count.
     public var unnamedFaces = 0
 
     public init(id: Int, identifier: String, path: String, description: String? = nil,
@@ -150,6 +151,9 @@ public struct FaceRecord: Identifiable, Equatable, Sendable {
     public var box: CGRect
     /// Unit length.
     public var embedding: [Float]
+    /// The user marked the face as not relevant (a bystander, or no face
+    /// at all). Such a face has no person.
+    public var isIgnored = false
 }
 
 /// A picture showing a person.

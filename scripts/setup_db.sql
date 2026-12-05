@@ -294,6 +294,22 @@ CREATE INDEX IF NOT EXISTS face_rejections_person_idx
 ON public.face_rejections (person);
 
 
+-- Table: public.ignored_faces
+-- The user said that the face is not relevant. Such faces have no person,
+-- are not suggested for persons and do not count as faces not named yet.
+
+CREATE TABLE IF NOT EXISTS public.ignored_faces
+(
+  face integer NOT NULL,
+  CONSTRAINT ignored_faces_primary_key PRIMARY KEY (face),
+  CONSTRAINT ignored_faces_face_fk FOREIGN KEY (face)
+  REFERENCES public.faces (id) MATCH SIMPLE
+  ON UPDATE RESTRICT ON DELETE CASCADE
+);
+ALTER TABLE public.ignored_faces
+OWNER TO sb;
+
+
 -- Table: public.person_aliases
 -- Other names of a person. Names and aliases are unique together,
 -- regardless of case (checked by the app).

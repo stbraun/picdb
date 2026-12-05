@@ -189,6 +189,58 @@ import PicDBTestSupport
         }
     }
 
+    @Test func ignoredFacesAreNeitherCountedNorSuggested() async throws {
+        try await with { [self] repo in
+            let a = try await picture(repo, "1,0,0,0,0")
+            let b = try await picture(repo, "0.96,0.28,0,0,0;0,0,1,0,0")
+            _ = try await scan(repo, [a, b])
+            let anna = try await repo.identifyFace(
+                try await repo.faces(forPicture: a.id)[0].id, as: db.name("Person"))
+            func suggested() async throws -> [Int] {
+                try await repo.matches(forPerson: anna.id).filter { $0.similarity != nil }
+                    .map(\.pictureID)
+            }
+            func unnamed() async throws -> Int {
+                try await repo.pictures(ids: [b.id])[0].unnamedFaces
+            }
+            let faces = try await repo.faces(forPicture: b.id)
+            #expect(faces.map(\.isIgnored) == [false, false])
+            #expect(try await suggested() == [b.id])
+            #expect(try await unnamed() == 2)
+
+            // A bystander: not counted.
+            try await repo.setFaceIgnored(faces[1].id, true)
+            #expect(try await unnamed() == 1)
+            #expect(try await suggested() == [b.id])
+
+            // A named face marked as not relevant loses its name; it is not suggested.
+            _ = try await repo.identifyFace(faces[0].id, as: anna.identifier)
+            try await repo.setFaceIgnored(faces[0].id, true)
+            let ignored = try await repo.faces(forPicture: b.id)
+            #expect(ignored.map(\.isIgnored) == [true, true])
+            #expect(ignored.map(\.personID) == [nil, nil])
+            #expect(try await repo.pictures(ids: [b.id])[0].personNames.isEmpty)
+            #expect(try await unnamed() == 0)
+            #expect(try await suggested().isEmpty)
+
+            // A changed file keeps the mark, also with a new face id.
+            try Data("0.96,0.28,0,0,0;0,0,1,0,0;0,0,0,0,1".utf8)
+                .write(to: URL(fileURLWithPath: b.path))
+            #expect(try await scan(repo, [b]).scanned == 1)
+            let rescanned = try await repo.faces(forPicture: b.id)
+            #expect(rescanned.map(\.isIgnored) == [true, true, false])
+            #expect(rescanned[0].id != faces[0].id)
+            #expect(try await unnamed() == 1)
+
+            // Naming a face, or taking the mark back, counts it again.
+            _ = try await repo.identifyFace(rescanned[0].id, as: anna.identifier)
+            try await repo.setFaceIgnored(rescanned[1].id, false)
+            #expect(try await repo.faces(forPicture: b.id).map(\.isIgnored)
+                    == [false, false, false])
+            #expect(try await unnamed() == 2)
+        }
+    }
+
     @Test func personDetailsAndAliases() async throws {
         try await with { [self] repo in
             let a = try await picture(repo, "1,0,0,0,0,0,0,0;0,1,0,0,0,0,0,0")
