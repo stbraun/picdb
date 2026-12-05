@@ -293,8 +293,7 @@ struct PictureEditor: View {
             }
             TextField("Identifier", text: draftBinding(\.identifier))
             TextField("Path", text: draftBinding(\.path))
-            TextField("Description", text: draftBinding(\.description), axis: .vertical)
-                .lineLimit(1...4)
+            DescriptionEditor(text: draftBinding(\.description))
             if !model.persons.isEmpty {
                 LabeledContent("Persons") {
                     Text(model.persons.map(\.identifier).joined(separator: ", "))

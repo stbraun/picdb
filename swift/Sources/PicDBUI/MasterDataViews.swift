@@ -315,8 +315,7 @@ struct EntryForm<Entry: HierarchyEntry>: View {
                 }
                 LabeledContent("Parent", value: parent?.identifier ?? "— (top level)")
                 TextField("Identifier", text: $identifier)
-                // Single line, like the Python editor's entry field.
-                TextField("Description", text: $description)
+                DescriptionEditor(text: $description)
             }
             .formStyle(.grouped)
             .scrollDisabled(true)

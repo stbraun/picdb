@@ -190,8 +190,7 @@ struct PersonForm: View {
             Form {
                 LabeledContent("ID") { Text(String(person.id)).textSelection(.enabled) }
                 TextField("Name", text: $name)
-                TextField("Description", text: $description, axis: .vertical)
-                    .lineLimit(1...4)
+                DescriptionEditor(text: $description)
                 LabeledContent("Aliases") {
                     TextEditor(text: $aliases)
                         .font(.body)

@@ -35,6 +35,8 @@ user-invocable: true
     paging and Home/End
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
+  - descriptions (pictures, tags, groups, persons): `DescriptionEditor`,
+    multi-line; the picture table shows them on one line
   - persons: `PersonSheet` (mark and name a face, or mark it Not Relevant:
     dashed box, `PersonIdentification.setIgnored`; `PersonNameField` is a
     combo box completing known names, also in the group filter), `PersonByNameSheet`, and

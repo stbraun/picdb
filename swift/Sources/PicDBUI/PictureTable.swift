@@ -133,10 +133,12 @@ public struct PictureTable: NSViewRepresentable {
                     let field = NSTextField(labelWithString: "")
                     field.identifier = tableColumn.identifier
                     field.lineBreakMode = column.id == "path" ? .byTruncatingHead : .byTruncatingTail
+                    field.usesSingleLineMode = true
                     return field
                 }()
             let value = column.value(rows[row], flags)
-            cell.stringValue = value
+            // Multi-line descriptions in one row; the tooltip keeps the lines.
+            cell.stringValue = value.split(whereSeparator: \.isNewline).joined(separator: " ")
             cell.toolTip = value
             return cell
         }

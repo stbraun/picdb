@@ -87,7 +87,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         ]
         case .editingPictures: [
             HelpSection("One picture", [
-                "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The preview below shows images and videos (MPEG files cannot be previewed).",
+                "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The description can have several lines: Return starts a new one, ⌘S saves. The preview below shows images and videos (MPEG files cannot be previewed).",
                 "**Persons** lists the people identified in the picture, if there are any; point at them to see aliases and descriptions. Use **Find Person…** (⇧⌘P) to change them.",
             ]),
             HelpSection("Several pictures", [
@@ -156,7 +156,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .tagsAndGroups: [
             HelpSection("Creating and editing", [
                 "**New** (⌘N) creates a top-level entry, **New Below Selection** (⇧⌘N) a child of the selected one. Identifiers must be unique among siblings only: *2024* can exist below several parents.",
-                "Select an entry to edit its identifier and description. The details show its full path, how many pictures have it, and sample pictures, as a table or as thumbnails (switch with the buttons above them; the Tags and Groups tabs share the choice, independent of the Pictures tab). They have the same context menu and keys as the picture list.",
+                "Select an entry to edit its identifier and description (several lines; Return starts a new one). The details show its full path, how many pictures have it, and sample pictures, as a table or as thumbnails (switch with the buttons above them; the Tags and Groups tabs share the choice, independent of the Pictures tab). They have the same context menu and keys as the picture list.",
                 "For a group, you can also assign tags; they are saved at once.",
             ]),
             HelpSection("Flags", [

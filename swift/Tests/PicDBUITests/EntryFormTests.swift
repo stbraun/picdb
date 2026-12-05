@@ -60,6 +60,24 @@ import PicDBTestSupport
         await settle()
     }
 
+    /// Editable multi-line editors (descriptions, aliases), in window order;
+    /// not the field editor of a text field being edited.
+    private func textViews(_ window: NSWindow) -> [NSTextView] {
+        views(NSTextView.self, in: window.contentView!).filter { $0.isEditable && !$0.isFieldEditor }
+    }
+
+    /// Replace the text of the n-th multi-line editor like typing does.
+    private func type(_ text: String, intoEditor index: Int, of window: NSWindow) async throws {
+        let editors = textViews(window)
+        let editor = try #require(editors.indices.contains(index) ? editors[index] : nil,
+                                  "text views: \(editors.count)")
+        window.makeFirstResponder(editor)
+        await settle(0.1)
+        editor.selectAll(nil)
+        editor.insertText(text, replacementRange: editor.selectedRange())
+        await settle()
+    }
+
     /// Send ⌘S (the Save button's keyboard shortcut); true if handled.
     private func sendSaveShortcut(to window: NSWindow) -> Bool {
         guard let event = NSEvent.keyEvent(
@@ -90,11 +108,11 @@ import PicDBTestSupport
         let window = await host(form)
         defer { window.close() }
 
-        try await type("new description", intoField: 1, of: window)
+        try await type("new\ndescription", intoEditor: 0, of: window)
         try await pressSave(in: window)
         try await waitFor { try await self.app.repository.tag(id: tag.id)?.description != "old" }
 
-        #expect(try await app.repository.tag(id: tag.id)?.description == "new description")
+        #expect(try await app.repository.tag(id: tag.id)?.description == "new\ndescription")
     }
 
     @Test func groupIdentifierAndDescriptionAreSaved() async throws {
@@ -109,7 +127,7 @@ import PicDBTestSupport
 
         let renamed = db.name("G")
         try await type(renamed, intoField: 0, of: window)
-        try await type("new description", intoField: 1, of: window)
+        try await type("new description", intoEditor: 0, of: window)
         try await pressSave(in: window)
         try await waitFor { try await self.app.repository.group(id: group.id)?.identifier == renamed }
 
@@ -128,13 +146,13 @@ import PicDBTestSupport
             return box.fail ? nil : edited.normalized
         })
         defer { window.close() }
-        try await type("text", intoField: 1, of: window)
+        try await type("text", intoEditor: 0, of: window)
         try await pressSave(in: window)
         try await waitFor { box.saved != nil }
         #expect(box.saved == Person(id: 1, identifier: "Anna", description: "text",
                                     aliases: ["Anni"]))
         await settle(0.3)
-        #expect(editableFields(window)[1].stringValue == "text")  // kept after an error
+        #expect(textViews(window)[0].string == "text")  // kept after an error
         box.fail = false
         box.saved = nil
         try await pressSave(in: window)
@@ -153,10 +171,10 @@ import PicDBTestSupport
 
         let fields = editableFields(window)
         print("browser fields:", fields.map { "\($0.placeholderString ?? "-")=\($0.stringValue)" })
-        // Search field, identifier, description.
-        try #require(fields.count == 3)
-        #expect(fields[2].stringValue == "old")
-        try await type("new description", intoField: 2, of: window)
+        // Search field and identifier; the description is a text view.
+        try #require(fields.count == 2)
+        #expect(textViews(window).first?.string == "old")
+        try await type("new description", intoEditor: 0, of: window)
         try await pressSave(in: window)
         try await waitFor { try await self.app.repository.tag(id: tag.id)?.description != "old" }
 
@@ -166,9 +184,7 @@ import PicDBTestSupport
         // The form must keep showing the saved text (reported: it was lost
         // and Save stayed enabled).
         await settle(0.5)
-        let after = editableFields(window)
-        print("after save:", after.map { "\($0.placeholderString ?? "-")=\($0.stringValue)" })
-        #expect(after.last?.stringValue == "new description")
+        #expect(textViews(window).first?.string == "new description")
         // Save must be disabled again: the form compares against the
         // reloaded entry. A disabled button does not take ⌘S. (With id-only
         // model equality the form kept the old entry and Save stayed blue.)

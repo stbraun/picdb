@@ -44,7 +44,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
   - **Editor**, for one picture: identifier, path, description, the
-    names of identified persons, and tag/group checkboxes.
+    names of identified persons, and tag/group checkboxes. Descriptions
+    of pictures, tags, groups and persons can have several lines.
   - **Editor**, for several pictures: only the checkboxes, for mass
     assignment. An entry that only some of the pictures have shows a dash.
   - Assigning an entry also assigns its ancestors; removing it also removes
