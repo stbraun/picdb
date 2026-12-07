@@ -33,10 +33,12 @@ struct FilterPane: View {
 
             HierarchyChooser(title: "Tags", tree: app.tagTree,
                              choices: model.tagChoices,
-                             cycle: model.cycleChoice(forTag:))
+                             cycle: model.cycleChoice(forTag:),
+                             counts: app.tagPictureCounts)
             HierarchyChooser(title: "Groups", tree: app.groupTree,
                              choices: model.groupChoices,
-                             cycle: model.cycleChoice(forGroup:))
+                             cycle: model.cycleChoice(forGroup:),
+                             counts: app.groupPictureCounts)
         }
         .padding(10)
     }
@@ -48,6 +50,8 @@ struct HierarchyChooser<Entry: HierarchyEntry>: View {
     let tree: [TreeNode<Entry>]
     let choices: [Int: FilterChoice]
     let cycle: (Int) -> Void
+    /// Pictures per entry, shown at the end of each row.
+    let counts: [Int: Int]
     @State private var query = ""
     @State private var folding = OutlineFolding()
 
@@ -62,7 +66,8 @@ struct HierarchyChooser<Entry: HierarchyEntry>: View {
             TextField("Search \(title.lowercased())", text: $query)
                 .textFieldStyle(.roundedBorder)
             HierarchyOutline(tree: visibleTree, folding: $folding, reduced: isSearching) { node in
-                ChoiceRow(name: node.entry.identifier, choice: choices[node.id]) {
+                ChoiceRow(name: node.entry.identifier, choice: choices[node.id],
+                          count: counts[node.id] ?? 0) {
                     cycle(node.id)
                 }
                 .help(node.entry.description ?? "")
@@ -97,6 +102,7 @@ struct HierarchyChooser<Entry: HierarchyEntry>: View {
 struct ChoiceRow: View {
     let name: String
     let choice: FilterChoice?
+    let count: Int
     let cycle: () -> Void
 
     var body: some View {
@@ -109,7 +115,9 @@ struct ChoiceRow: View {
             .buttonStyle(.borderless)
             .help("Click to cycle: not used → required → excluded")
             .accessibilityLabel(accessibility)
-            Text(name).strikethrough(choice == .exclude)
+            Text(name).strikethrough(choice == .exclude).lineLimit(1)
+            Spacer(minLength: 8)
+            PictureCountLabel(count: count)
         }
     }
 

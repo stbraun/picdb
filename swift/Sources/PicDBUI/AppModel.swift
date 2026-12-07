@@ -19,6 +19,10 @@ public final class AppModel {
     public private(set) var groupTree: [TreeNode<PictureGroup>] = []
     public private(set) var tagParents: Hierarchy.ParentMap = [:]
     public private(set) var groupParents: Hierarchy.ParentMap = [:]
+    /// Pictures per tag and per group (subtrees included, as assignments
+    /// include ancestors); entries without pictures are absent.
+    public private(set) var tagPictureCounts: [Int: Int] = [:]
+    public private(set) var groupPictureCounts: [Int: Int] = [:]
     /// Flagged tags of this database, in the order of their stars.
     public private(set) var flags: [TagFlag] = []
     /// Flagged tags of each group (groups without any are absent).
@@ -74,6 +78,16 @@ public final class AppModel {
             counts = Counts(pictures: pictures, tags: loadedTags.count, groups: loadedGroups.count)
         }
         await reloadFlags()
+        await reloadPictureCounts()
+    }
+
+    /// Reload the pictures per tag and group (after changing assignments).
+    public func reloadPictureCounts() async {
+        await perform {
+            async let tagCounts = repository.pictureCountsByTag()
+            async let groupCounts = repository.pictureCountsByGroup()
+            (tagPictureCounts, groupPictureCounts) = try await (tagCounts, groupCounts)
+        }
     }
 
     /// Reload flags and the flagged tags of groups (after changing either,
@@ -95,12 +109,13 @@ public final class AppModel {
     /// The flag of a tag, if it has one.
     public func flag(ofTag tagID: Int) -> TagFlag? { flags.first { $0.tagID == tagID } }
 
-    /// Reload only the counts of the status bar (after adding or deleting
-    /// pictures).
+    /// Reload only the counts of the status bar and the pictures per tag
+    /// and group (after adding or deleting pictures).
     public func reloadCounts() async {
         await perform {
             counts.pictures = try await repository.numberOfPictures()
         }
+        await reloadPictureCounts()
     }
 
     static func parents<Entry: HierarchyEntry>(of entries: [Entry]) -> Hierarchy.ParentMap {

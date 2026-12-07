@@ -56,6 +56,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Groups** (⌘2) and **Tags** (⌘3): the hierarchy on the left, the selected entry on the right.",
                 "**Persons** (⌘4): the identified persons on the left, details and pictures of the selected one on the right.",
                 "Every tag and group outline folds: click a triangle (or press → and ←) to unfold or fold one entry, ⌥-click it for the entry and everything below. The button next to the search field or heading unfolds the whole outline, or folds it while anything is unfolded. Search matches, assigned entries (with **Assigned only**) and the selected entry are unfolded automatically.",
+                "The number at the end of a row counts the pictures of the tag or group, including those of the entries below it. It is updated after saving, importing and deleting pictures.",
                 "The status bar shows the database in use and how many pictures, groups and tags it holds.",
             ]),
         ]
@@ -81,6 +82,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Go to Picture List** (⌥⌘F) moves the keyboard focus to the list; without a selection it selects the first picture (the top-left thumbnail).",
                 "**Home** and **End** (or ⌥↑ and ⌥↓; fn← and fn→ on laptops) jump to the first and last picture; with ⇧ they extend the selection to there. **Page Down** and **Page Up** (or ⌃F and ⌃B; fn↓ and fn↑ on laptops) scroll one page; the selection moves along and keeps its place on screen.",
                 "In the table, a person icon in the first column marks pictures with identified persons. While the pictures of one person are listed, the icon is colored where this person is identified. An orange question mark on the icon means further faces in the picture are not named yet; faces marked as not relevant do not count. Point at the icon to see the names; click the column header to bring these pictures to the top.",
+                "The **Tags** column shows how many tags a picture has, the parent tags that come with an assigned tag included. Sort by it to find pictures with few or no tags.",
                 "Click a column header to sort; the thumbnails use the same order. Select several pictures with ⌘-click or ⇧-click, or drag a frame around thumbnails. Selection, context menu, Quick Look and keys work the same in both views.",
                 "A thumbnail with a warning sign belongs to a missing file; a globe marks a web address.",
             ]),

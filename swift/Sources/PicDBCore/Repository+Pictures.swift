@@ -263,6 +263,31 @@ extension Repository {
         })
     }
 
+    /// Number of pictures per tag; tags without pictures are absent. As
+    /// assignments include the ancestors, a tag counts the pictures of its
+    /// subtree. One aggregate over picture2tag (about 50 ms for 1.2 million
+    /// rows), so it is loaded once and reloaded after changes, not per row.
+    public func pictureCountsByTag() async throws -> [Int: Int] {
+        try await pictureCounts(.pictureTags)
+    }
+
+    /// Number of pictures per group; see `pictureCountsByTag()`.
+    public func pictureCountsByGroup() async throws -> [Int: Int] {
+        try await pictureCounts(.pictureGroups)
+    }
+
+    private func pictureCounts(_ assignment: Assignment) async throws -> [Int: Int] {
+        try await read { db in
+            let rows = try await db.query("""
+                SELECT \(unescaped: assignment.memberColumn), count(*)::int
+                FROM \(unescaped: assignment.table) GROUP BY 1
+                """, logger: logger)
+            var counts: [Int: Int] = [:]
+            for try await (id, count) in rows.decode((Int, Int).self) { counts[id] = count }
+            return counts
+        }
+    }
+
     // MARK: Writes
 
     public func addPicture(_ draft: NewPicture) async throws -> PictureRecord {

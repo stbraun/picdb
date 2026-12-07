@@ -44,6 +44,8 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
     var flagSlots: ((Int) -> [FlagColor?])?
     /// More context-menu entries, after Add to Picture Filter.
     var extraMenu: ((Entry) -> [OutlineMenuItem])?
+    /// Pictures per entry, shown at the end of each row.
+    var pictureCounts: [Int: Int] = [:]
     @ViewBuilder let detail: (Entry) -> Detail
 
     @State private var selection: Int?
@@ -205,6 +207,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+            PictureCountLabel(count: pictureCounts[entry.id] ?? 0)
         }
         .help(entry.description ?? "")
     }
@@ -410,7 +413,8 @@ public struct TagsView: View {
                              // One slot: a tag's own flag.
                              flags.isEmpty ? [] : [flags.first { $0.tagID == id }?.color]
                          },
-                         extraMenu: flagMenu(for:)) { tag in
+                         extraMenu: flagMenu(for:),
+                         pictureCounts: app.tagPictureCounts) { tag in
             TagDetail(tag: tag, app: app)
         }
     }
@@ -488,7 +492,8 @@ public struct GroupsView: View {
                          operations: operations, filter: filter, tagTree: app.tagTree,
                          selectFirst: selectFirst, isActive: isActive,
                          addToPictureFilter: addToPictureFilter,
-                         flagSlots: { TagFlag.slots(flags, for: flaggedTags[$0] ?? []) }) { group in
+                         flagSlots: { TagFlag.slots(flags, for: flaggedTags[$0] ?? []) },
+                         pictureCounts: app.groupPictureCounts) { group in
             GroupDetail(group: group, app: app)
         }
     }
@@ -571,7 +576,8 @@ struct GroupDetail: View {
                 .frame(minWidth: 200)
                 // Python's GroupEditor saves tag changes at once; so does this.
                 AssignmentOutline(title: "Tags", tree: app.tagTree,
-                                  state: tagSelection.state(of:), toggle: toggleTag)
+                                  state: tagSelection.state(of:), toggle: toggleTag,
+                                  counts: app.tagPictureCounts)
                     .padding(.horizontal, 10)
             }
             .frame(minHeight: 180)
@@ -704,7 +710,7 @@ struct FilterSection<Entry: HierarchyEntry>: View {
                     AssignmentOutline(title: "Required tags", tree: tagTree,
                                       state: { filter.query.tagIDs.contains($0) ? .on : .off },
                                       toggle: toggleTag, onlyLabel: "Selected only",
-                                      showOnlyAssigned: false)
+                                      showOnlyAssigned: false, counts: app.tagPictureCounts)
                         .frame(height: 170)
                 }
                 HStack {

@@ -524,4 +524,14 @@ typealias Tag = PicDBCore.Tag
         // Without flags, the order stays.
         #expect(PictureListColumn.sorted(pictures, by: [descriptor]).map(\.id) == [1, 2, 3, 4])
     }
+
+    @Test func tagCountSortsNumerically() {
+        func picture(_ id: Int, tagCount: Int) -> PictureRecord {
+            PictureRecord(id: id, identifier: "p\(id)", path: "/p\(id)",
+                          tags: (0..<tagCount).map { Tag(id: $0, identifier: "t\($0)") })
+        }
+        let pictures = [picture(1, tagCount: 10), picture(2, tagCount: 2), picture(3, tagCount: 0)]
+        let descriptor = NSSortDescriptor(key: PictureListColumn.tagCountID, ascending: true)
+        #expect(PictureListColumn.sorted(pictures, by: [descriptor]).map(\.id) == [3, 2, 1])
+    }
 }

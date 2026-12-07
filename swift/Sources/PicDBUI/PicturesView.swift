@@ -297,10 +297,10 @@ struct PictureEditor: View {
                 HSplitView {
                     AssignmentOutline(title: "Tags", tree: app.tagTree,
                                       state: model.tagSelection.state(of:),
-                                      toggle: model.toggleTag)
+                                      toggle: model.toggleTag, counts: app.tagPictureCounts)
                     AssignmentOutline(title: "Groups", tree: app.groupTree,
                                       state: model.groupSelection.state(of:),
-                                      toggle: model.toggleGroup)
+                                      toggle: model.toggleGroup, counts: app.groupPictureCounts)
                 }
                 .padding(.horizontal, 10)
                 actionBar
@@ -376,17 +376,20 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
     let state: (Int) -> CheckState
     let toggle: (Int) -> Void
     var onlyLabel = "Assigned only"
+    /// Pictures per entry (`AppModel.tagPictureCounts`); nil shows no counts.
+    let counts: [Int: Int]?
     @State private var query = ""
     @State private var onlyAssigned: Bool
     @State private var folding = OutlineFolding()
 
     init(title: String, tree: [TreeNode<Entry>], state: @escaping (Int) -> CheckState,
          toggle: @escaping (Int) -> Void, onlyLabel: String = "Assigned only",
-         showOnlyAssigned: Bool = true) {
+         showOnlyAssigned: Bool = true, counts: [Int: Int]? = nil) {
         self.title = title
         self.tree = tree
         self.state = state
         self.toggle = toggle
+        self.counts = counts
         self.onlyLabel = onlyLabel
         _onlyAssigned = State(initialValue: showOnlyAssigned)
     }
@@ -404,7 +407,8 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
             TextField("Search \(title.lowercased())", text: $query)
                 .textFieldStyle(.roundedBorder)
             HierarchyOutline(tree: visibleTree, folding: $folding, reduced: isReduced) { node in
-                CheckRow(name: node.entry.identifier, state: state(node.id)) {
+                CheckRow(name: node.entry.identifier, state: state(node.id),
+                         count: counts.map { $0[node.id] ?? 0 }) {
                     toggle(node.id)
                 }
                 .help(node.entry.description ?? "")
@@ -439,9 +443,23 @@ struct AssignmentOutline<Entry: HierarchyEntry>: View {
     }
 }
 
+/// Number of pictures of a tag or group, at the end of its outline row.
+struct PictureCountLabel: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)")
+            .font(.caption).monospacedDigit()
+            .foregroundStyle(count == 0 ? .tertiary : .secondary)
+            .help("\(count) picture\(count == 1 ? "" : "s")")
+    }
+}
+
 struct CheckRow: View {
     let name: String
     let state: CheckState
+    /// Pictures of the entry; nil shows none.
+    var count: Int? = nil
     let toggle: () -> Void
 
     var body: some View {
@@ -453,7 +471,11 @@ struct CheckRow: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("\(name): \(accessibility)")
-            Text(name)
+            Text(name).lineLimit(1)
+            if let count {
+                Spacer(minLength: 8)
+                PictureCountLabel(count: count)
+            }
         }
     }
 

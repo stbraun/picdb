@@ -494,6 +494,7 @@ public final class PicturesModel {
                                               removing: groupSelection.removing)
         }
         await refresh(ids)
+        await app.reloadPictureCounts()
         if succeeded { await selectionChanged() }
     }
 

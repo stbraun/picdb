@@ -21,8 +21,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     matches its stored SHA-256), duplicates (same SHA-256) and pictures
     without tags, with a progress bar and Cancel, and says so when nothing
     is found.
-  - **List** as a table with sortable columns (identifier, path,
-    description; an icon in the first column marks identified persons,
+  - **List** as a table with sortable columns (identifier, number of tags,
+    path, description; an icon in the first column marks identified persons,
     colored for the listed person, with an orange question mark when other faces
     are not named yet; faces marked as not relevant do not count) or
     as thumbnails of adjustable size (⌥⌘1 / ⌥⌘2); both share order, selection, context menu and keys. Double-click opens a
@@ -62,6 +62,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   filter: identifier and description patterns, max. records, and entries
   without pictures (to find unused tags and groups), plus required tags for
   groups, and a person identified in the group's pictures.
+  - Every tag and group outline shows the number of pictures of each entry
+    (subtree included), loaded with one aggregate query and reloaded after
+    changes.
   - Every tag and group outline folds: triangles, ⌥-click for a subtree,
     ← →, and an Expand All / Collapse All button. Search results and
     assigned entries are shown unfolded.

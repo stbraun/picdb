@@ -134,6 +134,11 @@ public struct PictureTable: NSViewRepresentable {
                     field.identifier = tableColumn.identifier
                     field.lineBreakMode = column.id == "path" ? .byTruncatingHead : .byTruncatingTail
                     field.usesSingleLineMode = true
+                    if column.id == PictureListColumn.tagCountID {
+                        field.alignment = .right
+                        field.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize,
+                                                                weight: .regular)
+                    }
                     return field
                 }()
             let value = column.value(rows[row], flags)

@@ -176,6 +176,8 @@ struct PictureListColumn: Sendable {
     static let flagsID = "flags"
     /// Shows an icon, with the names as its tooltip.
     static let personsID = "persons"
+    /// Number of tags, right-aligned.
+    static let tagCountID = "tagCount"
 
     static let all: [PictureListColumn] = [
         PictureListColumn(id: flagsID, title: "", width: FlagStars.width(1)) { picture, flags in
@@ -188,6 +190,11 @@ struct PictureListColumn: Sendable {
         },
         PictureListColumn(id: "identifier", title: "Identifier", width: 180) { picture, _ in
             picture.identifier
+        },
+        // All assigned tags, implied ancestors included; numbers sort
+        // numerically (localizedStandardCompare).
+        PictureListColumn(id: tagCountID, title: "Tags", width: 40) { picture, _ in
+            String(picture.tags.count)
         },
         PictureListColumn(id: "path", title: "Path", width: 420) { picture, _ in picture.path },
         PictureListColumn(id: "description", title: "Description", width: 220) { picture, _ in

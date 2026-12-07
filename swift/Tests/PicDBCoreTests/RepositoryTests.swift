@@ -93,6 +93,24 @@ import PicDBTestSupport
         #expect(try await repo.tags(matching: db.prefix + "%").count == 3)
     }
 
+    @Test func pictureCountsIncludeSubtrees() async throws {
+        let parent = try await newTag()
+        let child = try await newTag(parent: parent)
+        let unused = try await newTag()
+        let group = try await newGroup()
+        let first = try await newPicture()
+        let second = try await newPicture()
+        try await repo.addTag(child.id, toPicture: first.id)
+        try await repo.addTag(parent.id, toPicture: second.id)
+        try await repo.addPicture(first.id, toGroup: group.id)
+
+        let tagCounts = try await repo.pictureCountsByTag()
+        #expect(tagCounts[parent.id] == 2)
+        #expect(tagCounts[child.id] == 1)
+        #expect(tagCounts[unused.id] == nil)
+        #expect(try await repo.pictureCountsByGroup()[group.id] == 1)
+    }
+
     @Test func duplicateRootTagIsRefused() async throws {
         let tag = try await newTag()
         await #expect(throws: PicDBError.duplicate(tag.identifier)) {
