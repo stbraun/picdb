@@ -75,6 +75,10 @@ user-invocable: true
   ⌘R is one item for all tabs (`HierarchyCommandContext.reset`).
 - `SettingsView` (Settings scene, `AppSettings`) and `HelpView` (Help
   window; text in `HelpContent.swift`, `HelpButton` opens a topic).
+- Deleting files on disk (to the Trash) always asks for a confirmation of
+  its own, unless the user turned it off in Settings
+  (`AppSettings.confirmFileDeletionKey`, read with `@AppStorage(…, store:
+  AppSettings.defaults)`).
 
 ## Conventions
 - **Models:** they use value equality, so changed data reaches the views.

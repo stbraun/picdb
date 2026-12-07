@@ -32,6 +32,21 @@ public enum AppSettings {
         static let logLevel = "log.level"
     }
 
+    /// Defaults key of `confirmsFileDeletion`, for `@AppStorage`.
+    public static let confirmFileDeletionKey = "confirm.fileDeletion"
+
+    /// Whether PicDB asks once more before it moves files to the Trash.
+    /// On unless turned off in Settings; takes effect at once, without
+    /// Save and Reconnect.
+    public static func confirmsFileDeletion(defaults: UserDefaults = defaults) -> Bool {
+        defaults.object(forKey: confirmFileDeletionKey) as? Bool ?? true
+    }
+
+    public static func setConfirmsFileDeletion(_ value: Bool,
+                                               defaults: UserDefaults = defaults) {
+        defaults.set(value, forKey: confirmFileDeletionKey)
+    }
+
     /// Stored settings; on first use, the first existing legacy YAML file
     /// (imported and stored), else `initial`.
     public static func load(defaults: UserDefaults = defaults,

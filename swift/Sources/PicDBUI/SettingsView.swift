@@ -1,5 +1,6 @@
-// PicDB > Settings… (⌘,): database connection and log file. Stored with
-// AppSettings (defaults domain, password in the Keychain).
+// PicDB > Settings… (⌘,): database connection, log file and the question
+// before files go to the Trash. Stored with AppSettings (defaults domain,
+// password in the Keychain).
 
 import AppKit
 import Logging
@@ -18,6 +19,9 @@ public struct SettingsView: View {
     @State private var saved: Draft?
     @State private var test = TestState.idle
     @State private var errorMessage: String?
+    /// Applies at once, independent of Save and Reconnect.
+    @AppStorage(AppSettings.confirmFileDeletionKey, store: AppSettings.defaults)
+    private var confirmFileDeletion = true
 
     public init(overrides: String?, activeLog: LogSettings?,
                 apply: @escaping (AppConfiguration) -> Void) {
@@ -108,6 +112,15 @@ public struct SettingsView: View {
                     Text("Log changes take effect after restarting PicDB.")
                         .font(.caption).foregroundStyle(.orange)
                 }
+            }
+            Section {
+                Toggle("Ask before moving files to the Trash", isOn: $confirmFileDeletion)
+            } header: {
+                Text("Deleting")
+            } footer: {
+                Text("Deleting pictures with their files asks once more before the files "
+                     + "go to the Trash. This takes effect at once.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)

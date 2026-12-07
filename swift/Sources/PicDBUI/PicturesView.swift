@@ -7,6 +7,8 @@ import SwiftUI
 public struct PicturesView: View {
     @State private var model: PicturesModel
     @State private var confirmingDelete = false
+    /// Second question before files go to the Trash (Settings can turn it off).
+    @State private var confirmingTrash = false
     @State private var confirmingRejection = false
     @State private var showingImport = false
     @State private var showingPersonByName = false
@@ -17,6 +19,8 @@ public struct PicturesView: View {
     @State private var listHandle = PictureListHandle()
     @AppStorage("pictureListMode") private var listMode = PictureListMode.table
     @AppStorage("thumbnailSize") private var thumbnailSize = 128.0
+    @AppStorage(AppSettings.confirmFileDeletionKey, store: AppSettings.defaults)
+    private var confirmFileDeletion = true
     @FocusState private var filterFocused: Bool
     let app: AppModel
     let automation: [String]
@@ -65,11 +69,24 @@ public struct PicturesView: View {
                 Task { await model.deleteSelected(moveFilesToTrash: false) }
             }
             Button("Delete and Move Files to Trash", role: .destructive) {
-                Task { await model.deleteSelected(moveFilesToTrash: true) }
+                if confirmFileDeletion {
+                    // Present after this dialog has closed.
+                    Task { @MainActor in confirmingTrash = true }
+                } else {
+                    Task { await model.deleteSelected(moveFilesToTrash: true) }
+                }
             }
         } message: {
             Text("Tag and group assignments are removed, too. Files stay on disk "
                  + "unless you move them to the Trash.")
+        }
+        .confirmationDialog(trashTitle, isPresented: $confirmingTrash) {
+            Button("Move to Trash", role: .destructive) {
+                Task { await model.deleteSelected(moveFilesToTrash: true) }
+            }
+        } message: {
+            Text("The pictures are deleted from the database and their files are moved "
+                 + "to the Trash. You can turn this question off in Settings.")
         }
         .confirmationDialog(rejectionTitle, isPresented: $confirmingRejection) {
             Button("Remove Name", role: .destructive) { Task { await model.rejectPerson() } }
@@ -103,6 +120,11 @@ public struct PicturesView: View {
     private var deleteTitle: String {
         let count = model.selection.count
         return "Delete \(count) picture\(count == 1 ? "" : "s")?"
+    }
+
+    private var trashTitle: String {
+        let count = model.selection.count
+        return "Move \(count) file\(count == 1 ? "" : "s") to the Trash?"
     }
 
     private var commands: PicturesCommandContext {

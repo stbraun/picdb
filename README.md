@@ -53,7 +53,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Import** of new media from a folder, with or without subfolders. Files
     are hashed in parallel for duplicate detection.
   - **Delete** removes the records, and optionally moves the files to the
-    Trash.
+    Trash. Moving files to the Trash needs a second confirmation, unless
+    it is turned off in Settings.
   - **Preview** with EXIF orientation and color profiles applied, including
     HEIC and PSD. MP4 and MOV play inline.
 - **Tags and groups:** an outline with descriptions, a quick search, and a
@@ -81,7 +82,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
-  log file, with a connection test; saving reconnects at once.
+  log file, with a connection test; saving reconnects at once. Whether
+  PicDB asks before moving files to the Trash (on by default).
 - **Help** (⌘?): a searchable help window, including all shortcuts.
 - **Status bar:** version, database, counts and memory.
 

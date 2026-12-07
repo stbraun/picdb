@@ -142,7 +142,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
             ]),
             HelpSection("Deleting", [
-                "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash.",
+                "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash. Before files go to the Trash, PicDB asks once more; you can turn this question off in Settings.",
             ]),
         ]
         case .importing: [
@@ -181,6 +181,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("Settings", [
                 "**PicDB › Settings…** (⌘,) holds the database connection and the log file. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
                 "**Save and Reconnect** switches the open window to the database at once. Log changes take effect after restarting PicDB.",
+                "**Ask before moving files to the Trash** (on by default) makes deleting pictures with their files ask once more. The switch takes effect at once, without Save and Reconnect.",
                 "PicDB can be started on another database for one session: `open -n -a PicDB --args --db name` (also `--user`, `--host`, `--port`).",
             ]),
             HelpSection("Troubleshooting", [

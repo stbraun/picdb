@@ -108,6 +108,12 @@ Rules for the code
 - Every repository write runs in one transaction (`transaction`); errors are
   `PicDBError` (`duplicate`, `hasChildren`, `hierarchy`, ...), shown by the
   UI through `AppModel.perform`.
+- Deleting files on the filesystem (`deletePicture(moveFileToTrash:)`, the
+  only place; always to the Trash, never removed outright) needs an explicit
+  confirmation of its own in the UI, apart from deleting the records. The
+  confirmation is on by default and can be turned off in Settings
+  (`AppSettings.confirmsFileDeletion`, key `confirm.fileDeletion`, applies
+  at once). New functions that delete or trash user files must follow it.
 - Bind values as query parameters; only fixed table/column names from the
   closed enums go into SQL with `\(unescaped:)`.
 - Schema changes need both `scripts/setup_db.sql` and an idempotent

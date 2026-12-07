@@ -64,6 +64,14 @@ final class MemoryPasswords: PasswordStore, @unchecked Sendable {
         #expect(try load().database.password == nil)
     }
 
+    @Test func fileDeletionIsConfirmedUnlessTurnedOff() {
+        #expect(AppSettings.confirmsFileDeletion(defaults: defaults))
+        AppSettings.setConfirmsFileDeletion(false, defaults: defaults)
+        #expect(!AppSettings.confirmsFileDeletion(defaults: defaults))
+        AppSettings.setConfirmsFileDeletion(true, defaults: defaults)
+        #expect(AppSettings.confirmsFileDeletion(defaults: defaults))
+    }
+
     @Test func legacyFileIsImportedOnce() throws {
         let file = folder.appendingPathComponent("picdb_app.yaml")
         try """
