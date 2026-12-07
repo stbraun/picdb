@@ -32,11 +32,17 @@ PostgreSQL database. The former Python app is gone; the git tag
   publishes its actions as focused scene values.
 - Settings (⌘,) are stored by `AppSettings` (defaults domain
   `io.github.stbraun.picdb`, password in the Keychain); there are no
-  configuration files any more.
+  configuration files any more. The import tag is stored per database
+  (`AppSettings.importTagID(for:)`), as tag ids belong to one database.
 - Persons have their own tab (`PersonsView`); aliases count as names
   everywhere (`PersonSearch`, `Person.isNamed`).
 - The Help window's text (`HelpContent.swift`) must follow UI changes.
 - Destructive actions and moves ask for confirmation (`confirmationDialog`).
+  Deleting files on disk (always to the Trash) asks once more, unless the
+  user turned that off in Settings (`AppSettings.confirmsFileDeletion`).
+- Picture counts of tags and groups are cached in `AppModel`
+  (`tagPictureCounts`, `groupPictureCounts`); reload them after changing
+  assignments.
 - See skill `picdb-ui` for UI conventions.
 
 ## Persistence & Performance

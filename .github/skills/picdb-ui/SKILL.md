@@ -11,7 +11,9 @@ user-invocable: true
 - `AppModel` (`@Observable`, main actor):
   - the repository and its connection pool
   - master data (tags, groups, trees, parent maps)
-  - counts
+  - counts: status bar, and pictures per tag and group
+    (`tagPictureCounts`, `groupPictureCounts`; `reloadPictureCounts()`
+    after changing assignments)
   - `perform { }`, which reports errors as an alert and in the log
 - Pictures tab:
   - `PicturesModel` holds the filter criteria, the list, and the editor
@@ -50,6 +52,11 @@ user-invocable: true
     a star badge on thumbnails (only the set stars), stars in the tag and
     group outline rows. Rows read `app.flags` in the view body, not in the
     row closure, or they are not redrawn when flags change
+  - picture counts: `PictureCountLabel` at the end of every tag and group
+    outline row (`AssignmentOutline(counts:)`, `HierarchyChooser`,
+    `HierarchyBrowser.pictureCounts`); pass `app.tagPictureCounts` from the
+    view body, like the flags. The table's Tags column
+    (`PictureListColumn.tagCountID`) counts the loaded tags
 - Persons tab: `PersonsView` with `PersonsModel`, `PersonForm` and
   `PersonPictures`; a flat `HierarchyOutline`. Changes go through
   `PicturesModel.updatePerson`/`deletePerson`, which also update the
@@ -57,7 +64,8 @@ user-invocable: true
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`;
   their `PictureSample` shows the first pictures as table or thumbnails
-  (`PictureListModeControls`, choice shared by both tabs).
+  (`PictureListModeControls`, choice shared by both tabs). The filter
+  (`EntryQuery`) can ask for entries without pictures.
   `ContentView` owns the `PicturesModel` and passes it to `PicturesView`;
   `TagsView`/`GroupsView` get an `addToPictureFilter` closure
   (`requireTag`/`requireGroup`) for the context menu item "Add to Picture
@@ -75,6 +83,9 @@ user-invocable: true
   ⌘R is one item for all tabs (`HierarchyCommandContext.reset`).
 - `SettingsView` (Settings scene, `AppSettings`) and `HelpView` (Help
   window; text in `HelpContent.swift`, `HelpButton` opens a topic).
+  Settings gets the running `AppModel` for the import tag picker (tags of
+  the open database); that tag and the Trash question apply at once, not
+  through Save and Reconnect.
 - Deleting files on disk (to the Trash) always asks for a confirmation of
   its own, unless the user turned it off in Settings
   (`AppSettings.confirmFileDeletionKey`, read with `@AppStorage(…, store:

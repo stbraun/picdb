@@ -35,6 +35,9 @@ Key modules and responsibilities
   `TreeOutline.swift`) because SwiftUI `List` logs AppKit reentrancy
   warnings when rows are inserted; menu-bar commands and shortcuts
   (`Commands.swift`, fed by the active tab through focused scene values);
+  picture counts per tag and group (`AppModel.tagPictureCounts`,
+  `groupPictureCounts`, one aggregate query each, reloaded after
+  assignment changes) at the end of every outline row;
   `SettingsView`, `HelpView`, `AboutPanel` (About box: copyright in
   `PicDBVersion.copyright`, repeated in `swift/Packaging/Info.plist`)
 - `swift/Sources/PicDB/`: the app (scenes: main window, Settings, Help;

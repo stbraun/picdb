@@ -63,8 +63,19 @@ user-invocable: true
 - `FaceRecognition.similarity` and `References` (matching) use Accelerate;
   keep comparisons there, a Swift loop is very slow in debug builds.
 - `allPicturePaths()` stays path-only (import discovery).
+- `importNewMedia(tagID:)` assigns the import tag (Settings, stored per
+  database by `AppSettings.importTagID(for:)`) with `changeTags`; a tag
+  that no longer exists sets `ImportReport.tagMissing`.
+- `tags(matching:withoutPictures:)` and `groups(matching:withoutPictures:)`
+  find entries without pictures with `NOT EXISTS` on the assignment table;
+  ancestors are assigned too, so no entry below them has pictures either.
+- `pictureCountsByTag()`/`pictureCountsByGroup()`: one `GROUP BY` over the
+  assignment table (about 50 ms for 1.2 million rows); never per row.
 - Lists of pictures are sorted by path in code-point order (`sortedByPath`).
-- There are no entity caches; reads after writes are always fresh.
+- There are no entity caches; reads after writes are always fresh. The one
+  exception is `AppModel.tagPictureCounts`/`groupPictureCounts`: reload
+  them (`reloadPictureCounts()`, also run by `reloadCounts()` and
+  `reloadMasterData()`) after changing picture assignments.
 
 ## Schema changes
 - Update `scripts/setup_db.sql` and add an idempotent
