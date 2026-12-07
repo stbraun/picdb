@@ -743,6 +743,44 @@ import PicDBTestSupport
         #expect(flat.limitReached)           // the locked file filled the limit
     }
 
+    @Test func importNewMediaAssignsTheImportTagWithAncestors() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let parent = try await newTag()
+        let child = try await newTag(parent: parent)
+        for name in ["a.jpg", "b.jpg"] {
+            try Data(name.utf8).write(to: folder.appendingPathComponent(db.prefix + name))
+        }
+
+        let report = try await repo.importNewMedia(in: folder.path, recursive: false,
+                                                   limit: 10, tagID: child.id)
+
+        #expect(report.tag == child)
+        #expect(!report.tagMissing)
+        #expect(report.imported.count == 2)
+        for picture in report.imported {
+            #expect(Set(picture.tags.map(\.id)) == [parent.id, child.id])
+            #expect(Set(try await repo.tags(forPicture: picture.id).map(\.id))
+                    == [parent.id, child.id])
+        }
+    }
+
+    @Test func importNewMediaReportsAMissingImportTag() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let doomed = try await newTag()
+        try await repo.deleteTag(doomed)
+        try Data("x".utf8).write(to: folder.appendingPathComponent(db.prefix + "x.jpg"))
+
+        let report = try await repo.importNewMedia(in: folder.path, recursive: false,
+                                                   limit: 10, tagID: doomed.id)
+
+        #expect(report.imported.count == 1)
+        #expect(report.tagMissing)
+        #expect(report.tag == nil)
+        #expect(report.imported[0].tags.isEmpty)
+    }
+
     private func temporaryFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("picdb-repo-\(UUID().uuidString)")

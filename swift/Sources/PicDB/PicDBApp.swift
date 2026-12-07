@@ -75,7 +75,7 @@ struct PicDBApp: App {
         .commandsRemoved()  // no extra Window menu entry
 
         Settings {
-            SettingsView(overrides: overrides, activeLog: activeLog) { configuration in
+            SettingsView(overrides: overrides, activeLog: activeLog, app: app) { configuration in
                 reconnect(configuration.database)
             }
         }

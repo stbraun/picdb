@@ -51,7 +51,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - Assigning an entry also assigns its ancestors; removing it also removes
     its subtree.
   - **Import** of new media from a folder, with or without subfolders. Files
-    are hashed in parallel for duplicate detection.
+    are hashed in parallel for duplicate detection. Imported pictures get
+    the tag chosen in Settings (and its parent tags), if any.
   - **Delete** removes the records, and optionally moves the files to the
     Trash. Moving files to the Trash needs a second confirmation, unless
     it is turned off in Settings.
@@ -82,8 +83,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
-  log file, with a connection test; saving reconnects at once. Whether
-  PicDB asks before moving files to the Trash (on by default).
+  log file, with a connection test; saving reconnects at once. The tag for
+  imported pictures (per database) and whether PicDB asks before moving
+  files to the Trash (on by default) apply at once.
 - **Help** (⌘?): a searchable help window, including all shortcuts.
 - **Status bar:** version, database, counts and memory.
 

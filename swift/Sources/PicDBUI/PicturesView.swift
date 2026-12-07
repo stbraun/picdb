@@ -532,6 +532,11 @@ struct ImportSheet: View {
                  + "detection.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Label(model.importTagPath.map { "New pictures get the tag \($0)." }
+                      ?? "New pictures get no tag.",
+                  systemImage: "tag")
+                .font(.callout).foregroundStyle(.secondary)
+                .help("Choose the tag in PicDB › Settings… (⌘,).")
 
             if let progress = model.importProgress {
                 ProgressView(value: Double(progress.done),
@@ -585,6 +590,13 @@ struct ImportSummary: View {
             } else {
                 Label("\(report.imported.count) new pictures imported.",
                       systemImage: "checkmark.circle.fill")
+                if let tag = report.tag {
+                    Label("Tagged \(tag.identifier).", systemImage: "tag")
+                }
+                if report.tagMissing {
+                    Label("Not tagged: the import tag no longer exists.",
+                          systemImage: "exclamationmark.triangle")
+                }
                 if !report.duplicates.isEmpty {
                     Label("\(report.duplicates.count) duplicates skipped.",
                           systemImage: "doc.on.doc")

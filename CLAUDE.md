@@ -50,7 +50,12 @@ Picture discovery/import
   importing unregistered media from a selected folder (Import New Pictures…).
 - `Repository.importNewMedia` skips paths returned by `allPicturePaths()`,
   takes the first max.-records candidates by path, hashes them in parallel
-  and adds them with `addPicture`.
+  and adds them with `addPicture`. With `tagID` it assigns that tag (with
+  ancestors, via `changeTags`) to all imported pictures; a missing tag sets
+  `ImportReport.tagMissing` instead of failing.
+- The import tag is chosen in Settings from the open database's tags and
+  stored per database (`AppSettings.importTagID(for:)`, key
+  `import.tag.<user@host:port/db>`), because tag ids belong to one database.
 - Supported extensions (`MediaFiles.extensions`): `.jpg`, `.jpeg`, `.png`,
   `.gif`, `.bmp`, `.tif`, `.tiff`, `.webp`, `.heic`, `.heif`, `.psd`,
   `.psb`, `.mp4`, `.mpg`, and `.mov`.

@@ -150,6 +150,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Import New Pictures…** (⌘I) registers files that are not in the database yet.",
                 "Choose a folder and whether to include its subfolders. PicDB imports up to **Max. records** files (from the filter), the first ones by path, so repeated imports work through a large folder step by step.",
                 "Each file is hashed, so duplicates can be found later. A progress bar shows the hashing; afterwards a summary lists what was imported and what was skipped (already registered or unreadable files). The imported pictures appear in the list, ready for tagging.",
+                "To tag every imported picture at once, choose a **Tag for imported pictures** in **PicDB › Settings…** (⌘,). The pictures get that tag and its parent tags. Each database has its own import tag; the import window shows which one applies.",
                 "Supported file types: JPEG, PNG, GIF, BMP, TIFF, WebP, HEIC/HEIF, PSD/PSB, MP4, MPEG and QuickTime movies.",
             ]),
         ]
@@ -179,8 +180,9 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .shortcuts: []  // a table, see HelpContent.shortcuts
         case .settings: [
             HelpSection("Settings", [
-                "**PicDB › Settings…** (⌘,) holds the database connection and the log file. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
+                "**PicDB › Settings…** (⌘,) holds the database connection, the log file, the tag for imported pictures and the question before files go to the Trash. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
                 "**Save and Reconnect** switches the open window to the database at once. Log changes take effect after restarting PicDB.",
+                "**Tag for imported pictures** is assigned, with its parent tags, to every picture **Import New Pictures…** adds. It is chosen from the tags of the open database and kept for that database; it takes effect at once.",
                 "**Ask before moving files to the Trash** (on by default) makes deleting pictures with their files ask once more. The switch takes effect at once, without Save and Reconnect.",
                 "PicDB can be started on another database for one session: `open -n -a PicDB --args --db name` (also `--user`, `--host`, `--port`).",
             ]),

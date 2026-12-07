@@ -72,6 +72,17 @@ final class MemoryPasswords: PasswordStore, @unchecked Sendable {
         #expect(AppSettings.confirmsFileDeletion(defaults: defaults))
     }
 
+    @Test func importTagIsKeptPerDatabase() {
+        let npix = DatabaseParameters(name: "npix", user: "u")
+        let pictest = DatabaseParameters(name: "pictest", user: "u")
+        #expect(AppSettings.importTagID(for: npix, defaults: defaults) == nil)
+        AppSettings.setImportTagID(42, for: npix, defaults: defaults)
+        #expect(AppSettings.importTagID(for: npix, defaults: defaults) == 42)
+        #expect(AppSettings.importTagID(for: pictest, defaults: defaults) == nil)
+        AppSettings.setImportTagID(nil, for: npix, defaults: defaults)
+        #expect(AppSettings.importTagID(for: npix, defaults: defaults) == nil)
+    }
+
     @Test func legacyFileIsImportedOnce() throws {
         let file = folder.appendingPathComponent("picdb_app.yaml")
         try """

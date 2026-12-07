@@ -1,5 +1,5 @@
-// PicDB > Settings… (⌘,): database connection, log file and the question
-// before files go to the Trash. Stored with AppSettings (defaults domain,
+// PicDB > Settings… (⌘,): database connection, log file, the tag for
+// imported pictures and the question before files go to the Trash. Stored with AppSettings (defaults domain,
 // password in the Keychain).
 
 import AppKit
@@ -14,6 +14,9 @@ public struct SettingsView: View {
     let activeLog: LogSettings?
     /// Called with the saved settings; the app reconnects with them.
     let apply: (AppConfiguration) -> Void
+    /// The open database, whose tags the import tag is chosen from; nil if
+    /// PicDB could not start.
+    let app: AppModel?
 
     @State private var draft = Draft(AppSettings.initial)
     @State private var saved: Draft?
@@ -22,11 +25,14 @@ public struct SettingsView: View {
     /// Applies at once, independent of Save and Reconnect.
     @AppStorage(AppSettings.confirmFileDeletionKey, store: AppSettings.defaults)
     private var confirmFileDeletion = true
+    /// Import tag of the open database, as stored (it may no longer exist).
+    @State private var importTagID: Int?
 
-    public init(overrides: String?, activeLog: LogSettings?,
+    public init(overrides: String?, activeLog: LogSettings?, app: AppModel?,
                 apply: @escaping (AppConfiguration) -> Void) {
         self.overrides = overrides
         self.activeLog = activeLog
+        self.app = app
         self.apply = apply
     }
 
@@ -113,6 +119,9 @@ public struct SettingsView: View {
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
+            if let app {
+                importSection(app)
+            }
             Section {
                 Toggle("Ask before moving files to the Trash", isOn: $confirmFileDeletion)
             } header: {
@@ -139,8 +148,39 @@ public struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear(perform: load)
+        .task(id: app.map(ObjectIdentifier.init)) {
+            importTagID = app.flatMap { AppSettings.importTagID(for: $0.parameters) }
+        }
         .onChange(of: draft) {
             if case .running = test {} else { test = .idle }
+        }
+    }
+
+    /// Tag for imported pictures, chosen from the open database's tags and
+    /// stored for that database at once.
+    private func importSection(_ app: AppModel) -> some View {
+        let tags = app.tags.map { (id: $0.id, path: app.tagPath($0)) }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        let selection = Binding<Int?>(
+            get: { importTagID.flatMap { app.tagsByID[$0] == nil ? nil : $0 } },
+            set: {
+                importTagID = $0
+                AppSettings.setImportTagID($0, for: app.parameters)
+            })
+        return Section {
+            Picker("Tag for imported pictures", selection: selection) {
+                Text("None").tag(Int?.none)
+                ForEach(tags, id: \.id) { tag in
+                    Text(tag.path).tag(Int?.some(tag.id))
+                }
+            }
+        } header: {
+            Text("Import")
+        } footer: {
+            Text("Import New Pictures… assigns this tag, with its parent tags, to every "
+                 + "picture it adds. Each database has its own; this one applies to "
+                 + "\(app.parameters.name) at once.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 

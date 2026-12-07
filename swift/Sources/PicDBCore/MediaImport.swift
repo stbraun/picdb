@@ -4,7 +4,8 @@
 // `limit` candidates by path, hash each file, and add it with its file name
 // as identifier. Duplicates (same path added meanwhile) and unreadable files
 // are counted, not fatal. Unlike Python, hashing runs on several files at a
-// time and reports progress.
+// time and reports progress, and the imported pictures can get a tag
+// (Settings: Tag for imported pictures).
 
 import Foundation
 import Logging
@@ -14,6 +15,10 @@ public struct ImportReport: Sendable, Equatable {
     public var duplicates: [String] = []
     /// Path and reason of files that could not be read.
     public var unreadable: [String: String] = [:]
+    /// The tag the imported pictures got, if one was asked for and exists.
+    public var tag: Tag?
+    /// A tag was asked for, but it no longer exists; nothing was tagged.
+    public var tagMissing = false
     /// The limit cut the candidate list; more new files may exist.
     public var limitReached = false
     /// No new files were found at all.
@@ -29,10 +34,13 @@ extension Repository {
     ///
     /// - Parameters:
     ///   - limit: maximum number of candidates (the filter's max. records).
+    ///   - tagID: tag assigned (with its ancestors) to the imported pictures;
+    ///     an id that no longer exists is reported, not fatal.
     ///   - parallelism: files hashed at the same time.
     ///   - progress: called with (done, total) after each file.
     public func importNewMedia(
-        in folder: String, recursive: Bool, limit: Int, parallelism: Int = 4,
+        in folder: String, recursive: Bool, limit: Int, tagID: Int? = nil,
+        parallelism: Int = 4,
         progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }
     ) async throws -> ImportReport {
         let existing = try await allPicturePaths()
@@ -66,7 +74,22 @@ extension Repository {
                 break
             }
         }
+        try await tagImported(&report, with: tagID)
         return report
+    }
+
+    /// Assign the import tag and reload the imported pictures with their tags.
+    private func tagImported(_ report: inout ImportReport, with tagID: Int?) async throws {
+        guard let tagID, !report.imported.isEmpty else { return }
+        guard let tag = try await tag(id: tagID) else {
+            report.tagMissing = true
+            logger.warning("Import tag \(tagID) does not exist; imported pictures not tagged")
+            return
+        }
+        let ids = report.imported.map(\.id)
+        try await changeTags(forPictures: ids, adding: [tag.id], removing: [])
+        report.imported = try await pictures(ids: ids)
+        report.tag = tag
     }
 }
 

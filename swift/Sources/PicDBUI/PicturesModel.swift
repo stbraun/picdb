@@ -541,23 +541,32 @@ public final class PicturesModel {
         }
     }
 
-    /// Import new media below `folder` and list what was imported.
+    /// Path of the tag newly imported pictures get (Settings), if it exists.
+    public var importTagPath: String? {
+        AppSettings.importTagID(for: app.parameters).flatMap { app.tagsByID[$0] }
+            .map(app.tagPath)
+    }
+
+    /// Import new media below `folder` and list what was imported; they get
+    /// the import tag of Settings.
     public func importNewMedia(from folder: String, recursive: Bool) async {
         guard importProgress == nil else { return }
         importReport = nil
         importProgress = (0, 0)
         defer { importProgress = nil }
         let limit = max(limit, 0)
+        let tagID = AppSettings.importTagID(for: app.parameters)
         await app.perform {
             let report = try await app.repository.importNewMedia(
-                in: folder, recursive: recursive, limit: limit
+                in: folder, recursive: recursive, limit: limit, tagID: tagID
             ) { [weak self] done, total in
                 await MainActor.run { self?.importProgress = (done, total) }
             }
             importReport = report
             app.logger.info("""
                 Imported \(report.imported.count) pictures from \(folder) \
-                (\(report.duplicates.count) duplicates, \(report.unreadable.count) unreadable skipped)
+                (\(report.duplicates.count) duplicates, \(report.unreadable.count) unreadable skipped)\
+                \(report.tag.map { ", tagged \($0.identifier) (id \($0.id))" } ?? "")
                 """)
             for (path, reason) in report.unreadable {
                 app.logger.warning("Unreadable file not imported: \(path) (\(reason))")

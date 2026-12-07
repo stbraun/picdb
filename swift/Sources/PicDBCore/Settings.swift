@@ -47,6 +47,29 @@ public enum AppSettings {
         defaults.set(value, forKey: confirmFileDeletionKey)
     }
 
+    /// Defaults key of the import tag of `database`: tag ids belong to one
+    /// database, so each database has its own.
+    static func importTagKey(_ database: DatabaseParameters) -> String {
+        "import.tag.\(database.account)"
+    }
+
+    /// Id of the tag that newly imported pictures of `database` get, if any.
+    /// Takes effect at once, without Save and Reconnect.
+    public static func importTagID(for database: DatabaseParameters,
+                                   defaults: UserDefaults = defaults) -> Int? {
+        defaults.object(forKey: importTagKey(database)) as? Int
+    }
+
+    /// nil removes the import tag of `database`.
+    public static func setImportTagID(_ tagID: Int?, for database: DatabaseParameters,
+                                      defaults: UserDefaults = defaults) {
+        if let tagID {
+            defaults.set(tagID, forKey: importTagKey(database))
+        } else {
+            defaults.removeObject(forKey: importTagKey(database))
+        }
+    }
+
     /// Stored settings; on first use, the first existing legacy YAML file
     /// (imported and stored), else `initial`.
     public static func load(defaults: UserDefaults = defaults,
@@ -110,9 +133,12 @@ public protocol PasswordStore: Sendable {
 }
 
 extension PasswordStore {
-    static func account(_ database: DatabaseParameters) -> String {
-        "\(database.user)@\(database.host):\(database.port)/\(database.name)"
-    }
+    static func account(_ database: DatabaseParameters) -> String { database.account }
+}
+
+extension DatabaseParameters {
+    /// "user@host:port/name": keys settings that belong to one database.
+    var account: String { "\(user)@\(host):\(port)/\(name)" }
 }
 
 /// Generic passwords in the login keychain, service `AppSettings.domain`.
