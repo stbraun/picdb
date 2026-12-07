@@ -81,6 +81,18 @@ import PicDBTestSupport
         #expect(matches.contains(tag))  // NULL description matches '%'
     }
 
+    @Test func tagsWithoutPictures() async throws {
+        let parent = try await newTag()
+        let used = try await newTag(parent: parent)
+        let unused = try await newTag(parent: parent)
+        let picture = try await newPicture()
+        try await repo.addTag(used.id, toPicture: picture.id)
+
+        let empty = try await repo.tags(matching: db.prefix + "%", withoutPictures: true)
+        #expect(empty.map(\.id) == [unused.id])  // the parent has the picture, too
+        #expect(try await repo.tags(matching: db.prefix + "%").count == 3)
+    }
+
     @Test func duplicateRootTagIsRefused() async throws {
         let tag = try await newTag()
         await #expect(throws: PicDBError.duplicate(tag.identifier)) {
@@ -540,6 +552,18 @@ import PicDBTestSupport
         #expect(withTag.contains(group1.id) && !withTag.contains(group2.id))
         let filtered = try await repo.groups(matching: db.prefix + "G%", allTags: [tag.id])
         #expect(filtered.map(\.id) == [group1.id])
+    }
+
+    @Test func groupsWithoutPictures() async throws {
+        let parent = try await newGroup()
+        let used = try await newGroup(parent: parent)
+        let unused = try await newGroup(parent: parent)
+        let picture = try await newPicture()
+        try await repo.addPicture(picture.id, toGroup: used.id)
+
+        let empty = try await repo.groups(matching: db.prefix + "%", withoutPictures: true)
+        #expect(empty.map(\.id) == [unused.id])
+        #expect(try await repo.groups(matching: db.prefix + "%").count == 3)
     }
 
     @Test func deleteGroupWithChildrenKeepsAssignments() async throws {

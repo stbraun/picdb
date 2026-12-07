@@ -33,15 +33,19 @@ extension Repository {
     }
 
     /// Tags whose identifier and description match the LIKE patterns, at
-    /// most `limit` (nil: all), ordered by id.
+    /// most `limit` (nil: all), ordered by id. `withoutPictures` keeps only
+    /// tags no picture has; as assignments include the ancestors, no tag
+    /// below them has one either.
     public func tags(matching identifier: String, description: String = "%",
-                     limit: Int? = nil) async throws -> [Tag] {
+                     withoutPictures: Bool = false, limit: Int? = nil) async throws -> [Tag] {
         try await read { db in
             try await db.query("""
-                SELECT \(unescaped: Self.tagColumns) FROM tags
-                WHERE identifier LIKE \(identifier)
-                  AND COALESCE(description, '') LIKE \(description)
-                ORDER BY id LIMIT \(limit)
+                SELECT \(unescaped: Self.tagColumns) FROM tags t
+                WHERE t.identifier LIKE \(identifier)
+                  AND COALESCE(t.description, '') LIKE \(description)
+                  AND (NOT \(withoutPictures)
+                       OR NOT EXISTS (SELECT 1 FROM picture2tag pt WHERE pt.tag = t.id))
+                ORDER BY t.id LIMIT \(limit)
                 """, logger: logger).tags()
         }
     }

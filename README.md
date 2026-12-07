@@ -59,8 +59,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Preview** with EXIF orientation and color profiles applied, including
     HEIC and PSD. MP4 and MOV play inline.
 - **Tags and groups:** an outline with descriptions, a quick search, and a
-  filter: identifier and description patterns and max. records, plus
-  required tags for groups, and a person identified in the group's pictures.
+  filter: identifier and description patterns, max. records, and entries
+  without pictures (to find unused tags and groups), plus required tags for
+  groups, and a person identified in the group's pictures.
   - Every tag and group outline folds: triangles, ⌥-click for a subtree,
     ← →, and an Expand All / Collapse All button. Search results and
     assigned entries are shown unfolded.

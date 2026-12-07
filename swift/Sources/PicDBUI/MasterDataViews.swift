@@ -395,7 +395,7 @@ public struct TagsView: View {
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             try await repository.tags(matching: query.identifier, description: query.description,
-                                      limit: query.limit)
+                                      withoutPictures: query.withoutPictures, limit: query.limit)
         })
     }
 
@@ -476,7 +476,8 @@ public struct GroupsView: View {
             }
             return try await repository.groups(
                 matching: query.identifier, description: query.description,
-                allTags: query.tagIDs.sorted(), anyPerson: personIDs, limit: query.limit)
+                allTags: query.tagIDs.sorted(), anyPerson: personIDs,
+                withoutPictures: query.withoutPictures, limit: query.limit)
         })
     }
 
@@ -687,6 +688,9 @@ struct FilterSection<Entry: HierarchyEntry>: View {
                         .help("SQL LIKE pattern on the description")
                     TextField("Max. records", text: limitText, prompt: Text("all"))
                         .frame(maxWidth: 180)
+                    Toggle("Without pictures", isOn: $filter.query.withoutPictures)
+                        .help("Only entries no picture is assigned to; entries above them "
+                              + "are shown for orientation")
                     if tagTree != nil {
                         LabeledContent("Person") {
                             PersonNameField(name: $filter.query.person, names: personNames,

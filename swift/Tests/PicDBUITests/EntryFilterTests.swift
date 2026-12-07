@@ -13,6 +13,7 @@ import Testing
         #expect(!EntryQuery(identifier: "", description: "").isActive)  // empty means any
         #expect(EntryQuery(identifier: "x%").isActive)
         #expect(EntryQuery(limit: 10).isActive)
+        #expect(EntryQuery(withoutPictures: true).isActive)
         #expect(EntryQuery(tagIDs: [1]).isActive)
         #expect(EntryQuery(person: "Anna").isActive)
         #expect(!EntryQuery(person: " ").isActive)
