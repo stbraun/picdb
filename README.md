@@ -55,7 +55,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     the tag chosen in Settings (and its parent tags), if any.
   - **Delete** removes the records, and optionally moves the files to the
     Trash. Moving files to the Trash needs a second confirmation, unless
-    it is turned off in Settings.
+    it is turned off in Settings. When a group loses its last picture
+    (deleted, or removed in the editor), PicDB offers to delete the group.
   - **Preview** with EXIF orientation and color profiles applied, including
     HEIC and PSD. MP4 and MOV play inline.
 - **Tags and groups:** an outline with descriptions, a quick search, and a
@@ -78,12 +79,14 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Add to Picture Filter** (context menu, or ⇧⌘L for the selected
     entry) makes a tag or group required in the Pictures filter.
   - The details show an entry's path, picture count and first pictures,
-    as a table or as thumbnails.
+    as a table or as thumbnails, with the context menu of the Pictures tab
+    (also for a person's confirmed pictures, plus **Not …**).
+  - ⌘L applies the filter, as it loads pictures in the Pictures tab.
 - **Persons** (⌘4): the identified persons with name, description, aliases
   and confirmed pictures; edit or delete them. An alias works wherever a
   name is entered.
 - **Menus and keyboard shortcuts** for the main functions, e.g. ⌘1–⌘4 for
-  the tabs, ⌘L to load, ⌘F for the filter, ⌘R to reset it, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
+  the tabs, ⌘L to load (or to apply the tag or group filter), ⌘F for the filter, ⌘R to reset it, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
@@ -91,6 +94,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   imported pictures (per database) and whether PicDB asks before moving
   files to the Trash (on by default) apply at once.
 - **Help** (⌘?): a searchable help window, including all shortcuts.
+- Dialogs start with the keyboard focus where input begins, e.g. the
+  identifier of a new tag or group; Return in the import window chooses the
+  folder, imports, and closes it when done.
 - **Status bar:** version, database, counts and memory.
 
 Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif

@@ -24,7 +24,9 @@ PostgreSQL database. The former Python app is gone; the git tag
   thumbnail grid on `NSCollectionView` (`PictureGrid`); both subclass
   `PictureListCoordinator` (`PictureList.swift`), which owns selection,
   sort order, context menu, Quick Look and list keys, so new list functions
-  go there. The tag and group trees are an `NSOutlineView` wrapper (`HierarchyOutline`, fed by
+  go there. The picture lists of the Tags, Groups and Persons tabs
+  (`PictureSample`) get the same actions through `PictureTabLink` (the
+  shared `PicturesModel`); delete questions are in `PictureDeletion.swift`. The tag and group trees are an `NSOutlineView` wrapper (`HierarchyOutline`, fed by
   `TreeNode`, folding state `OutlineFolding`). Don't use SwiftUI `List` for
   them: inserting rows makes AppKit log reentrancy warnings.
 - Report errors through `AppModel.perform`, which shows an alert and logs.
@@ -38,6 +40,10 @@ PostgreSQL database. The former Python app is gone; the git tag
   everywhere (`PersonSearch`, `Person.isNamed`).
 - The Help window's text (`HelpContent.swift`) must follow UI changes.
 - Destructive actions and moves ask for confirmation (`confirmationDialog`).
+  Groups that lose their last picture are offered for deletion
+  (`PicturesModel.emptiedGroups`, `Hierarchy.emptied`, asked in `ContentView`).
+- Dialogs and new-entry forms set the keyboard focus to the first field
+  (`@FocusState`); without fields, make the first button the default one.
   Deleting files on disk (always to the Trash) asks once more, unless the
   user turned that off in Settings (`AppSettings.confirmsFileDeletion`).
 - Picture counts of tags and groups are cached in `AppModel`

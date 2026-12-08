@@ -64,8 +64,15 @@ user-invocable: true
 - Tags and groups tabs: `HierarchyBrowser` (outline, `EntryFilter`, editor
   `EntryForm`, create/move/delete), with `TagDetail` and `GroupDetail`;
   their `PictureSample` shows the first pictures as table or thumbnails
-  (`PictureListModeControls`, choice shared by both tabs). The filter
-  (`EntryQuery`) can ask for entries without pictures.
+  (`PictureListModeControls`, choice shared by both tabs). With a
+  `PictureTabLink` (from `ContentView`) its context menu has the Pictures
+  tab's items: Find Person…, Recalculate Hash and Delete… go through
+  `PicturesModel.delete(_:moveFilesToTrash:)`/`recalculateHashes(of:)`, and
+  in the Persons tab Not … through `rejectPerson(_:confirmedIn:)`; the
+  delete questions are the shared `pictureDeletionDialogs` modifier. The
+  filter (`EntryQuery`) can ask for entries without pictures; ⌘L applies it
+  (`HierarchyCommandContext.applyFilter`). `EntryForm` focuses the
+  identifier of a new entry.
   `ContentView` owns the `PicturesModel` and passes it to `PicturesView`;
   `TagsView`/`GroupsView` get an `addToPictureFilter` closure
   (`requireTag`/`requireGroup`) for the context menu item "Add to Picture
@@ -80,7 +87,13 @@ user-invocable: true
 - Menu bar: `PicDBCommands` (`Commands.swift`). Each tab publishes a
   command context with `.focusedSceneValue` only while it is the active tab
   (`isActive`), so other tabs' commands are disabled.
-  ⌘R is one item for all tabs (`HierarchyCommandContext.reset`).
+  ⌘R is one item for all tabs (`HierarchyCommandContext.reset`), and so is
+  ⌘L (Load Pictures, or Apply Filter in the Groups and Tags tabs).
+- Groups that lose their last picture (editor save, deleting pictures):
+  `PicturesModel.emptiedGroups` from `Hierarchy.emptied` (count before and
+  after; subgroups first, none whose subgroups stay); `ContentView` asks
+  and calls `deleteEmptiedGroups(_:)` with the groups taken when the
+  button is pressed.
 - `SettingsView` (Settings scene, `AppSettings`) and `HelpView` (Help
   window; text in `HelpContent.swift`, `HelpButton` opens a topic).
   Settings gets the running `AppModel` for the import tag picker (tags of
