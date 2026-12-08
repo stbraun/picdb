@@ -546,7 +546,9 @@ struct ImportSheet: View {
                     .lineLimit(1).truncationMode(.head)
                     .foregroundStyle(folder == nil ? .secondary : .primary)
                 Spacer()
+                // Return chooses the folder first, then imports.
                 Button("Choose Folder…", action: chooseFolder)
+                    .keyboardShortcut(folder == nil ? .defaultAction : nil)
             }
             Toggle("Include subfolders", isOn: $recursive)
             Text("Imports up to \(model.limit) files not in the database yet (Max. records "
@@ -573,22 +575,29 @@ struct ImportSheet: View {
             HStack {
                 HelpButton(topic: .importing)
                 Spacer()
-                Button(model.importReport == nil ? "Cancel" : "Done") {
-                    model.dismissImportReport()
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                .disabled(model.importProgress != nil)
+                // After an import Return closes the sheet.
+                Button(isDone ? "Done" : "Cancel", action: close)
+                    .keyboardShortcut(isDone ? .defaultAction : .cancelAction)
+                    .disabled(model.importProgress != nil)
                 Button("Import") {
                     guard let folder else { return }
                     Task { await model.importNewMedia(from: folder.path, recursive: recursive) }
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(folder == nil || isDone ? nil : .defaultAction)
                 .disabled(folder == nil || model.importProgress != nil)
             }
         }
         .padding(20)
         .frame(width: 520)
+        // Esc, also once Done has taken Return.
+        .onExitCommand { if model.importProgress == nil { close() } }
+    }
+
+    private var isDone: Bool { model.importReport != nil }
+
+    private func close() {
+        model.dismissImportReport()
+        dismiss()
     }
 
     private func chooseFolder() {
@@ -597,7 +606,10 @@ struct ImportSheet: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Choose"
-        if panel.runModal() == .OK { folder = panel.url }
+        if panel.runModal() == .OK {
+            folder = panel.url
+            model.dismissImportReport()  // ready for the next import
+        }
     }
 }
 

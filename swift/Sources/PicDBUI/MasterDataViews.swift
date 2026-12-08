@@ -293,6 +293,7 @@ struct EntryForm<Entry: HierarchyEntry>: View {
     @State private var identifier: String
     @State private var description: String
     @State private var saving = false
+    @FocusState private var identifierFocused: Bool
 
     /// The fields take the entry's values once, when the form is created
     /// for an entry (`.id(entry.id)` in the browser); Revert reloads them.
@@ -318,6 +319,7 @@ struct EntryForm<Entry: HierarchyEntry>: View {
                 }
                 LabeledContent("Parent", value: parent?.identifier ?? "— (top level)")
                 TextField("Identifier", text: $identifier)
+                    .focused($identifierFocused)
                 DescriptionEditor(text: $description)
             }
             .formStyle(.grouped)
@@ -338,6 +340,11 @@ struct EntryForm<Entry: HierarchyEntry>: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 10)
+        }
+        // A new entry starts in the identifier field, also when New Below
+        // picks another parent while the form is open.
+        .task(id: parent?.id) {
+            if entry == nil { identifierFocused = true }
         }
     }
 
