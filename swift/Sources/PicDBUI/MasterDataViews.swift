@@ -394,14 +394,17 @@ public struct TagsView: View {
     let isActive: Bool
     /// Require a tag in the pictures tab's filter (context menu, ⇧⌘L).
     let addToPictureFilter: ((Tag) -> Void)?
+    /// The context menu of the pictures acts like the Pictures tab's.
+    let pictureTab: PictureTabLink?
     @State private var filter: EntryFilter<Tag>
 
-    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true,
-                addToPictureFilter: ((Tag) -> Void)? = nil) {
+    init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true,
+         addToPictureFilter: ((Tag) -> Void)? = nil, pictureTab: PictureTabLink? = nil) {
         self.app = app
         self.selectFirst = selectFirst
         self.isActive = isActive
         self.addToPictureFilter = addToPictureFilter
+        self.pictureTab = pictureTab
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             try await repository.tags(matching: query.identifier, description: query.description,
@@ -422,7 +425,7 @@ public struct TagsView: View {
                          },
                          extraMenu: flagMenu(for:),
                          pictureCounts: app.tagPictureCounts) { tag in
-            TagDetail(tag: tag, app: app)
+            TagDetail(tag: tag, app: app, pictureTab: pictureTab)
         }
     }
 
@@ -470,14 +473,17 @@ public struct GroupsView: View {
     let isActive: Bool
     /// Require a group in the pictures tab's filter (context menu, ⇧⌘L).
     let addToPictureFilter: ((PictureGroup) -> Void)?
+    /// The context menu of the pictures acts like the Pictures tab's.
+    let pictureTab: PictureTabLink?
     @State private var filter: EntryFilter<PictureGroup>
 
-    public init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true,
-                addToPictureFilter: ((PictureGroup) -> Void)? = nil) {
+    init(app: AppModel, selectFirst: Bool = false, isActive: Bool = true,
+         addToPictureFilter: ((PictureGroup) -> Void)? = nil, pictureTab: PictureTabLink? = nil) {
         self.app = app
         self.selectFirst = selectFirst
         self.isActive = isActive
         self.addToPictureFilter = addToPictureFilter
+        self.pictureTab = pictureTab
         let repository = app.repository
         _filter = State(initialValue: EntryFilter { query in
             var personIDs: [Int]?
@@ -501,7 +507,7 @@ public struct GroupsView: View {
                          addToPictureFilter: addToPictureFilter,
                          flagSlots: { TagFlag.slots(flags, for: flaggedTags[$0] ?? []) },
                          pictureCounts: app.groupPictureCounts) { group in
-            GroupDetail(group: group, app: app)
+            GroupDetail(group: group, app: app, pictureTab: pictureTab)
         }
     }
 
@@ -531,6 +537,7 @@ let detailPictureLimit = 200
 struct TagDetail: View {
     let tag: Tag
     let app: AppModel
+    var pictureTab: PictureTabLink?
     @State private var pictureCount: Int?
     @State private var groups: [PictureGroup] = []
     @State private var pictures: [PictureRecord] = []
@@ -549,17 +556,22 @@ struct TagDetail: View {
             .formStyle(.grouped)
             .frame(minHeight: 120)
             PictureSample(pictures: pictures, total: pictureCount, selection: $selection,
-                          flags: app.flags)
+                          flags: app.flags, app: app, pictureTab: pictureTab,
+                          changed: load)
         }
         .task(id: tag) {
             pictureCount = nil
-            await app.perform {
-                async let count = app.repository.numberOfPictures(withTag: tag.id)
-                async let withTag = app.repository.groups(withTag: tag.id)
-                async let sample = app.repository.pictures(
-                    matching: PictureFilter(limit: detailPictureLimit, tagIDs: [tag.id]))
-                (pictureCount, groups, pictures) = try await (count, withTag, sample)
-            }
+            await load()
+        }
+    }
+
+    private func load() async {
+        await app.perform {
+            async let count = app.repository.numberOfPictures(withTag: tag.id)
+            async let withTag = app.repository.groups(withTag: tag.id)
+            async let sample = app.repository.pictures(
+                matching: PictureFilter(limit: detailPictureLimit, tagIDs: [tag.id]))
+            (pictureCount, groups, pictures) = try await (count, withTag, sample)
         }
     }
 }
@@ -567,6 +579,7 @@ struct TagDetail: View {
 struct GroupDetail: View {
     let group: PictureGroup
     let app: AppModel
+    var pictureTab: PictureTabLink?
     @State private var pictureCount: Int?
     @State private var tagSelection = AssignmentSelection.empty
     @State private var pictures: [PictureRecord] = []
@@ -589,13 +602,16 @@ struct GroupDetail: View {
             }
             .frame(minHeight: 180)
             PictureSample(pictures: pictures, total: pictureCount, selection: $selection,
-                          flags: app.flags)
+                          flags: app.flags, app: app, pictureTab: pictureTab,
+                          changed: load)
         }
-        .task(id: group) { await load() }
+        .task(id: group) {
+            pictureCount = nil
+            await load()
+        }
     }
 
     private func load() async {
-        pictureCount = nil
         await app.perform {
             async let count = app.repository.numberOfPictures(inGroup: group.id)
             async let groupTags = app.repository.tags(forGroup: group.id)
@@ -623,9 +639,19 @@ struct GroupDetail: View {
     }
 }
 
-/// The first pictures of a tag or group, with a note when there are more,
-/// as a table or as thumbnails. The Tags and Groups tabs share the choice,
-/// independent of the Pictures tab.
+/// The Pictures tab, for the picture lists of the Tags, Groups and Persons
+/// tabs: their context menu acts through its model, as the Pictures tab's
+/// own list does, and Find Person… shows the person's pictures there.
+@MainActor struct PictureTabLink {
+    let model: PicturesModel
+    /// Switch to the Pictures tab.
+    let show: () -> Void
+}
+
+/// The first pictures of a tag, group or person, with a note when there
+/// are more, as a table or as thumbnails. The Tags, Groups and Persons tabs
+/// share the choice, independent of the Pictures tab. With `pictureTab`
+/// the context menu has the Pictures tab's items.
 struct PictureSample: View {
     let pictures: [PictureRecord]
     let total: Int?
@@ -634,9 +660,19 @@ struct PictureSample: View {
     var highlightedPersonID: Int?
     /// Flags of the database: stars in front of the rows.
     var flags: [TagFlag] = []
+    var app: AppModel?
+    var pictureTab: PictureTabLink?
+    /// The person whose confirmed pictures are listed: offers Not ….
+    var person: Person?
+    /// Pictures were deleted, rehashed or renamed: load them again.
+    var changed: () async -> Void = {}
     @AppStorage("samplePictureListMode") private var listMode = PictureListMode.table
     @AppStorage("sampleThumbnailSize") private var thumbnailSize = 96.0
     @State private var handle = PictureListHandle()
+    @State private var confirmingDelete = false
+    @State private var confirmingRejection = false
+    /// Picture of the Find Person sheet.
+    @State private var personPicture: PictureRecord?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -649,14 +685,79 @@ struct PictureSample: View {
             .padding(.horizontal, 10).padding(.vertical, 4)
             switch listMode {
             case .table:
-                PictureTable(pictures: pictures, selection: $selection, handle: handle,
-                             highlightedPersonID: highlightedPersonID, flags: flags)
+                PictureTable(pictures: pictures, selection: $selection, actions: actions,
+                             handle: handle, highlightedPersonID: highlightedPersonID,
+                             flags: flags)
             case .thumbnails:
-                PictureGrid(pictures: pictures, selection: $selection, handle: handle,
-                            thumbnailSize: thumbnailSize, flags: flags)
+                PictureGrid(pictures: pictures, selection: $selection, actions: actions,
+                            handle: handle, thumbnailSize: thumbnailSize, flags: flags)
             }
         }
         .frame(minHeight: 160)
+        .pictureDeletionDialogs(isPresented: $confirmingDelete, count: selected.count) { trash in
+            guard let model = pictureTab?.model else { return }
+            let doomed = selected
+            Task {
+                selection.subtract(await model.delete(doomed, moveFilesToTrash: trash))
+                await changed()
+            }
+        }
+        .confirmationDialog(rejectionTitle, isPresented: $confirmingRejection) {
+            Button("Remove Name", role: .destructive) {
+                guard let person, let model = pictureTab?.model else { return }
+                let ids = selected.map(\.id)
+                Task {
+                    await model.rejectPerson(person, confirmedIn: ids)
+                    selection.subtract(ids)
+                    await changed()
+                }
+            }
+        } message: {
+            Text("PicDB remembers that the faces in the selected pictures are not this person.")
+        }
+        .sheet(item: $personPicture) { picture in
+            if let app, let pictureTab {
+                PersonSheet(picture: picture, app: app) { found in
+                    pictureTab.show()
+                    pictureTab.model.findPerson(found)
+                }
+                .onDisappear {
+                    Task {
+                        await pictureTab.model.personsChanged(inPicture: picture.id)
+                        await changed()
+                    }
+                }
+            }
+        }
+    }
+
+    /// The Pictures tab's items; without `pictureTab` only those opening
+    /// and showing files.
+    private var actions: PictureListActions {
+        guard let model = pictureTab?.model, app != nil else { return PictureListActions() }
+        return PictureListActions(
+            delete: { if !selection.isEmpty { confirmingDelete = true } },
+            recalculateHash: {
+                let targets = selected
+                Task {
+                    await model.recalculateHashes(of: targets)
+                    await changed()
+                }
+            },
+            findPerson: { personPicture = $0 },
+            personActions: person.map { person in
+                [PictureListActions.PersonAction(
+                    title: "Not \(person.identifier)", applies: { !$0.isEmpty },
+                    action: { confirmingRejection = true })]
+            } ?? [])
+    }
+
+    private var selected: [PictureRecord] { pictures.filter { selection.contains($0.id) } }
+
+    private var rejectionTitle: String {
+        let count = selected.count
+        return "Remove the name \(person?.identifier ?? "") from "
+            + "\(count) confirmed picture\(count == 1 ? "" : "s")?"
     }
 
     private var note: String {

@@ -30,7 +30,10 @@ Key modules and responsibilities
   `NSCollectionView` (`PictureGrid.swift`, Quick Look thumbnails); both
   subclass `PictureListCoordinator` (`PictureList.swift`: selection sync,
   sort order, context menu, Open With, Quick Look, list keys), so new list
-  functions go there; the tag and group trees are an
+  functions go there; the picture lists of the Tags, Groups and Persons
+  tabs (`PictureSample`) get the same actions through `PictureTabLink`
+  (the shared `PicturesModel`), with the delete questions of
+  `PictureDeletion.swift`; the tag and group trees are an
   `NSOutlineView` wrapper (`HierarchyOutline.swift`, folding state in
   `TreeOutline.swift`) because SwiftUI `List` logs AppKit reentrancy
   warnings when rows are inserted; menu-bar commands and shortcuts

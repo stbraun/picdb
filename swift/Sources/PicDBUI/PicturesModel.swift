@@ -318,6 +318,22 @@ public final class PicturesModel {
         }
     }
 
+    /// The user named `person` in these pictures by mistake (Persons tab):
+    /// remove the name and remember that the faces are not this person.
+    public func rejectPerson(_ person: Person, confirmedIn ids: [Int]) async {
+        guard !ids.isEmpty else { return }
+        let rejected = Set(ids)
+        await app.perform {
+            try await app.repository.rejectPerson(person.id, faceIDs: [], identifiedIn: ids)
+            if listedPerson?.id == person.id {
+                pictures.removeAll { rejected.contains($0.id) }
+                selection.subtract(rejected)
+            } else {
+                await refresh(ids)  // their person names changed
+            }
+        }
+    }
+
     /// Save name, description and aliases of a person, also where the name
     /// is shown. Returns the person as stored.
     @discardableResult
@@ -510,7 +526,14 @@ public final class PicturesModel {
     /// Delete the selected pictures (Python: delete dialog). Files go to the
     /// Trash only if asked.
     public func deleteSelected(moveFilesToTrash: Bool) async {
-        let doomed = pictures.filter { selection.contains($0.id) }
+        await delete(pictures.filter { selection.contains($0.id) },
+                     moveFilesToTrash: moveFilesToTrash)
+    }
+
+    /// Delete these pictures, also from this list (the picture lists of the
+    /// other tabs delete through here). Returns the ids deleted.
+    @discardableResult
+    public func delete(_ doomed: [PictureRecord], moveFilesToTrash: Bool) async -> Set<Int> {
         var deleted = Set<Int>()
         await app.perform {
             for picture in doomed {
@@ -522,12 +545,17 @@ public final class PicturesModel {
         selection.subtract(deleted)
         app.logger.info("Deleted \(deleted.count) pictures (files to Trash: \(moveFilesToTrash))")
         await app.reloadCounts()
+        return deleted
     }
 
-    /// Recalculate the hashes of the selected pictures. Failures (missing
-    /// or remote files) are collected into one message.
+    /// Recalculate the hashes of the selected pictures.
     public func recalculateHashes() async {
-        let targets = pictures.filter { selection.contains($0.id) }
+        await recalculateHashes(of: pictures.filter { selection.contains($0.id) })
+    }
+
+    /// Recalculate the hashes of these pictures. Failures (missing or
+    /// remote files) are collected into one message.
+    public func recalculateHashes(of targets: [PictureRecord]) async {
         var failures: [String] = []
         for picture in targets {
             do {

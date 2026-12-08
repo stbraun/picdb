@@ -129,6 +129,22 @@ import PicDBTestSupport
         #expect(model.selection.isEmpty)
     }
 
+    /// The picture lists of the Tags, Groups and Persons tabs act on their
+    /// own pictures through the model; its list follows.
+    @Test func deleteAndRecalculateHashOfOtherPictures() async throws {
+        let listed = try await picture(file: "picture contents")
+        let other = try await picture()
+        await select([listed])
+        await model.recalculateHashes(of: [listed])
+        #expect(model.pictures.first { $0.id == listed.id }?.hash
+                == "48551902ce9f7df17880c3ed98a8e6ab3f91675aa0c8c079ba62c68fd5a219a7")
+
+        #expect(await model.delete([listed, other], moveFilesToTrash: false)
+                == [listed.id, other.id])
+        #expect(try await repo.picture(id: other.id) == nil)
+        #expect(model.pictures.isEmpty && model.selection.isEmpty)
+    }
+
     @Test func hashOfMissingFileIsReported() async throws {
         let missing = try await picture()
         await select([missing])
@@ -289,6 +305,21 @@ import PicDBTestSupport
         await model.rejectPerson()
         #expect(model.pictures.isEmpty)
         #expect(try await repo.persons(inPicture: anna.id).isEmpty)
+    }
+
+    /// Not … in the Persons tab: the name goes, also from the listed rows.
+    @Test func rejectPersonInConfirmedPictures() async throws {
+        let anna = try await picture(file: "anna")
+        _ = try await repo.scanFaces(of: [(anna.id, anna.path)], detector: Self.detector)
+        let face = try #require(try await repo.faces(forPicture: anna.id).first)
+        let person = try await repo.identifyFace(face.id, as: name("Person"))
+        await select([anna])  // listed, not as the person's pictures
+        #expect(model.pictures.first?.personNames == [person.identifier])
+
+        await model.rejectPerson(person, confirmedIn: [anna.id])
+        #expect(try await repo.persons(inPicture: anna.id).isEmpty)
+        #expect(model.pictures.map(\.id) == [anna.id])
+        #expect(model.pictures.first?.personNames == [])
     }
 
     @Test func renameAndDeletePerson() async throws {

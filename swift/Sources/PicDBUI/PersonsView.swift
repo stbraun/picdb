@@ -56,13 +56,17 @@ struct PersonsView: View {
     let isActive: Bool
     /// Look for a person in the pictures tab.
     let find: (Person) -> Void
+    /// The context menu of the pictures acts like the Pictures tab's.
+    let pictureTab: PictureTabLink?
     @State private var folding = OutlineFolding()
     @State private var doomed: Person?
     @FocusState private var searchFocused: Bool
 
     init(app: AppModel, pictures: PicturesModel, selectFirst: Bool = false,
-         isActive: Bool = true, find: @escaping (Person) -> Void) {
+         isActive: Bool = true, pictureTab: PictureTabLink? = nil,
+         find: @escaping (Person) -> Void) {
         self.app = app
+        self.pictureTab = pictureTab
         self.pictures = pictures
         self.selectFirst = selectFirst
         self.isActive = isActive
@@ -102,7 +106,9 @@ struct PersonsView: View {
                         PersonForm(person: person) { await model.save(person, as: $0) }
                             .id(person.id)  // fresh form state per person
                         PersonPictures(person: person, app: app,
-                                       total: model.counts[person.id] ?? 0) { find(person) }
+                                       total: model.counts[person.id] ?? 0,
+                                       pictureTab: pictureTab,
+                                       changed: { await model.load() }) { find(person) }
                     }
                 } else if model.persons.isEmpty {
                     ContentUnavailableView(
@@ -245,6 +251,9 @@ struct PersonPictures: View {
     let person: Person
     let app: AppModel
     let total: Int
+    var pictureTab: PictureTabLink?
+    /// Names or pictures changed: counts of the persons list.
+    var changed: () async -> Void = {}
     let find: () -> Void
     @State private var pictures: [PictureRecord] = []
     @State private var selection: Set<Int> = []
@@ -259,13 +268,19 @@ struct PersonPictures: View {
             }
             .padding(.horizontal, 10)
             PictureSample(pictures: pictures, total: total, selection: $selection,
-                          highlightedPersonID: person.id, flags: app.flags)
-        }
-        .task(id: [AnyHashable(person), AnyHashable(total)]) {
-            await app.perform {
-                pictures = try await app.repository.pictures(withPerson: person.id,
-                                                             limit: detailPictureLimit)
+                          highlightedPersonID: person.id, flags: app.flags, app: app,
+                          pictureTab: pictureTab, person: person) {
+                await load()
+                await changed()
             }
+        }
+        .task(id: [AnyHashable(person), AnyHashable(total)]) { await load() }
+    }
+
+    private func load() async {
+        await app.perform {
+            pictures = try await app.repository.pictures(withPerson: person.id,
+                                                         limit: detailPictureLimit)
         }
     }
 }

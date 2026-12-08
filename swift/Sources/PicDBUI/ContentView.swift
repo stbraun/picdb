@@ -26,6 +26,7 @@ public struct ContentView: View {
     }
 
     public var body: some View {
+        let pictureTab = PictureTabLink(model: pictures) { tab = .pictures }
         VStack(spacing: 0) {
             TabView(selection: $tab) {
                 PicturesView(app: app, model: pictures, automation: automation,
@@ -34,17 +35,19 @@ public struct ContentView: View {
                     .tag(Tab.pictures)
                 GroupsView(app: app, selectFirst: automation.contains("select"),
                            isActive: tab == .groups,
-                           addToPictureFilter: { [pictures] in pictures.requireGroup($0.id) })
+                           addToPictureFilter: { [pictures] in pictures.requireGroup($0.id) },
+                           pictureTab: pictureTab)
                     .tabItem { Label("Groups", systemImage: "rectangle.stack") }
                     .tag(Tab.groups)
                 TagsView(app: app, selectFirst: automation.contains("select"),
                          isActive: tab == .tags,
-                         addToPictureFilter: { [pictures] in pictures.requireTag($0.id) })
+                         addToPictureFilter: { [pictures] in pictures.requireTag($0.id) },
+                         pictureTab: pictureTab)
                     .tabItem { Label("Tags", systemImage: "tag") }
                     .tag(Tab.tags)
                 PersonsView(app: app, pictures: pictures,
                             selectFirst: automation.contains("select"),
-                            isActive: tab == .persons) { person in
+                            isActive: tab == .persons, pictureTab: pictureTab) { person in
                     tab = .pictures
                     pictures.requestedPerson = person
                 }
