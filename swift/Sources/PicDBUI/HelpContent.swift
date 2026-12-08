@@ -176,7 +176,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Filter", [
                 "**Reset** (⌘R) clears filter, search and selection in the Groups, Tags and Persons tabs. Unsaved changes of the selected entry are discarded.",
-                "The search field above the outline narrows it by name (⌘F jumps there). The filter section searches identifier and description with LIKE patterns; for groups it can also require tags.",
+                "The search field above the outline narrows it by name (⌘F jumps there). The filter section searches identifier and description with LIKE patterns; for groups it can also require tags. **Apply** (⌘L, or Return in a filter field) applies it.",
                 "**Without pictures** in the filter finds tags or groups that no picture is assigned to, neither directly nor below them, e.g. to clean up unused entries. Entries above them are shown for orientation, even if they have pictures.",
                 "For groups, **Person** finds those with pictures in which a person was identified: open **Filter**, enter a name, an alias or part of it (known names are completed) and press Return. Groups above a matching group match, too. Suggestions that were not confirmed do not count.",
                 "**Add to Picture Filter** in the context menu of a tag or group, or **Pictures › Add Selected Tag/Group to Filter** (⇧⌘L) for the selected entry, marks it as required in the filter of the Pictures tab. Switch there with ⌘1 and load the pictures with ⌘L.",
@@ -277,6 +277,7 @@ enum HelpContent {
         ShortcutGroup(title: "Tags and groups", entries: [
             Shortcut(keys: "⌘N", action: "New top-level entry"),
             Shortcut(keys: "⇧⌘N", action: "New entry below the selection"),
+            Shortcut(keys: "⌘L  or  Return", action: "Apply the filter"),
             Shortcut(keys: "⇧⌘L", action: "Add the selected entry to the picture filter"),
             Shortcut(keys: "⌘S", action: "Save the entry"),
             Shortcut(keys: "⌫", action: "Delete…"),

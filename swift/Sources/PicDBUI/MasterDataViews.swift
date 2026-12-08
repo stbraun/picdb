@@ -66,6 +66,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                 selection.flatMap(entry).map { selected in { add(selected) } }
             },
             focusSearch: { searchFocused = true },
+            applyFilter: { Task { await filter.apply(app: app) } },
             reset: reset)
     }
 

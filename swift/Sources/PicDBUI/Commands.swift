@@ -28,6 +28,8 @@ struct HierarchyCommandContext {
     /// without a selection.
     let addSelectionToPictureFilter: (() -> Void)?
     let focusSearch: () -> Void
+    /// Apply the tag or group filter (⌘L); nil where there is none (persons).
+    var applyFilter: (() -> Void)?
     /// Clear filter, search and selection (⌘R).
     let reset: () -> Void
 }
@@ -94,9 +96,14 @@ public struct PicDBCommands: Commands {
             let model = pictures?.model
             let inactive = model == nil
             let noSelection = model?.selection.isEmpty ?? true
-            Button("Load Pictures") { model?.load() }
-                .keyboardShortcut("l")
-                .disabled(inactive)
+            // One item for all tabs, like Reset: in the Groups and Tags tabs
+            // it applies their filter.
+            Button(hierarchy?.applyFilter == nil ? "Load Pictures" : "Apply Filter") {
+                model?.load()
+                hierarchy?.applyFilter?()
+            }
+            .keyboardShortcut("l")
+            .disabled(inactive && hierarchy?.applyFilter == nil)
             // One item for all tabs: two could not share the shortcut.
             Button(hierarchy == nil ? "Reset Filter and List" : "Reset Filter and Selection") {
                 model?.reset()
