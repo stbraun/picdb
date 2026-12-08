@@ -31,14 +31,14 @@ struct FilterPane: View {
             }
             .onSubmit { model.load() }
 
-            HierarchyChooser(title: "Tags", tree: app.tagTree,
-                             choices: model.tagChoices,
-                             cycle: model.cycleChoice(forTag:),
-                             counts: app.tagPictureCounts)
             HierarchyChooser(title: "Groups", tree: app.groupTree,
                              choices: model.groupChoices,
                              cycle: model.cycleChoice(forGroup:),
                              counts: app.groupPictureCounts)
+            HierarchyChooser(title: "Tags", tree: app.tagTree,
+                             choices: model.tagChoices,
+                             cycle: model.cycleChoice(forTag:),
+                             counts: app.tagPictureCounts)
         }
         .padding(10)
     }
