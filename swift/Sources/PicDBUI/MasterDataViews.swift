@@ -127,7 +127,7 @@ struct HierarchyBrowser<Entry: HierarchyEntry, Detail: View>: View {
                 }
             }
             .padding(10)
-            .frame(minWidth: 240, idealWidth: 320, maxWidth: 480)
+            .frame(minWidth: 240, idealWidth: 320, maxWidth: 640)
 
             Group {
                 if let parent = creatingBelow {

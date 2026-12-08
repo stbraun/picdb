@@ -36,7 +36,7 @@ public struct PicturesView: View {
     public var body: some View {
         HSplitView {
             FilterPane(model: model, app: app, pathFocused: $filterFocused)
-                .frame(minWidth: 260, idealWidth: 300, maxWidth: 420)
+                .frame(minWidth: 260, idealWidth: 300, maxWidth: 600)
             VStack(spacing: 0) {
                 listHeader
                 pictureList
