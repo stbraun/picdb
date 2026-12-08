@@ -262,6 +262,10 @@ public final class PicturesModel {
         }
     }
 
+    /// Groups whose last pictures were just removed (editor) or deleted;
+    /// ContentView asks whether to delete them. Subgroups come first.
+    public var emptiedGroups: [PictureGroup] = []
+
     /// The person whose pictures are listed.
     public var listedPerson: Person? {
         if case .person(let person) = listing { person } else { nil }
@@ -496,6 +500,7 @@ public final class PicturesModel {
         isSaving = true
         defer { isSaving = false }
         let repository = app.repository
+        let countsBefore = app.groupPictureCounts
         let succeeded = await app.perform {
             if let draft, draft != baseline, ids.count == 1,
                var picture = pictures.first(where: { $0.id == ids[0] }) {
@@ -511,6 +516,7 @@ public final class PicturesModel {
         }
         await refresh(ids)
         await app.reloadPictureCounts()
+        noteEmptiedGroups(countsBefore)
         if succeeded { await selectionChanged() }
     }
 
@@ -534,6 +540,7 @@ public final class PicturesModel {
     /// other tabs delete through here). Returns the ids deleted.
     @discardableResult
     public func delete(_ doomed: [PictureRecord], moveFilesToTrash: Bool) async -> Set<Int> {
+        let countsBefore = app.groupPictureCounts
         var deleted = Set<Int>()
         await app.perform {
             for picture in doomed {
@@ -545,7 +552,28 @@ public final class PicturesModel {
         selection.subtract(deleted)
         app.logger.info("Deleted \(deleted.count) pictures (files to Trash: \(moveFilesToTrash))")
         await app.reloadCounts()
+        noteEmptiedGroups(countsBefore)
         return deleted
+    }
+
+    /// Ask whether to delete the groups that lost their last pictures
+    /// (`emptiedGroups`) compared to `countsBefore`.
+    private func noteEmptiedGroups(_ countsBefore: [Int: Int]) {
+        emptiedGroups = Hierarchy.emptied(before: countsBefore, after: app.groupPictureCounts,
+                                          parents: app.groupParents)
+            .compactMap { app.groupsByID[$0] }
+    }
+
+    /// Delete groups the user agreed to delete after their last pictures
+    /// went (`emptiedGroups`, subgroups first).
+    public func deleteEmptiedGroups(_ doomed: [PictureGroup]) async {
+        emptiedGroups = []
+        guard !doomed.isEmpty else { return }
+        await app.perform {
+            for group in doomed { try await app.repository.deleteGroup(group) }
+        }
+        app.logger.info("Deleted groups without pictures: \(doomed.map(\.id))")
+        await app.reloadMasterData()
     }
 
     /// Recalculate the hashes of the selected pictures.

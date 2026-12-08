@@ -56,6 +56,33 @@ public enum Hierarchy {
         return result
     }
 
+    /// Entries that had pictures (`before`) and have none now (`after`;
+    /// counts include the pictures of descendants, as assignments include
+    /// ancestors), and can be deleted: their children are all such entries,
+    /// too. Children come before their parents, the order to delete them in.
+    public static func emptied(before: [Int: Int], after: [Int: Int],
+                               parents: ParentMap) -> [Int] {
+        var children: [Int: [Int]] = [:]
+        for (child, parent) in parents { children[parent, default: []].append(child) }
+        let candidates = Set(before.filter { $0.value > 0 && (after[$0.key] ?? 0) == 0 }.keys)
+        var deletable: [Int: Bool] = [:]
+        func check(_ key: Int) -> Bool {
+            if let known = deletable[key] { return known }
+            deletable[key] = false  // cycle guard
+            let result = candidates.contains(key) && (children[key] ?? []).allSatisfy(check)
+            deletable[key] = result
+            return result
+        }
+        var order: [Int] = []
+        func visit(_ key: Int) {
+            guard check(key), !order.contains(key) else { return }
+            for child in (children[key] ?? []).sorted() { visit(child) }
+            order.append(key)
+        }
+        for key in candidates.sorted() { visit(key) }
+        return order
+    }
+
     /// An owner's assignments after adding entries (with their ancestors) and
     /// removing entries (with their descendants). Everything else stays,
     /// including ancestors that are still assigned. This is mass assignment

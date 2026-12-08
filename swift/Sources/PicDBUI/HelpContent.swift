@@ -146,6 +146,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             ]),
             HelpSection("Deleting", [
                 "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash. Before files go to the Trash, PicDB asks once more; you can turn this question off in Settings.",
+                "When a group loses its last picture, by deleting pictures or by removing them from it in the editor, PicDB asks whether to delete the group, too. Groups with subgroups are only offered if the subgroups go as well.",
             ]),
         ]
         case .importing: [

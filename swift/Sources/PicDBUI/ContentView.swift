@@ -67,6 +67,33 @@ public struct ContentView: View {
         } message: {
             Text(app.errorMessage ?? "")
         }
+        .confirmationDialog(emptiedTitle, isPresented: Binding(
+            get: { !pictures.emptiedGroups.isEmpty },
+            set: { if !$0 { pictures.emptiedGroups = [] } })) {
+            Button(pictures.emptiedGroups.count == 1 ? "Delete Group" : "Delete Groups",
+                   role: .destructive) {
+                // Closing the dialog clears the list: take it now.
+                let doomed = pictures.emptiedGroups
+                Task { await pictures.deleteEmptiedGroups(doomed) }
+            }
+            Button("Keep", role: .cancel) { pictures.emptiedGroups = [] }
+        } message: {
+            Text(emptiedMessage)
+        }
+    }
+
+    /// The last pictures of these groups were removed or deleted.
+    private var emptiedTitle: String {
+        let groups = pictures.emptiedGroups
+        return groups.count == 1 ? "Delete the group '\(app.groupPath(groups[0]))'?"
+            : "Delete \(groups.count) groups?"
+    }
+
+    private var emptiedMessage: String {
+        let groups = pictures.emptiedGroups
+        guard groups.count > 1 else { return "It has no pictures anymore." }
+        return "They have no pictures anymore:\n"
+            + groups.map(app.groupPath).sorted().joined(separator: "\n")
     }
 }
 

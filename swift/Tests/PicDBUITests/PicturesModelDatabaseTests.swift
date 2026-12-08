@@ -145,6 +145,46 @@ import PicDBTestSupport
         #expect(model.pictures.isEmpty && model.selection.isEmpty)
     }
 
+    /// Groups that lose their last picture are offered for deletion; a
+    /// subgroup that never had pictures keeps its parent.
+    @Test func emptiedGroupsAreOffered() async throws {
+        let parent = try await repo.addGroup(NewGroup(identifier: name("Parent")))
+        let child = try await repo.addGroup(NewGroup(identifier: name("Child"),
+                                                     parentID: parent.id))
+        let other = try await repo.addGroup(NewGroup(identifier: name("Other")))
+        let first = try await picture(), second = try await picture()
+        try await repo.addPicture(first.id, toGroup: child.id)
+        try await repo.addPicture(second.id, toGroup: other.id)
+        func offered() -> [Int] {
+            // Other tests run at the same time: only this test's groups.
+            model.emptiedGroups.filter { $0.identifier.hasPrefix(db.prefix) }.map(\.id)
+        }
+
+        await select([first])
+        model.toggleGroup(child.id)
+        await model.save()
+        #expect(offered() == [child.id])  // the parent stays assigned
+        func deleteOffered() async {
+            await model.deleteEmptiedGroups(model.emptiedGroups.filter {
+                $0.identifier.hasPrefix(db.prefix) })
+        }
+        await deleteOffered()
+        #expect(model.emptiedGroups.isEmpty && app.groupsByID[child.id] == nil)
+        model.toggleGroup(parent.id)
+        await model.save()
+        #expect(offered() == [parent.id])
+        await deleteOffered()
+        #expect(app.groupsByID[parent.id] == nil)
+
+        let empty = try await repo.addGroup(NewGroup(identifier: name("Empty"),
+                                                     parentID: other.id))
+        await app.reloadMasterData()
+        await select([second])
+        await model.deleteSelected(moveFilesToTrash: false)
+        #expect(offered().isEmpty)  // Empty is staying, so Other must too
+        _ = empty
+    }
+
     @Test func hashOfMissingFileIsReported() async throws {
         let missing = try await picture()
         await select([missing])

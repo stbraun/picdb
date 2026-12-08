@@ -10,6 +10,24 @@ import Testing
 @Suite struct HierarchyTests {
     let parents: Hierarchy.ParentMap = [2: 1, 3: 1, 4: 2, 5: 2]
 
+    /// 1 > 2 > 3, 1 > 4; 5 alone.
+    @Test func emptiedEntries() {
+        let parents: Hierarchy.ParentMap = [2: 1, 3: 2, 4: 1]
+        // The last pictures of 3 went: 3, 2 and 1 are empty, but 4 never
+        // had pictures and keeps 1.
+        #expect(Hierarchy.emptied(before: [1: 2, 2: 2, 3: 2], after: [:], parents: parents)
+                == [3, 2])
+        // Everything below 1 lost its pictures: children first.
+        #expect(Hierarchy.emptied(before: [1: 3, 2: 2, 3: 2, 4: 1], after: [:],
+                                  parents: parents) == [3, 2, 4, 1])
+        // 2 still has pictures of its own: only 3 goes.
+        #expect(Hierarchy.emptied(before: [1: 3, 2: 3, 3: 2], after: [1: 1, 2: 1],
+                                  parents: parents) == [3])
+        // Entries that were empty before are no question.
+        #expect(Hierarchy.emptied(before: [5: 0], after: [:], parents: parents).isEmpty)
+        #expect(Hierarchy.emptied(before: [5: 1], after: [5: 1], parents: parents).isEmpty)
+    }
+
     @Test func ancestors() {
         #expect(Hierarchy.hasAncestor(4, 1, in: parents))
         #expect(Hierarchy.hasAncestor(4, 2, in: parents))
