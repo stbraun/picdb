@@ -3,5 +3,5 @@
 // Change it with `make bump` (PART=major|minor|patch, or VERSION=x.y.z);
 // every bump also raises the build number, like `agvtool next-version`.
 
-MARKETING_VERSION = 2.9.0
-CURRENT_PROJECT_VERSION = 13
+MARKETING_VERSION = 2.10.0
+CURRENT_PROJECT_VERSION = 14
