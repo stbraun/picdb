@@ -74,6 +74,29 @@ public struct PictureRecord: Identifiable, Hashable, Sendable {
     }
 }
 
+/// File size and picture size of a picture's file (table
+/// picture_properties). Width and height are as displayed, EXIF orientation
+/// applied; nil where they cannot be read (e.g. MPEG-1/2 videos).
+public struct PictureProperties: Hashable, Sendable {
+    public var fileSize: Int
+    public var width: Int?
+    public var height: Int?
+
+    public init(fileSize: Int, width: Int? = nil, height: Int? = nil) {
+        self.fileSize = fileSize
+        self.width = width
+        self.height = height
+    }
+
+    /// E.g. "2.4 MB · 4032 × 3024 pixels"; the picture size is left out
+    /// if unknown.
+    public var displayText: String {
+        let size = ByteCountFormatter.string(fromByteCount: Int64(fileSize), countStyle: .file)
+        guard let width, let height else { return size }
+        return "\(size) · \(width) × \(height) pixels"
+    }
+}
+
 /// Color of a flag; stored by name.
 public enum FlagColor: String, CaseIterable, Sendable {
     case red, orange, yellow, green, blue, purple, pink, gray

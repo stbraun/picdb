@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import PicDBCore
+import PicDBTestSupport
 
 /// A class suite: one instance per test, so `deinit` removes its directory.
 @Suite final class MediaFilesTests {
@@ -20,6 +21,38 @@ import Testing
                                                 withIntermediateDirectories: true)
         try Data(contents.utf8).write(to: url)
         return url.path
+    }
+
+    @Test func propertiesOfAnImage() async throws {
+        let url = directory.appendingPathComponent("wide.jpg")
+        try TestImages.writeJPEG(to: url, width: 40, height: 30)
+        let properties = try await MediaFiles.properties(of: url.path)
+        let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int
+        #expect(properties == PictureProperties(fileSize: size ?? -1, width: 40, height: 30))
+    }
+
+    @Test func propertiesOfARotatedImageAreAsDisplayed() async throws {
+        let url = directory.appendingPathComponent("rotated.jpg")
+        try TestImages.writeJPEG(to: url, width: 40, height: 30, orientation: 6)
+        let properties = try await MediaFiles.properties(of: url.path)
+        #expect(properties.width == 30 && properties.height == 40)
+    }
+
+    @Test func propertiesWithoutPictureSize() async throws {
+        let path = try file("broken.jpg", "not a picture")
+        #expect(try await MediaFiles.properties(of: path)
+                == PictureProperties(fileSize: 13, width: nil, height: nil))
+        let video = try file("broken.mov", "not a video")
+        #expect(try await MediaFiles.properties(of: video).width == nil)
+        await #expect(throws: (any Error).self) {
+            try await MediaFiles.properties(of: self.directory.path + "/gone.jpg")
+        }
+    }
+
+    @Test func propertiesDisplayText() {
+        #expect(PictureProperties(fileSize: 10, width: 4, height: 3).displayText.hasSuffix(
+            " · 4 × 3 pixels"))
+        #expect(!PictureProperties(fileSize: 10).displayText.contains("pixels"))
     }
 
     @Test func hashMatchesPython() throws {

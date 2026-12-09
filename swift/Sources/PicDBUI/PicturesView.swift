@@ -291,6 +291,9 @@ struct PictureEditor: View {
                         .help(personDetails)
                 }
             }
+            LabeledContent("Size") {
+                Text(sizeText).textSelection(.enabled)
+            }
             LabeledContent("Hash") {
                 Text(picture.hash ?? "—").font(.caption.monospaced()).textSelection(.enabled)
             }
@@ -299,6 +302,12 @@ struct PictureEditor: View {
         .scrollDisabled(true)
         // Natural height for the fields; the outlines get the rest.
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// File size and picture size, e.g. "2.4 MB · 4032 × 3024 pixels".
+    private var sizeText: String {
+        guard let properties = model.properties else { return "—" }
+        return properties.displayText
     }
 
     /// One line per person: name, aliases and description.

@@ -75,6 +75,7 @@ extension Repository {
             }
         }
         try await tagImported(&report, with: tagID)
+        await measureQuietly(report.imported.map(\.id))
         return report
     }
 
@@ -101,23 +102,9 @@ extension MediaFiles {
         of paths: [String], parallelism: Int = 4,
         progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }
     ) async -> [String: Result<String, Error>] {
-        var hashes: [String: Result<String, Error>] = [:]
-        await withTaskGroup(of: (String, Result<String, Error>).self) { group in
-            var next = paths.makeIterator()
-            func submit() {
-                guard !Task.isCancelled, let path = next.next() else { return }
-                group.addTask(priority: .userInitiated) {
-                    (path, Result { try MediaFiles.hash(contentsOf: path) })
-                }
-            }
-            for _ in 0..<max(1, parallelism) { submit() }
-            while let (path, hash) = await group.next() {
-                hashes[path] = hash
-                await progress(hashes.count, paths.count)
-                submit()
-            }
+        await forEach(paths, parallelism: parallelism, progress: progress) {
+            try MediaFiles.hash(contentsOf: $0)
         }
-        return hashes
     }
 }
 

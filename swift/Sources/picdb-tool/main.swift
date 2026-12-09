@@ -4,6 +4,8 @@
 //                       [--path PATTERN] [--jobs N]
 //   picdb-tool verify-hashes [DATABASE] [--user USER] [--host HOST] [--port PORT]
 //                            [--path PATTERN] [--jobs N]
+//   picdb-tool measure-all [DATABASE] [--user USER] [--host HOST] [--port PORT]
+//                          [--path PATTERN] [--jobs N] [--missing]
 //
 // hash-all hashes the file of every picture (or of those whose path matches
 // the SQL LIKE pattern) and stores the SHA-256. Unreadable files are skipped
@@ -12,7 +14,15 @@
 // verify-hashes hashes the same files without storing anything and lists
 // the pictures whose file differs from the stored hash (id, path) on
 // stdout; unreadable files and pictures without a hash go to stderr. The
-// exit status is 1 if modified pictures were found. Database settings are the app's (PicDB > Settings); arguments
+// exit status is 1 if modified pictures were found.
+//
+// measure-all stores the file size and picture size (width x height) of
+// every picture (or of those whose path matches), for pictures registered
+// before PicDB stored them; with --missing only of pictures without them.
+// Unreadable files are skipped and listed. The database needs
+// scripts/migrate_picture_properties.sql.
+//
+// Database settings are the app's (PicDB > Settings); arguments
 // override them. The password comes from the Keychain entry the app stores,
 // or PGPASSWORD, never from the command line.
 
@@ -31,6 +41,8 @@ struct PicDBTool {
                 try await hashAll(args)
             case "verify-hashes":
                 if try await verifyHashes(args) == false { exit(1) }
+            case "measure-all":
+                try await measureAll(args)
             default:
                 usage()
             }
@@ -46,6 +58,8 @@ struct PicDBTool {
                                        [--path PATTERN] [--jobs N]
                    picdb-tool verify-hashes [DATABASE] [--user USER] [--host HOST] [--port PORT]
                                             [--path PATTERN] [--jobs N]
+                   picdb-tool measure-all [DATABASE] [--user USER] [--host HOST] [--port PORT]
+                                          [--path PATTERN] [--jobs N] [--missing]
 
             """, stderr)
         exit(2)
@@ -55,6 +69,8 @@ struct PicDBTool {
         var parameters: DatabaseParameters
         var pattern = "%"
         var jobs = 4
+        /// measure-all: only pictures without sizes.
+        var missing = false
     }
 
     /// Settings with the command-line overrides; sets up logging.
@@ -79,6 +95,7 @@ struct PicDBTool {
             case "--port": options.parameters.port = number()
             case "--path": options.pattern = value()
             case "--jobs": options.jobs = number()
+            case "--missing": options.missing = true
             case "--help", "-h": usage()
             default:
                 guard !arg.hasPrefix("-") else { usage() }
@@ -98,6 +115,33 @@ struct PicDBTool {
                                           parallelism: parallelism) { done, total in
                 if done % 500 == 0 || done == total { print("  \(done) of \(total) files") }
             }
+        }
+        for (path, reason) in report.skipped.sorted(by: { $0.key < $1.key }) {
+            fputs("Skipping \(path): \(reason)\n", stderr)
+        }
+        print("\(report.updated) pictures updated; \(report.skipped.count) files skipped.")
+    }
+
+    static func measureAll(_ args: [String]) async throws {
+        let options = try options(args)
+        let (pathPattern, parallelism, missing) = (options.pattern, options.jobs, options.missing)
+        print("""
+            Measuring \(missing ? "unmeasured " : "")pictures in \(options.parameters.name) \
+            (path LIKE '\(pathPattern)') ...
+            """)
+        let report = try await Repository.withRepository(options.parameters) { repo in
+            try await repo.measurePictures(pathPattern: pathPattern, onlyMissing: missing,
+                                           parallelism: parallelism) { done, total in
+                if done % 500 == 0 || done == total { print("  \(done) of \(total) files") }
+            }
+        }
+        if report.tableMissing {
+            fputs("""
+                error: the database lacks the table picture_properties. Run \
+                scripts/migrate_picture_properties.sql on it first.
+
+                """, stderr)
+            exit(1)
         }
         for (path, reason) in report.skipped.sorted(by: { $0.key < $1.key }) {
             fputs("Skipping \(path): \(reason)\n", stderr)

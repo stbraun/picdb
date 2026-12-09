@@ -142,6 +142,11 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    For flags, run `scripts/migrate_tag_flags.sql` in the same way; without
    it, PicDB works without flags.
 
+   For file and picture sizes in the editor, run
+   `scripts/migrate_picture_properties.sql` in the same way, then measure
+   the pictures registered so far once with `make measure-all DB=name`.
+   Without the table, the editor shows no sizes.
+
    For the filter by content, run `scripts/migrate_picture_content.sql` in the
    same way and install its models once (about 100 MB, needs Xcode), or copy
    ImageSearch's compiled models:
@@ -184,6 +189,8 @@ make run DB=pictest        # run from the sources (debug build)
 make hash-all DB=npix      # hash every picture file and store it
 make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
 make verify-hashes DB=npix # list pictures whose file changed since hashing
+make measure-all DB=npix   # store file and picture sizes of every picture
+make measure-all DB=npix MISSING=1   # only of pictures without them
 ```
 
 - **Opening the app:** from Finder or the Dock, PicDB opens the database
@@ -197,6 +204,12 @@ make verify-hashes DB=npix # list pictures whose file changed since hashing
   whose file no longer matches its stored hash, reports unreadable files and
   pictures without a hash on stderr, and exits with status 1 if it found
   modified pictures. In the app, **Find Modified Files** (⇧⌘H) lists them.
+- **`measure-all`** runs `picdb-tool measure-all [DATABASE] [--path PATTERN]
+  [--jobs N] [--missing]`. It stores the file size and the picture size
+  (width × height, as displayed) of each picture, for pictures registered
+  before PicDB measured them; `--missing` skips those already measured.
+  Only file headers are read. New imports, **Recalculate Hash** and
+  **Find Modified Files** keep the sizes current.
 - **`picdb-tool`** is installed by `make install` to `~/.local/bin`
   (`BINDIR=…` changes it), so e.g. `picdb-tool verify-hashes npix` works
   from any shell. The make targets above run it from the sources instead.
@@ -219,7 +232,7 @@ make help      # all targets
 | `PicDB` | The macOS app: scenes (main window, Settings, Help), command-line options, logging setup |
 | `PicDBUI` | SwiftUI views and view models, menu commands, Settings and Help; the picture list uses `NSTableView` |
 | `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, face recognition, ImageIO loading, log file |
-| `picdb-tool` | Maintenance commands (`hash-all`, `verify-hashes`) |
+| `picdb-tool` | Maintenance commands (`hash-all`, `verify-hashes`, `measure-all`) |
 | `PicDBCoreTests`, `PicDBUITests` | Swift Testing: pure rules, database tests against `pictest`, view models, the editor in a hosted window |
 | `picdb-spike`, `PicDBListBench` | Measurement tools from the port's trial phase |
 

@@ -72,7 +72,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("Find", [
                 "The **Find** menu in the toolbar and the **Pictures** menu offer searches over the whole database:",
                 "• **Missing Files** (⇧⌘M): pictures whose file no longer exists.",
-                "• **Modified Files** (⇧⌘H): pictures whose file no longer matches its stored hash, for example after editing it. Every file is read, so this takes a while. Pictures without a hash and missing files are not listed; **Recalculate Hash** accepts the new contents.",
+                "• **Modified Files** (⇧⌘H): pictures whose file no longer matches its stored hash, for example after editing it. Every file is read, so this takes a while. Pictures without a hash and missing files are not listed. The file and picture sizes of the listed pictures are updated at once; **Recalculate Hash** accepts the new contents.",
                 "• **Duplicates** (⇧⌘D): pictures with the same content hash.",
                 "• **Pictures Without Tags** (⇧⌘U): up to Max. records untagged pictures.",
                 "A progress bar shows while a search runs; **Cancel** (Esc) stops it and keeps the previous list. When a search finds nothing, a message says so.",
@@ -90,6 +90,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .editingPictures: [
             HelpSection("One picture", [
                 "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The description can have several lines: Return starts a new one, ⌘S saves. The preview below shows images and videos (MPEG files cannot be previewed).",
+                "**Size** shows the file size and the picture size in pixels, as displayed (rotation applied). PicDB measures them on import, with **Recalculate Hash**, and when **Modified Files** finds a changed file. For pictures registered earlier it shows a dash until `picdb-tool measure-all` has run.",
                 "**Persons** lists the people identified in the picture, if there are any; point at them to see aliases and descriptions. Use **Find Person…** (⇧⌘P) to change them.",
             ]),
             HelpSection("Several pictures", [
@@ -141,7 +142,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "• **Quick Look** (Space, ⌘Y): previews the files; the arrow keys move through the list while the preview is open.",
                 "• **Reveal in Finder** (⇧⌘R) and **Copy Path** (⌥⌘C).",
                 "• **Find Person…** (⇧⌘P): names a face and finds more pictures of the person. See **Finding Persons**.",
-                "• **Recalculate Hash**: reads the files again, e.g. after editing them.",
+                "• **Recalculate Hash**: reads the files again, e.g. after editing them, and updates their file and picture sizes.",
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
             ]),
             HelpSection("Deleting", [

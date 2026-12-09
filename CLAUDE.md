@@ -49,7 +49,7 @@ Key modules and responsibilities
   `swift/Sources/PicDBUI/HelpContent.swift`; update it with UI changes
   (menus, shortcuts, context menu). `HelpTests` checks the shortcut table.
 - `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`,
-  `verify-hashes`)
+  `verify-hashes`, `measure-all`)
 
 Picture discovery/import
 - `PicturesModel.importNewMedia(from:recursive:)` is the UI entry point for
@@ -70,6 +70,16 @@ The repository provides `allPicturePaths()` for bulk path comparison during
 filesystem discovery. Keep this query path-only; do not hydrate complete
 `PictureRecord` values or tags when checking whether files are already
 registered.
+
+File and picture sizes
+- Table `picture_properties` (`scripts/migrate_picture_properties.sql`),
+  `Repository+Properties.swift` (`measurePictures`, `properties(ofPicture:)`),
+  `PictureMeasuring.swift` (ImageIO header, AVFoundation for videos; size
+  as displayed). Stored on import, by `recalculateHash` and by
+  `PicturesModel.findModified`; `picdb-tool measure-all` fills older
+  pictures. Shown in the editor only (`PicturesModel.properties`), not
+  loaded with `PictureRecord`. Databases without the table must keep
+  working (`hasPictureProperties` before writing).
 
 Face recognition
 - `FaceRecognition.swift` (Vision + InsightFace model from

@@ -746,6 +746,54 @@ import PicDBTestSupport
         }
     }
 
+    @Test func measurePicturesStoresFileAndPictureSize() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = folder.appendingPathComponent(db.prefix + "image.jpg")
+        try TestImages.writeJPEG(to: image, width: 40, height: 30)
+        let text = folder.appendingPathComponent(db.prefix + "text.jpg")
+        try Data("no picture".utf8).write(to: text)
+        let first = try await repo.addPicture(NewPicture(identifier: name("P"), path: image.path))
+        let second = try await repo.addPicture(NewPicture(identifier: name("P"), path: text.path))
+        let gone = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                        path: folder.path + "/gone.jpg"))
+        #expect(try await repo.properties(ofPicture: first.id) == nil)
+        let ids = [first.id, second.id, gone.id]
+
+        let report = try await repo.measurePictures(ids: ids)
+
+        #expect(report.updated == 2)
+        #expect(Array(report.skipped.keys) == [gone.path])
+        let size = try FileManager.default.attributesOfItem(atPath: image.path)[.size] as? Int
+        #expect(try await repo.properties(ofPicture: first.id)
+                == PictureProperties(fileSize: size ?? -1, width: 40, height: 30))
+        #expect(try await repo.properties(ofPicture: second.id)
+                == PictureProperties(fileSize: 10, width: nil, height: nil))
+
+        // Changed file: measured again, unless only missing ones are asked for.
+        try TestImages.writeJPEG(to: image, width: 20, height: 10)
+        let missing = try await repo.measurePictures(ids: ids, onlyMissing: true)
+        #expect(missing.updated == 0 && missing.skipped.count == 1)
+        #expect(try await repo.properties(ofPicture: first.id)?.width == 40)
+        try await repo.measurePictures(ids: ids)
+        #expect(try await repo.properties(ofPicture: first.id)?.width == 20)
+    }
+
+    @Test func recalculateHashAndImportStorePictureSize() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = folder.appendingPathComponent(db.prefix + "image.jpg")
+        try TestImages.writeJPEG(to: image, width: 40, height: 30)
+
+        let report = try await repo.importNewMedia(in: folder.path, recursive: false, limit: 10)
+
+        let picture = try #require(report.imported.first)
+        #expect(try await repo.properties(ofPicture: picture.id)?.width == 40)
+        try TestImages.writeJPEG(to: image, width: 20, height: 10)
+        try await repo.recalculateHash(of: picture)
+        #expect(try await repo.properties(ofPicture: picture.id)?.width == 20)
+    }
+
     @Test func importNewMediaSkipsRegisteredAndUnreadableFiles() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

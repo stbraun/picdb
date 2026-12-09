@@ -337,7 +337,8 @@ extension Repository {
         try await change(.pictureGroups, owners: pictureIDs, adding: adding, removing: removing)
     }
 
-    /// Hash the picture's file again and save it (Recalculate hash).
+    /// Hash the picture's file again and save it (Recalculate hash), with
+    /// its file and picture size.
     ///
     /// - Throws: `.invalidFile` for remote references or missing files.
     @discardableResult
@@ -351,6 +352,7 @@ extension Repository {
             try MediaFiles.hash(contentsOf: url.path)
         }.value
         try await updatePicture(updated)
+        await measureQuietly([picture.id])
         return updated
     }
 

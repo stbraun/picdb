@@ -105,6 +105,9 @@ public final class PicturesModel {
     public private(set) var isSaving = false
     /// Persons identified in the edited picture; empty for several pictures.
     public private(set) var persons: [Person] = []
+    /// File and picture size of the edited picture; nil for several
+    /// pictures, or if not measured yet.
+    public private(set) var properties: PictureProperties?
 
     public var isDirty: Bool {
         draft != baseline || tagSelection.hasChanges || groupSelection.hasChanges
@@ -194,8 +197,9 @@ public final class PicturesModel {
         }
     }
 
-    /// Pictures whose files no longer match their stored hashes. Pictures
-    /// without a hash and missing files are not listed.
+    /// Pictures whose files no longer match their stored hashes; their
+    /// file and picture sizes are updated. Pictures without a hash and
+    /// missing files are not listed.
     public func findModified() {
         run(.modified, activity: "Loading pictures…",
             whenEmpty: Notice(title: "No Modified Files",
@@ -203,7 +207,11 @@ public final class PicturesModel {
             let result = try await repo.verifyPictureHashes { done, total in
                 await report(Activity(title: "Checking hashes…", done: done, total: total))
             }
-            return try await repo.pictures(ids: result.modified.map(\.id))
+            let ids = result.modified.map(\.id)
+            // The hash stays until the user accepts the change (Recalculate
+            // Hash); the sizes follow the file at once.
+            await repo.measureQuietly(ids)
+            return try await repo.pictures(ids: ids)
         }
     }
 
@@ -440,6 +448,7 @@ public final class PicturesModel {
             loadEditor(pictures, groupsByPicture: groupsByPicture)
         }
         await loadPersons()
+        await loadProperties()
     }
 
     /// Persons of a picture may have changed (Find Person sheet closed):
@@ -462,9 +471,21 @@ public final class PicturesModel {
         }
     }
 
+    /// Load the file and picture size for the editor.
+    func loadProperties() async {
+        guard editedIDs.count == 1, let id = editedIDs.first else {
+            properties = nil
+            return
+        }
+        await app.perform {
+            let found = try await app.repository.properties(ofPicture: id)
+            if editedIDs == [id] { properties = found }
+        }
+    }
+
     private func loadEditor(_ pictures: [PictureRecord], groupsByPicture: [Int: Set<Int>]) {
         let ids = pictures.map(\.id).sorted()
-        if ids != editedIDs { persons = [] }
+        if ids != editedIDs { persons = []; properties = nil }
         editedIDs = ids
         if pictures.count == 1, let picture = pictures.first {
             baseline = Draft(identifier: picture.identifier, path: picture.path,
@@ -481,6 +502,7 @@ public final class PicturesModel {
     private func resetEditor() {
         editedIDs = []
         persons = []
+        properties = nil
         draft = nil
         baseline = nil
         tagSelection = .empty
@@ -530,9 +552,8 @@ public final class PicturesModel {
     }
 
     /// Delete the selected pictures (Python: delete dialog). Files go to the
-    /// Trash only if asked.
-    /// Delete the selected pictures; afterwards `next` is selected if
-    /// nothing selected is left (see `PictureListCoordinator.neighbor`).
+    /// Trash only if asked. Afterwards `next` is selected if nothing
+    /// selected is left (see `PictureListCoordinator.neighbor`).
     public func deleteSelected(moveFilesToTrash: Bool, thenSelect next: Int? = nil) async {
         await delete(pictures.filter { selection.contains($0.id) },
                      moveFilesToTrash: moveFilesToTrash)
@@ -598,6 +619,7 @@ public final class PicturesModel {
             }
         }
         await refresh(targets.map(\.id))
+        await loadProperties()
         if !failures.isEmpty {
             app.errorMessage = "Hash not recalculated for:\n" + failures.joined(separator: "\n")
         }
