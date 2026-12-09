@@ -11,6 +11,10 @@ public enum MediaFiles {
         "heic", "heif", "psd", "psb", "mp4", "mov", "mpg",
     ]
 
+    /// Extensions of videos, lower case; files with other extensions count
+    /// as pictures (filter, measuring).
+    public static let videoExtensions: Set<String> = ["mp4", "mov", "mpg"]
+
     /// SHA-256 of the file as lower-case hex, read in 1 MiB chunks
     /// (hash_picture). Identical to Python's hexdigest.
     public static func hash(contentsOf path: String) throws -> String {

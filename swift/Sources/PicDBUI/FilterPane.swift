@@ -26,6 +26,14 @@ struct FilterPane: View {
                         .help("Without this, only pictures analyzed before are found, "
                               + "which is much faster")
                 }
+                LabeledContent("Show") {
+                    HStack {
+                        Toggle("Pictures", isOn: $model.includesPictures)
+                        Toggle("Videos", isOn: $model.includesVideos)
+                    }
+                }
+                .help("Videos are MP4, MPEG and QuickTime files; everything else counts "
+                      + "as a picture")
                 TextField("Max. records", value: $model.limit, format: .number)
                     .frame(maxWidth: 160)
             }

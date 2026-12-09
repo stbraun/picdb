@@ -386,6 +386,28 @@ import PicDBTestSupport
         #expect(found.map(\.id) == [picture.id])
     }
 
+    @Test func filterSelectsPicturesAndVideos() async throws {
+        func add(_ file: String) async throws -> Int {
+            try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                 path: "/path/\(db.prefix)k/\(file)")).id
+        }
+        let photo = try await add("a.jpg")
+        let raw = try await add("b.psd")
+        let movie = try await add("c.MOV")
+        let clip = try await add("d.mp4")
+        let mpeg = try await add("e.mpg")
+        func found(pictures: Bool, videos: Bool) async throws -> [Int] {
+            try await repo.pictures(matching: PictureFilter(
+                path: "/path/\(db.prefix)k/%", limit: nil,
+                includesPictures: pictures, includesVideos: videos)).map(\.id)
+        }
+        #expect(try await found(pictures: true, videos: true)
+                == [photo, raw, movie, clip, mpeg])
+        #expect(try await found(pictures: true, videos: false) == [photo, raw])
+        #expect(try await found(pictures: false, videos: true) == [movie, clip, mpeg])
+        #expect(try await found(pictures: false, videos: false).isEmpty)
+    }
+
     @Test func filterAppliesPathDescriptionLimitAndOrder() async throws {
         let a = try await repo.addPicture(NewPicture(identifier: name("Pa"), path: "/path/\(db.prefix)f/a.jpg",
                                                      description: "beach"))

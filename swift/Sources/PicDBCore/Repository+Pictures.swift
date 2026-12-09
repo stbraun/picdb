@@ -19,10 +19,15 @@ public struct PictureFilter: Sendable, Equatable {
     public var excludedGroupIDs: [Int] = []
     /// Pictures with one of these tags, or a tag below it, are excluded.
     public var excludedTagIDs: [Int] = []
+    /// Include pictures, i.e. files that are not videos.
+    public var includesPictures = true
+    /// Include videos (`MediaFiles.videoExtensions`).
+    public var includesVideos = true
 
     public init(path: String = "%", description: String = "%", limit: Int? = 500,
                 groupIDs: [Int] = [], tagIDs: [Int] = [],
-                excludedGroupIDs: [Int] = [], excludedTagIDs: [Int] = []) {
+                excludedGroupIDs: [Int] = [], excludedTagIDs: [Int] = [],
+                includesPictures: Bool = true, includesVideos: Bool = true) {
         self.path = path
         self.description = description
         self.limit = limit
@@ -30,6 +35,8 @@ public struct PictureFilter: Sendable, Equatable {
         self.tagIDs = tagIDs
         self.excludedGroupIDs = excludedGroupIDs
         self.excludedTagIDs = excludedTagIDs
+        self.includesPictures = includesPictures
+        self.includesVideos = includesVideos
     }
 }
 
@@ -116,10 +123,13 @@ extension Repository {
     private static func query(_ columns: String, matching filter: PictureFilter) -> PostgresQuery {
         // Exclusions cover whole subtrees; inclusions require every id (one
         // INTERSECT per id in the Python version).
-        """
+        let videos = MediaFiles.videoExtensions.sorted().map { "%." + $0 }
+        return """
         SELECT \(unescaped: columns) FROM pictures p
         WHERE p.path LIKE \(filter.path)
           AND COALESCE(p.description, '') LIKE \(filter.description)
+          AND (CASE WHEN lower(p.path) LIKE ANY(\(videos)) THEN \(filter.includesVideos)
+                    ELSE \(filter.includesPictures) END)
           AND NOT EXISTS (
             SELECT 1 FROM picture2group x WHERE x.picture = p.id AND x."group" IN (
               WITH RECURSIVE subtree(id) AS (

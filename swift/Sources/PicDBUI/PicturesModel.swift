@@ -64,6 +64,9 @@ public final class PicturesModel {
     public var contentText = ""
     /// Analyze new and changed pictures before filtering by content.
     public var scanContent = true
+    /// Load pictures and videos; both by default.
+    public var includesPictures = true
+    public var includesVideos = true
     @ObservationIgnored var contentEngine = ContentSearch.Engine.mobileCLIP
     public var tagChoices: [Int: FilterChoice] = [:]
     public var groupChoices: [Int: FilterChoice] = [:]
@@ -143,7 +146,8 @@ public final class PicturesModel {
             limit: max(limit, 0),
             groupIDs: ids(groupChoices, .include), tagIDs: ids(tagChoices, .include),
             excludedGroupIDs: ids(groupChoices, .exclude),
-            excludedTagIDs: ids(tagChoices, .exclude))
+            excludedTagIDs: ids(tagChoices, .exclude),
+            includesPictures: includesPictures, includesVideos: includesVideos)
     }
 
     // MARK: Actions (buttons of the Python control frame)
@@ -403,6 +407,8 @@ public final class PicturesModel {
         limit = Self.defaultLimit
         contentText = ""
         contentNote = nil
+        includesPictures = true
+        includesVideos = true
         tagChoices = [:]
         groupChoices = [:]
         pictures = []

@@ -130,6 +130,8 @@ typealias Tag = PicDBCore.Tag
     @Test func resetRestoresDefaults() {
         model.pathPattern = "x"
         model.limit = 3
+        model.includesPictures = false
+        model.includesVideos = false
         model.cycleChoice(forGroup: 1)
         model.selection = [5]
         model.reset()

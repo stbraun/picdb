@@ -5,10 +5,6 @@ import Foundation
 import ImageIO
 
 extension MediaFiles {
-    /// Extensions of videos, measured with AVFoundation; everything else
-    /// with ImageIO.
-    static let videoExtensions: Set<String> = ["mp4", "mov", "mpg"]
-
     /// File size and picture size of the file at `path` (a local path).
     /// The picture size is nil if the file cannot be read as an image or
     /// video.
