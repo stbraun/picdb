@@ -145,7 +145,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
             ]),
             HelpSection("Deleting", [
-                "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash. Before files go to the Trash, PicDB asks once more; you can turn this question off in Settings.",
+                "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash. Before files go to the Trash, PicDB asks once more; you can turn this question off in Settings. Afterwards the next picture in the list is selected (the previous one at the end of the list), so you can go on with the keyboard.",
                 "When a group loses its last picture, by deleting pictures or by removing them from it in the editor, PicDB asks whether to delete the group, too. Groups with subgroups are only offered if the subgroups go as well.",
             ]),
         ]

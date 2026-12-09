@@ -275,6 +275,19 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
         select(ids)
     }
 
+    /// The picture to select once `ids` have left the list, in the order
+    /// shown: the first remaining one after the first of them, else the
+    /// last one before it. nil when none of them is listed or nothing
+    /// remains.
+    func neighbor(afterRemoving ids: Set<Int>) -> Int? {
+        Self.neighbor(afterRemoving: ids, in: rows)
+    }
+
+    static func neighbor(afterRemoving ids: Set<Int>, in rows: [PictureRecord]) -> Int? {
+        guard let first = rows.firstIndex(where: { ids.contains($0.id) }) else { return nil }
+        return (rows[first...].first { !ids.contains($0.id) } ?? rows[..<first].last)?.id
+    }
+
     private var selectedIDs: Set<Int> {
         Set(selectedIndexes.compactMap { rows.indices.contains($0) ? rows[$0].id : nil })
     }

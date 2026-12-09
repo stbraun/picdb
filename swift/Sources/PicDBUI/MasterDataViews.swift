@@ -698,9 +698,12 @@ struct PictureSample: View {
         .pictureDeletionDialogs(isPresented: $confirmingDelete, count: selected.count) { trash in
             guard let model = pictureTab?.model else { return }
             let doomed = selected
+            let next = handle.coordinator?.neighbor(afterRemoving: Set(doomed.map(\.id)))
             Task {
                 selection.subtract(await model.delete(doomed, moveFilesToTrash: trash))
                 await changed()
+                // Keyboard navigation goes on from the neighbor.
+                if selection.isEmpty, let next { selection = [next] }
             }
         }
         .confirmationDialog(rejectionTitle, isPresented: $confirmingRejection) {

@@ -531,9 +531,14 @@ public final class PicturesModel {
 
     /// Delete the selected pictures (Python: delete dialog). Files go to the
     /// Trash only if asked.
-    public func deleteSelected(moveFilesToTrash: Bool) async {
+    /// Delete the selected pictures; afterwards `next` is selected if
+    /// nothing selected is left (see `PictureListCoordinator.neighbor`).
+    public func deleteSelected(moveFilesToTrash: Bool, thenSelect next: Int? = nil) async {
         await delete(pictures.filter { selection.contains($0.id) },
                      moveFilesToTrash: moveFilesToTrash)
+        if selection.isEmpty, let next, pictures.contains(where: { $0.id == next }) {
+            selection = [next]
+        }
     }
 
     /// Delete these pictures, also from this list (the picture lists of the

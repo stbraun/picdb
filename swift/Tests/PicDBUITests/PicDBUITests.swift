@@ -342,6 +342,33 @@ typealias Tag = PicDBCore.Tag
     }
 }
 
+@MainActor @Suite struct PictureListNeighborTests {
+    private let rows = (1...5).map {
+        PictureRecord(id: $0 * 10, identifier: "P\($0)", path: "/p/\($0).jpg")
+    }
+
+    private func neighbor(_ ids: Set<Int>) -> Int? {
+        PictureListCoordinator.neighbor(afterRemoving: ids, in: rows)
+    }
+
+    @Test func selectsTheNextPicture() {
+        #expect(neighbor([20]) == 30)
+        #expect(neighbor([20, 30]) == 40)
+        #expect(neighbor([20, 40]) == 30)
+    }
+
+    @Test func selectsThePreviousPictureAtTheEnd() {
+        #expect(neighbor([50]) == 40)
+        #expect(neighbor([40, 50]) == 30)
+    }
+
+    @Test func nothingLeftOrNothingListed() {
+        #expect(neighbor(Set(rows.map(\.id))) == nil)
+        #expect(neighbor([99]) == nil)
+        #expect(neighbor([]) == nil)
+    }
+}
+
 @Suite struct HelpTests {
     @Test func everyParagraphIsValidMarkdown() throws {
         for topic in HelpTopic.allCases {

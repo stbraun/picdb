@@ -61,7 +61,9 @@ public struct PicturesView: View {
         .onChange(of: model.filteredLoads) { focusList() }
         .task { await runAutomation() }
         .pictureDeletionDialogs(isPresented: $confirmingDelete, count: model.selection.count) {
-            trash in Task { await model.deleteSelected(moveFilesToTrash: trash) }
+            trash in
+            let next = listHandle.coordinator?.neighbor(afterRemoving: model.selection)
+            Task { await model.deleteSelected(moveFilesToTrash: trash, thenSelect: next) }
         }
         .confirmationDialog(rejectionTitle, isPresented: $confirmingRejection) {
             Button("Remove Name", role: .destructive) { Task { await model.rejectPerson() } }
