@@ -81,6 +81,12 @@ File and picture sizes
   loaded with `PictureRecord`. Databases without the table must keep
   working (`hasPictureProperties` before writing).
 
+Kind of file
+- The picture filter's Pictures/Videos checkboxes
+  (`PictureFilter.includesPictures`/`includesVideos`) go into
+  `Repository.query(_:matching:)`; videos are `MediaFiles.videoExtensions`
+  (`.mp4`, `.mov`, `.mpg`), everything else counts as a picture.
+
 Face recognition
 - `FaceRecognition.swift` (Vision + InsightFace model from
   `~/Library/Application Support/PicDB/Models`, `make face-model`; never

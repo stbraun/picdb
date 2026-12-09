@@ -70,6 +70,13 @@ PostgreSQL database. The former Python app is gone; the git tag
   installed by `make content-models`.
 - Flags: up to five tags with a color per database (`tag_flags`,
   `Repository+Flags`); databases without the table have no flags.
+- File and picture sizes (`picture_properties`, `Repository+Properties`,
+  `PictureMeasuring.swift`): stored on import, by Recalculate Hash and
+  Modified Files, filled for older pictures by `picdb-tool measure-all`;
+  shown in the editor only. Databases without the table show no sizes.
+- The picture filter can leave out pictures or videos
+  (`PictureFilter.includesPictures`/`includesVideos`; videos by extension,
+  `MediaFiles.videoExtensions`).
 - See skill `picdb-persistence` for persistence rules.
 
 ## Releases & Packaging

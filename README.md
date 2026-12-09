@@ -11,8 +11,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
 ## Features
 
 - **Pictures:**
-  - **Filter** on path and description (SQL `LIKE` patterns) and max.
-    records, plus tag and group outlines where each entry is *not used*,
+  - **Filter** on path and description (SQL `LIKE` patterns), on the kind
+    of file (pictures, videos or both) and max. records, plus tag and group outlines where each entry is *not used*,
     *required* or *excluded* (excluding an entry also excludes its subtree).
     **Content** finds pictures by a description of what they show (in
     English, e.g. *beach at sunset*), the best matches first. Pictures are
@@ -44,7 +44,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
   - **Editor**, for one picture: identifier, path, description, the
-    names of identified persons, and tag/group checkboxes. Descriptions
+    names of identified persons, file size and picture size (width ×
+    height), and tag/group checkboxes. Descriptions
     of pictures, tags, groups and persons can have several lines.
   - **Editor**, for several pictures: only the checkboxes, for mass
     assignment. An entry that only some of the pictures have shows a dash.
@@ -57,6 +58,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     Trash. Moving files to the Trash needs a second confirmation, unless
     it is turned off in Settings. When a group loses its last picture
     (deleted, or removed in the editor), PicDB offers to delete the group.
+    Afterwards the next picture in the list is selected, so you can go on
+    with the keyboard.
   - **Preview** with EXIF orientation and color profiles applied, including
     HEIC and PSD. MP4 and MOV play inline.
 - **Tags and groups:** an outline with descriptions, a quick search, and a

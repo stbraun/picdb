@@ -15,7 +15,11 @@ user-invocable: true
 - `Repository` (a `Sendable` struct over `PostgresClient`) has extensions per
   entity: `Repository+Tags`, `+Groups`, `+Pictures`, `+Persons`, `+Content`; `Repository+Scan`
   analyzes many files; import, rehash and hash
-  verification (`verifyPictureHashes`, read-only) are in `MediaImport.swift`.
+  verification (`verifyPictureHashes`, read-only) are in `MediaImport.swift`;
+  file and picture sizes (`measurePictures`, `properties(ofPicture:)`,
+  table `picture_properties`) in `Repository+Properties` with the measuring
+  in `PictureMeasuring.swift` (`MediaFiles.forEach` runs any per-file work
+  in parallel).
 - Start the pool with `startPool()` (or use `Repository.withRepository`)
   before the first query; it returns once the pool task is running.
 - Reads use `read { db in ... }`, writes `transaction { db in ... }`: one
@@ -58,6 +62,13 @@ user-invocable: true
   (`PicDBError.flags`). Without the table, reads return no flags.
   Picture flags come from the loaded tags (ancestors included); groups use
   `flaggedTagsOfGroups()`.
+- `picture_properties` is optional, too: ask `hasPictureProperties(on:)`
+  before writing; reads return nil without it. Width and height are as
+  displayed (EXIF orientation, video transform) and NULL when unreadable;
+  PostgresNIO cannot bind arrays with NULLs, so batches send 0 and use
+  `NULLIF`.
+- The filter's kind of file is part of `Repository.query(_:matching:)`, so
+  every filtered load (also by content) honours it.
 - Picture loads also fill `personIDs` and `unnamedFaces` (faces without a
   person, apart from those marked as not relevant) next to `personNames`.
 - `FaceRecognition.similarity` and `References` (matching) use Accelerate;

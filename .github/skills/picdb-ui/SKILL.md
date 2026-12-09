@@ -18,7 +18,10 @@ user-invocable: true
 - Pictures tab:
   - `PicturesModel` holds the filter criteria, the list, and the editor
     state (`Draft`, `AssignmentSelection` for tags and groups)
-  - it also does save, delete, recalculate hash and import
+  - it also does save, delete, recalculate hash and import; the editor
+    shows `PicturesModel.properties` (file and picture size, loaded per
+    selection); the filter has Pictures/Videos checkboxes
+    (`includesPictures`, `includesVideos`, on after Reset)
   - `PicturesView` with `FilterPane`, the picture list, `PictureEditor` and
     `PicturePreview`
   - the list is `PictureTable` (an `NSTableView` wrapper) or `PictureGrid`
@@ -34,7 +37,8 @@ user-invocable: true
     `handlePictureListKey` (Space, ⌘↓, ⌫, Home/End, ⌥↑/⌥↓, Page Up/Down,
     ⌃F/⌃B); `QuickLookController` drives the Quick Look panel. Add list
     functions there so both views get them; `PictureListKeysTests` covers
-    paging and Home/End
+    paging and Home/End. After a delete, `neighbor(afterRemoving:)` (in the
+    order shown) gives the picture to select next
   - Find functions report progress through `PicturesModel.activity`
     (overlay with Cancel) and an empty result through `notice`
   - descriptions (pictures, tags, groups, persons): `DescriptionEditor`,
