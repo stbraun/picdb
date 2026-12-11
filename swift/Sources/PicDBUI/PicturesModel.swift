@@ -25,6 +25,8 @@ public final class PicturesModel {
     /// What the list currently shows.
     public enum Listing: Equatable, Sendable {
         case empty, filtered, missing, modified, duplicates, untagged, imported
+        /// Taken over from the Tags, Groups or Persons tab.
+        case collected
         case person(Person)
 
         public var title: String {
@@ -36,6 +38,7 @@ public final class PicturesModel {
             case .duplicates: "Duplicates (same hash)"
             case .untagged: "Pictures without tags"
             case .imported: "Imported pictures"
+            case .collected: "Pictures from other tabs"
             case .person(let person): "Pictures of \(person.identifier)"
             }
         }
@@ -83,6 +86,9 @@ public final class PicturesModel {
     /// Counts finished Load Pictures runs, so the view can move the focus
     /// to the list afterwards.
     public private(set) var filteredLoads = 0
+    /// Set by `show(_:appending:)`; the Pictures view moves the focus to
+    /// the list and clears it (it may appear only after the tab switch).
+    public var listFocusRequested = false
     public private(set) var activity: Activity?
     public var notice: Notice?
     /// The Persons tab asks for the Find Person by Name sheet.
@@ -186,6 +192,24 @@ public final class PicturesModel {
             if unreadable > 0 { note += ", \(unreadable) files not readable" }
             if !scan, matches.notAnalyzed > 0 { note += ", \(matches.notAnalyzed) not analyzed yet" }
             return Found(pictures: matches.pictures, contentNote: note)
+        }
+    }
+
+    /// Pictures of the Tags, Groups or Persons tab, selected for editing.
+    /// Appending keeps the listed pictures in place and adds the others at
+    /// the end; either way the list becomes "Pictures from other tabs".
+    public func show(_ shown: [PictureRecord], appending: Bool) {
+        let ids = shown.map(\.id)
+        guard !ids.isEmpty else { return }
+        let listed = appending ? pictures : []
+        search(.collected, activity: "Loading pictures…") { repo, _ in
+            // Fresh rows: the other tab's may be older than the database.
+            let fresh = try await repo.pictures(ids: ids)
+            let byID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let listedIDs = Set(listed.map(\.id))
+            let result = listed.map { byID[$0.id] ?? $0 }
+                + fresh.filter { !listedIDs.contains($0.id) }
+            return Found(pictures: result, selection: Set(byID.keys))
         }
     }
 
@@ -692,6 +716,8 @@ public final class PicturesModel {
         var suggestedFaces: [Int: Int] = [:]
         var unreadableFiles = 0
         var contentNote: String?
+        /// Replaces the selection; nil keeps what is still listed.
+        var selection: Set<Int>?
     }
 
     private func search(_ listing: Listing, activity title: String? = nil,
@@ -719,9 +745,10 @@ public final class PicturesModel {
                 unreadableFiles = found.unreadableFiles
                 contentNote = found.contentNote
                 self.listing = listing
-                selection = selection.intersection(result.map(\.id))
+                selection = found.selection ?? selection.intersection(result.map(\.id))
                 if result.isEmpty { notice = whenEmpty }
                 if listing == .filtered { filteredLoads += 1 }
+                if found.selection != nil { listFocusRequested = true }
             }
             if !Task.isCancelled {
                 isLoading = false

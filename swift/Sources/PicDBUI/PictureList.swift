@@ -70,6 +70,8 @@ public struct PictureListActions {
     public var findPerson: (@MainActor (PictureRecord) -> Void)?
     /// Confirm or reject the listed person.
     public var personActions: [PersonAction] = []
+    /// Show in Picture List (Tags, Groups and Persons tabs).
+    public var showInPictureList: (@MainActor () -> Void)?
 
     public struct PersonAction {
         var title: String
@@ -80,11 +82,13 @@ public struct PictureListActions {
     public init(delete: (@MainActor () -> Void)? = nil,
                 recalculateHash: (@MainActor () -> Void)? = nil,
                 findPerson: (@MainActor (PictureRecord) -> Void)? = nil,
-                personActions: [PersonAction] = []) {
+                personActions: [PersonAction] = [],
+                showInPictureList: (@MainActor () -> Void)? = nil) {
         self.delete = delete
         self.recalculateHash = recalculateHash
         self.findPerson = findPerson
         self.personActions = personActions
+        self.showInPictureList = showInPictureList
     }
 }
 
@@ -440,6 +444,11 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
                      keyEquivalent: "")
         menu.addItem(withTitle: "Copy Path", action: #selector(copyPathClicked),
                      keyEquivalent: "")
+        if actions.showInPictureList != nil {
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Show in Picture List", action: #selector(showInListClicked),
+                         keyEquivalent: "")
+        }
         let targets = actionPictures
         let canFind = actions.findPerson != nil && targets.count == 1
             && FaceRecognition.canSearch(targets[0].path)
@@ -535,6 +544,12 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     @objc func hashClicked() {
         selectClickedRow()
         let action = actions.recalculateHash
+        Task { @MainActor in action?() }
+    }
+
+    @objc func showInListClicked() {
+        selectClickedRow()
+        let action = actions.showInPictureList
         Task { @MainActor in action?() }
     }
 

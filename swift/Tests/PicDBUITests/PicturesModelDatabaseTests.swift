@@ -218,6 +218,32 @@ import PicDBTestSupport
         #expect(!model.pictures.contains { $0.id == kept.id })
     }
 
+    @Test func showPicturesFromOtherTabsReplacesOrAppends() async throws {
+        let listed = try await picture()
+        let first = try await picture()
+        let second = try await picture()
+        model.show([listed], appending: false)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+
+        model.show([first], appending: true)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.listing == .collected)
+        #expect(model.pictures.map(\.id) == [listed.id, first.id])
+        #expect(model.selection == [first.id])
+        #expect(model.listFocusRequested)
+
+        // Already listed pictures are not doubled.
+        model.show([first, second], appending: true)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.pictures.map(\.id) == [listed.id, first.id, second.id])
+        #expect(model.selection == [first.id, second.id])
+
+        model.show([second], appending: false)
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.pictures.map(\.id) == [second.id])
+        #expect(model.selection == [second.id])
+    }
+
     @Test func emptySearchResultShowsNotice() async throws {
         model.limit = 0
         model.findUntagged()

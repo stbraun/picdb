@@ -674,12 +674,24 @@ struct PictureSample: View {
     @State private var confirmingRejection = false
     /// Picture of the Find Person sheet.
     @State private var personPicture: PictureRecord?
+    /// Pictures for Show in Picture List while asking Replace or Append.
+    @State private var picturesToShow: [PictureRecord] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(note).font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                if pictureTab != nil {
+                    Button("Show in Picture List", systemImage: "arrow.up.forward.square") {
+                        showInPictureList()
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .disabled(selection.isEmpty)
+                    .help("Show the selected pictures in the Pictures tab for editing")
+                }
                 PictureListModeControls(mode: $listMode, thumbnailSize: $thumbnailSize)
                     .controlSize(.small)
             }
@@ -705,6 +717,16 @@ struct PictureSample: View {
                 // Keyboard navigation goes on from the neighbor.
                 if selection.isEmpty, let next { selection = [next] }
             }
+        }
+        .confirmationDialog("The picture list already shows pictures",
+                            isPresented: Binding(get: { !picturesToShow.isEmpty },
+                                                 set: { if !$0 { picturesToShow = [] } })) {
+            Button("Replace") { finishShowing(appending: false) }
+            Button("Append") { finishShowing(appending: true) }
+            Button("Cancel", role: .cancel) { picturesToShow = [] }
+        } message: {
+            Text("Replace the pictures in the Pictures tab with the \(picturesToShow.count) "
+                 + "selected, or append them to the list?")
         }
         .confirmationDialog(rejectionTitle, isPresented: $confirmingRejection) {
             Button("Remove Name", role: .destructive) {
@@ -753,10 +775,34 @@ struct PictureSample: View {
                 [PictureListActions.PersonAction(
                     title: "Not \(person.identifier)", applies: { !$0.isEmpty },
                     action: { confirmingRejection = true })]
-            } ?? [])
+            } ?? [],
+            showInPictureList: showInPictureList)
     }
 
     private var selected: [PictureRecord] { pictures.filter { selection.contains($0.id) } }
+
+    /// The selection to the Pictures tab; asks Replace or Append when its
+    /// list is not empty.
+    private func showInPictureList() {
+        guard let model = pictureTab?.model, !selected.isEmpty else { return }
+        if model.pictures.isEmpty {
+            show(selected, appending: false)
+        } else {
+            picturesToShow = selected
+        }
+    }
+
+    private func finishShowing(appending: Bool) {
+        let shown = picturesToShow
+        picturesToShow = []
+        show(shown, appending: appending)
+    }
+
+    private func show(_ shown: [PictureRecord], appending: Bool) {
+        guard let pictureTab, !shown.isEmpty else { return }
+        pictureTab.model.show(shown, appending: appending)
+        pictureTab.show()
+    }
 
     private var rejectionTitle: String {
         let count = selected.count

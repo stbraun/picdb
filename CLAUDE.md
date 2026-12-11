@@ -33,7 +33,9 @@ Key modules and responsibilities
   functions go there; the picture lists of the Tags, Groups and Persons
   tabs (`PictureSample`) get the same actions through `PictureTabLink`
   (the shared `PicturesModel`), with the delete questions of
-  `PictureDeletion.swift`; the tag and group trees are an
+  `PictureDeletion.swift`; Show in Picture List hands their selection to
+  the Pictures tab (`PicturesModel.show(_:appending:)`, asking Replace or
+  Append when its list is not empty); the tag and group trees are an
   `NSOutlineView` wrapper (`HierarchyOutline.swift`, folding state in
   `TreeOutline.swift`) because SwiftUI `List` logs AppKit reentrancy
   warnings when rows are inserted; menu-bar commands and shortcuts

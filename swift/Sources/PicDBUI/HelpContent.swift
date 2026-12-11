@@ -123,7 +123,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Persons** (⌘4) lists everyone you named, with aliases and the number of confirmed pictures. Select a person to edit the **name**, a **description** and **aliases** (one per line), and to see the confirmed pictures. **Save** (⌘S) stores the changes.",
                 "An **alias** is another name of the same person, such as a nickname. It works wherever you enter a name: in the searches, the group filter, and when you name a face. A name or alias can belong to one person only.",
                 "**Find Pictures…** looks for more pictures of the person in the Pictures tab. **Delete…** (⌫) deletes the person.",
-                "The confirmed pictures have the context menu of the picture list. **Not …** there removes the name from the selected pictures, after asking, and remembers that these faces are not this person.",
+                "The confirmed pictures have the context menu of the picture list, with **Show in Picture List** as in the Tags and Groups tabs. **Not …** there removes the name from the selected pictures, after asking, and remembers that these faces are not this person.",
                 "Deleting a person removes the name from all pictures, after asking; pictures and files stay. If the person's pictures are listed, the list is emptied. Persons cannot be changed or deleted while a search runs in the Pictures tab.",
             ]),
             HelpSection("The result", [
@@ -165,6 +165,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("Creating and editing", [
                 "**New** (⌘N) creates a top-level entry, **New Below Selection** (⇧⌘N) a child of the selected one. Identifiers must be unique among siblings only: *2024* can exist below several parents.",
                 "Select an entry to edit its identifier and description (several lines; Return starts a new one). The details show its full path, how many pictures have it, and sample pictures, as a table or as thumbnails (switch with the buttons above them; the Tags and Groups tabs share the choice, independent of the Pictures tab). They have the same context menu and keys as the picture list, including **Find Person…**, **Recalculate Hash** and **Delete…**.",
+                "**Show in Picture List** (context menu, or the button above the pictures) shows the selected pictures in the Pictures tab, selected for editing. If the picture list is not empty, PicDB asks whether to **replace** its pictures or **append** the new ones; pictures already listed keep their place.",
                 "For a group, you can also assign tags; they are saved at once.",
             ]),
             HelpSection("Flags", [

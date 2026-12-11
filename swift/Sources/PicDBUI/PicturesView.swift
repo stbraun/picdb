@@ -59,6 +59,11 @@ public struct PicturesView: View {
         .focusedSceneValue(\.picturesCommands, isActive ? commands : nil)
         .task(id: model.selection) { await model.selectionChanged() }
         .onChange(of: model.filteredLoads) { focusList() }
+        .onChange(of: model.listFocusRequested, initial: true) {
+            guard model.listFocusRequested else { return }
+            model.listFocusRequested = false
+            focusList()
+        }
         .task { await runAutomation() }
         .pictureDeletionDialogs(isPresented: $confirmingDelete, count: model.selection.count) {
             trash in
