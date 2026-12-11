@@ -74,6 +74,11 @@ user-invocable: true
    (`git log --oneline v<previous>..HEAD`): `README.md`, `CLAUDE.md`,
    `.github/copilot-instructions.md`, `.github/skills/*`, the Help text
    (`swift/Sources/PicDBUI/HelpContent.swift`) and stale notes in `docs/`.
+   If the schema changed (`scripts/setup_db.sql`, new `scripts/migrate_*.sql`),
+   update all three ER diagrams: the Mermaid diagram in the README's
+   *Database* section, the one in `docs/db_er.md`, and the hand-drawn
+   `docs/db_er.svg` (render it to check the layout, e.g. `qlmanage -t`).
+   Compare their tables and columns with `setup_db.sql`.
    Commit them before bumping, so the tag includes them.
 3. `make bump ...`
 4. `make install`; start it once and check the version in the status bar
