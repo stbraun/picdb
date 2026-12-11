@@ -418,14 +418,10 @@ struct OneLineField: View {
 struct PictureTextField: View {
     let model: PicturesModel
     @State private var editing = false
-    @State private var draft = ""
 
     var body: some View {
         if let text = model.pictureText {
-            Button {
-                draft = text
-                editing = true
-            } label: {
+            Button { editing = true } label: {
                 HStack(spacing: 4) {
                     if model.pictureTextIsEdited {
                         Image(systemName: "pencil").help("Corrected by hand")
@@ -439,39 +435,65 @@ struct PictureTextField: View {
             .buttonStyle(.plain)
             .help("Click to show and correct the text")
             .accessibilityLabel("Text \(text.isEmpty ? "none" : text)")
-            .popover(isPresented: $editing, arrowEdge: .bottom) { editor(original: text) }
+            .popover(isPresented: $editing, arrowEdge: .bottom) {
+                TextCorrectionEditor(
+                    original: text, isEdited: model.pictureTextIsEdited,
+                    save: { corrected in
+                        editing = false
+                        Task { await model.saveText(corrected) }
+                    },
+                    recognizeAgain: {
+                        editing = false
+                        Task { await model.recognizeTextAgain() }
+                    },
+                    cancel: { editing = false })
+            }
         } else {
             Text(model.isRecognizingText ? "Recognizing…" : "—").foregroundStyle(.secondary)
         }
     }
+}
 
-    private func editor(original: String) -> some View {
+/// Content of the Text popover. Owns its draft, initialized from the text
+/// when the popover opens: a draft set by the row in the same click was
+/// not there yet when the popover's editor appeared (empty editor).
+struct TextCorrectionEditor: View {
+    let original: String
+    let isEdited: Bool
+    let save: (String) -> Void
+    let recognizeAgain: () -> Void
+    let cancel: () -> Void
+    @State private var draft: String
+
+    init(original: String, isEdited: Bool, save: @escaping (String) -> Void,
+         recognizeAgain: @escaping () -> Void, cancel: @escaping () -> Void) {
+        self.original = original
+        self.isEdited = isEdited
+        self.save = save
+        self.recognizeAgain = recognizeAgain
+        self.cancel = cancel
+        _draft = State(initialValue: original)
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(model.pictureTextIsEdited ? "Text in the picture (corrected)"
-                 : "Text in the picture (recognized)")
+            Text(isEdited ? "Text in the picture (corrected)" : "Text in the picture (recognized)")
                 .font(.headline)
             TextEditor(text: $draft)
                 .font(.body)
                 .frame(width: 420, height: 200)
                 .accessibilityLabel("Text in the picture")
             HStack {
-                Button("Recognize Again") {
-                    editing = false
-                    Task { await model.recognizeTextAgain() }
-                }
-                .help("Recognize the text again; replaces your corrections")
+                Button("Recognize Again", action: recognizeAgain)
+                    .help("Recognize the text again; replaces your corrections")
                 Spacer()
-                Button("Cancel", role: .cancel) { editing = false }
+                Button("Cancel", role: .cancel, action: cancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    editing = false
-                    let text = draft
-                    Task { await model.saveText(text) }
-                }
-                .keyboardShortcut(.return, modifiers: .command)
-                .buttonStyle(.borderedProminent)
-                .disabled(draft == original)
-                .help("Store the corrected text (⌘Return)")
+                Button("Save") { save(draft) }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(draft == original)
+                    .help("Store the corrected text (⌘Return)")
             }
         }
         .padding(12)

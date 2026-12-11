@@ -98,6 +98,27 @@ import PicDBTestSupport
         for _ in 0..<50 where !(try await condition()) { await settle(0.1) }
     }
 
+    /// The Text popover's editor starts with the text (it was empty once)
+    /// and ⌘Return saves what was typed.
+    @Test func textCorrectionEditorShowsAndSavesText() async throws {
+        var saved: String?
+        let window = await host(TextCorrectionEditor(
+            original: "EXIT\nBERLIN", isEdited: false,
+            save: { saved = $0 }, recognizeAgain: {}, cancel: {}))
+        defer { window.close() }
+        #expect(textViews(window).first?.string == "EXIT\nBERLIN")
+
+        try await type("Exit Berlin", intoEditor: 0, of: window)
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+            isARepeat: false, keyCode: 36))
+        #expect(window.performKeyEquivalent(with: event), "⌘Return not handled")
+        await settle()
+        #expect(saved == "Exit Berlin")
+    }
+
     @Test func tagDescriptionIsSaved() async throws {
         let tag = try await app.repository.addTag(NewTag(identifier: db.name("T"),
                                                          description: "old"))
