@@ -564,3 +564,29 @@ typealias Tag = PicDBCore.Tag
         #expect(PictureListColumn.sorted(pictures, by: [descriptor]).map(\.id) == [3, 2, 1])
     }
 }
+
+/// Keys of the picture list (handlePictureListKey).
+@MainActor @Suite struct PictureListKeyTests {
+    private func key(_ characters: String, modifiers: NSEvent.ModifierFlags,
+                     keyCode: UInt16) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                         timestamp: 0, windowNumber: 0, context: nil,
+                         characters: characters, charactersIgnoringModifiers: characters,
+                         isARepeat: false, keyCode: keyCode)!
+    }
+
+    private func handle(_ event: NSEvent) -> (handled: Bool, menu: Bool) {
+        var menu = false
+        let handled = handlePictureListKey(
+            event, quickLook: QuickLookController(), open: {}, delete: {},
+            jump: { _, _ in }, page: { _ in }, menu: { menu = true })
+        return (handled, menu)
+    }
+
+    @Test func controlReturnOpensTheContextMenu() {
+        #expect(handle(key("\r", modifiers: .control, keyCode: 36)) == (true, true))
+        #expect(handle(key("\u{3}", modifiers: .control, keyCode: 76)) == (true, true))  // Enter
+        // Plain Return is left to the list.
+        #expect(handle(key("\r", modifiers: [], keyCode: 36)) == (false, false))
+    }
+}

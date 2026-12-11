@@ -566,6 +566,18 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
         Task { @MainActor in action.action() }
     }
 
+    /// ⌃Return in the list: the context menu at the first selected picture,
+    /// for the selection.
+    func showMenuForSelection() {
+        guard let view = listView, let menu = view.menu, let first = selectedIndexes.first
+        else { return NSSound.beep() }
+        scrollTo(index: first)
+        guard let frame = view.itemFrame(at: first) else { return NSSound.beep() }
+        // Near the start of a table row; in the middle of a thumbnail.
+        let point = NSPoint(x: frame.minX + min(frame.width / 2, 40), y: frame.midY)
+        menu.popUp(positioning: nil, at: point, in: view)
+    }
+
     /// ⌫ in the list.
     func deleteSelection() {
         guard !selectedIndexes.isEmpty, let action = actions.delete
@@ -587,13 +599,13 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
 /// Keys of the picture list, as in Finder: Space toggles Quick Look, ⌘↓
 /// opens, ⌫/⌘⌫/⌦ delete; Home/End and ⌥↑/⌥↓ jump to the first or last
 /// picture (with ⇧ extending the selection); Page Down/Up and ⌃F/⌃B
-/// scroll one page and move the selection along. Returns whether the key
-/// was handled.
+/// scroll one page and move the selection along; ⌃Return opens the context
+/// menu at the selection. Returns whether the key was handled.
 @MainActor
 func handlePictureListKey(_ event: NSEvent, quickLook: QuickLookController,
                           open: () -> Void, delete: () -> Void,
                           jump: (_ toEnd: Bool, _ extending: Bool) -> Void,
-                          page: (_ down: Bool) -> Void) -> Bool {
+                          page: (_ down: Bool) -> Void, menu: () -> Void) -> Bool {
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
     switch (event.specialKey, modifiers) {
     case (.pageDown?, []):
@@ -614,6 +626,8 @@ func handlePictureListKey(_ event: NSEvent, quickLook: QuickLookController,
         open()
     case (.delete?, []), (.delete?, .command), (.deleteForward?, []):
         delete()
+    case (.carriageReturn?, .control), (.enter?, .control):
+        menu()
     default:
         return false
     }

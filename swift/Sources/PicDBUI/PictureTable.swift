@@ -69,6 +69,7 @@ public struct PictureTable: NSViewRepresentable {
         table.quickLook.urls = { [weak coordinator] in coordinator?.quickLookURLs ?? [] }
         table.openSelection = { [weak coordinator] in coordinator?.openClicked() }
         table.deleteSelection = { [weak coordinator] in coordinator?.deleteSelection() }
+        table.showMenu = { [weak coordinator] in coordinator?.showMenuForSelection() }
         table.jump = { [weak coordinator] in
             coordinator?.jump(toEnd: $0, extending: $1)
         }
@@ -306,6 +307,7 @@ final class PictureTableView: NSTableView, PictureListView {
     /// ⌘↓ and ⌫/⌘⌫ (Finder's open and delete keys).
     var openSelection: () -> Void = {}
     var deleteSelection: () -> Void = {}
+    var showMenu: () -> Void = {}
     /// Home/End: to the first (false) or last (true) picture; extending.
     var jump: (Bool, Bool) -> Void = { _, _ in }
     /// Page Down (true) or Up (false), moving the selection along.
@@ -334,7 +336,7 @@ final class PictureTableView: NSTableView, PictureListView {
     override func keyDown(with event: NSEvent) {
         if !handlePictureListKey(event, quickLook: quickLook, open: openSelection,
                                  delete: deleteSelection, jump: jump,
-                                 page: page) {
+                                 page: page, menu: showMenu) {
             super.keyDown(with: event)
         }
     }

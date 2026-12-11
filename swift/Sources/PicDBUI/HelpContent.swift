@@ -140,7 +140,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         ]
         case .files: [
             HelpSection("Context menu", [
-                "Control-click pictures in the list, in the table or the thumbnails:",
+                "Control-click pictures in the list, in the table or the thumbnails, or press ⌃Return to open the menu at the selected pictures (the arrow keys and Return choose an item):",
                 "• **Open** (⌘O, ⌘↓, double-click): opens the files in their default apps.",
                 "• **Open With**: lists the apps that can open the files; the default app comes first. **Other…** chooses any app.",
                 "• **Quick Look** (Space, ⌘Y): previews the files; the arrow keys move through the list while the preview is open.",
@@ -279,6 +279,7 @@ enum HelpContent {
             Shortcut(keys: "⇧⌘R", action: "Reveal in Finder"),
             Shortcut(keys: "⌥⌘C", action: "Copy path"),
             Shortcut(keys: "⌫", action: "Delete…"),
+            Shortcut(keys: "⌃Return", action: "Context menu for the selection"),
         ]),
         ShortcutGroup(title: "Tags and groups", entries: [
             Shortcut(keys: "⌘N", action: "New top-level entry"),

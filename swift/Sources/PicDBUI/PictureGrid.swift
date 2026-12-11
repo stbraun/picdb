@@ -57,6 +57,7 @@ public struct PictureGrid: NSViewRepresentable {
         grid.quickLook.urls = { [weak coordinator] in coordinator?.quickLookURLs ?? [] }
         grid.openSelection = { [weak coordinator] in coordinator?.openClicked() }
         grid.deleteSelection = { [weak coordinator] in coordinator?.deleteSelection() }
+        grid.showMenu = { [weak coordinator] in coordinator?.showMenuForSelection() }
         grid.jump = { [weak coordinator] in
             coordinator?.jump(toEnd: $0, extending: $1)
         }
@@ -161,6 +162,7 @@ public struct PictureGrid: NSViewRepresentable {
 final class PictureGridView: NSCollectionView, PictureListView {
     var openSelection: () -> Void = {}
     var deleteSelection: () -> Void = {}
+    var showMenu: () -> Void = {}
     /// Home/End: to the first (false) or last (true) picture; extending.
     var jump: (Bool, Bool) -> Void = { _, _ in }
     /// Page Down (true) or Up (false), moving the selection along.
@@ -213,7 +215,7 @@ final class PictureGridView: NSCollectionView, PictureListView {
         clickedIndex = -1
         if !handlePictureListKey(event, quickLook: quickLook, open: openSelection,
                                  delete: deleteSelection, jump: jump,
-                                 page: page) {
+                                 page: page, menu: showMenu) {
             super.keyDown(with: event)
         }
     }
