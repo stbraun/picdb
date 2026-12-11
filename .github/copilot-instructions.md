@@ -74,6 +74,13 @@ PostgreSQL database. The former Python app is gone; the git tag
   `PictureMeasuring.swift`): stored on import, by Recalculate Hash and
   Modified Files, filled for older pictures by `picdb-tool measure-all`;
   shown in the editor only. Databases without the table show no sizes.
+- Text in pictures (`picture_text`, `TextRecognition.swift`,
+  `Repository+Text`): Vision on the Mac, one recognition at a time;
+  stored on import, by Recalculate Hash, Modified Files and on selection,
+  filled for older pictures by `picdb-tool recognize-text`. Filter field
+  Text (`PictureFilter.textWords`, every word, any case); corrections from
+  the editor are kept until the file changes (recognizer `edited`).
+  Databases without the table keep working.
 - The picture filter can leave out pictures or videos
   (`PictureFilter.includesPictures`/`includesVideos`; videos by extension,
   `MediaFiles.videoExtensions`).

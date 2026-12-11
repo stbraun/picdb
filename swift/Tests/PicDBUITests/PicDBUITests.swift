@@ -400,7 +400,7 @@ typealias Tag = PicDBCore.Tag
     }
 }
 
-/// Page Down/Up and Home/End on an offscreen picture table.
+/// Page Down/Up and Home/End on an offscreen picture table; ⌃Return.
 @MainActor @Suite struct PictureListKeysTests {
     final class Box { var ids: Set<Int> = [] }
 
@@ -466,6 +466,29 @@ typealias Tag = PicDBCore.Tag
         coordinator.jump(toEnd: false, extending: false)
         #expect(selected == [0])
         #expect(isVisible(0))
+    }
+
+    private func key(_ characters: String, modifiers: NSEvent.ModifierFlags,
+                     keyCode: UInt16) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                         timestamp: 0, windowNumber: 0, context: nil,
+                         characters: characters, charactersIgnoringModifiers: characters,
+                         isARepeat: false, keyCode: keyCode)!
+    }
+
+    private func handle(_ event: NSEvent) -> (handled: Bool, menu: Bool) {
+        var menu = false
+        let handled = handlePictureListKey(
+            event, quickLook: QuickLookController(), open: {}, delete: {},
+            jump: { _, _ in }, page: { _ in }, menu: { menu = true })
+        return (handled, menu)
+    }
+
+    @Test func controlReturnOpensTheContextMenu() {
+        #expect(handle(key("\r", modifiers: .control, keyCode: 36)) == (true, true))
+        #expect(handle(key("\u{3}", modifiers: .control, keyCode: 76)) == (true, true))  // Enter
+        // Plain Return is left to the list.
+        #expect(handle(key("\r", modifiers: [], keyCode: 36)) == (false, false))
     }
 }
 
@@ -562,31 +585,5 @@ typealias Tag = PicDBCore.Tag
         let pictures = [picture(1, tagCount: 10), picture(2, tagCount: 2), picture(3, tagCount: 0)]
         let descriptor = NSSortDescriptor(key: PictureListColumn.tagCountID, ascending: true)
         #expect(PictureListColumn.sorted(pictures, by: [descriptor]).map(\.id) == [3, 2, 1])
-    }
-}
-
-/// Keys of the picture list (handlePictureListKey).
-@MainActor @Suite struct PictureListKeyTests {
-    private func key(_ characters: String, modifiers: NSEvent.ModifierFlags,
-                     keyCode: UInt16) -> NSEvent {
-        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
-                         timestamp: 0, windowNumber: 0, context: nil,
-                         characters: characters, charactersIgnoringModifiers: characters,
-                         isARepeat: false, keyCode: keyCode)!
-    }
-
-    private func handle(_ event: NSEvent) -> (handled: Bool, menu: Bool) {
-        var menu = false
-        let handled = handlePictureListKey(
-            event, quickLook: QuickLookController(), open: {}, delete: {},
-            jump: { _, _ in }, page: { _ in }, menu: { menu = true })
-        return (handled, menu)
-    }
-
-    @Test func controlReturnOpensTheContextMenu() {
-        #expect(handle(key("\r", modifiers: .control, keyCode: 36)) == (true, true))
-        #expect(handle(key("\u{3}", modifiers: .control, keyCode: 76)) == (true, true))  // Enter
-        // Plain Return is left to the list.
-        #expect(handle(key("\r", modifiers: [], keyCode: 36)) == (false, false))
     }
 }

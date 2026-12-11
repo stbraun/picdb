@@ -21,7 +21,12 @@ user-invocable: true
   - it also does save, delete, recalculate hash and import; the editor
     shows `PicturesModel.properties` (file and picture size, loaded per
     selection); the filter has Pictures/Videos checkboxes
-    (`includesPictures`, `includesVideos`, on after Reset)
+    (`includesPictures`, `includesVideos`, on after Reset) and a Text
+    field (`textWords`); the editor's Text row (`PictureTextField`, popover
+    `TextCorrectionEditor`: `saveText`, `recognizeTextAgain`) shows
+    `pictureText`, loaded and if needed recognized per selection
+    (`loadText`); the hash row is a `OneLineField`; `show(_:appending:)`
+    takes pictures from the other tabs (listing `.collected`)
   - `PicturesView` with `FilterPane`, the picture list, `PictureEditor` and
     `PicturePreview`
   - the list is `PictureTable` (an `NSTableView` wrapper) or `PictureGrid`
@@ -35,7 +40,7 @@ user-invocable: true
     Recalculate Hash, Delete), Home/End and paging, and
     `focus()` (Go to Picture List ⌥⌘F, after Load). Keys go through
     `handlePictureListKey` (Space, ⌘↓, ⌫, Home/End, ⌥↑/⌥↓, Page Up/Down,
-    ⌃F/⌃B); `QuickLookController` drives the Quick Look panel. Add list
+    ⌃F/⌃B, ⌃Return for the context menu: `showMenuForSelection`); `QuickLookController` drives the Quick Look panel. Add list
     functions there so both views get them; `PictureListKeysTests` covers
     paging and Home/End. After a delete, `neighbor(afterRemoving:)` (in the
     order shown) gives the picture to select next
@@ -73,7 +78,9 @@ user-invocable: true
   tab's items: Find Person…, Recalculate Hash and Delete… go through
   `PicturesModel.delete(_:moveFilesToTrash:)`/`recalculateHashes(of:)`, and
   in the Persons tab Not … through `rejectPerson(_:confirmedIn:)`; the
-  delete questions are the shared `pictureDeletionDialogs` modifier. The
+  delete questions are the shared `pictureDeletionDialogs` modifier. Show
+  in Picture List (menu item and button) asks Replace/Append when the
+  Pictures tab's list is not empty, then calls `show(_:appending:)`. The
   filter (`EntryQuery`) can ask for entries without pictures; ⌘L applies it
   (`HierarchyCommandContext.applyFilter`). `EntryForm` focuses the
   identifier of a new entry.

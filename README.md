@@ -16,7 +16,11 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     *required* or *excluded* (excluding an entry also excludes its subtree).
     **Content** finds pictures by a description of what they show (in
     English, e.g. *beach at sunset*), the best matches first. Pictures are
-    analyzed on this Mac only.
+    analyzed on this Mac only. **Text** finds pictures by the text in them
+    (signs, labels, screenshots): every word must occur, in any case. The
+    text is recognized on this Mac on import, after changes to the file,
+    when a picture is selected, and for older pictures by
+    `picdb-tool recognize-text`.
     The toolbar finds missing files, modified files (the file no longer
     matches its stored SHA-256), duplicates (same SHA-256) and pictures
     without tags, with a progress bar and Cancel, and says so when nothing
@@ -29,7 +33,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     picture; Home/End (⌥↑/⌥↓) jump to the first or last picture, Page
     Down/Up (⌃F/⌃B) scroll one page, moving the selection along.
     **Go to Picture List** (⌥⌘F) and Load Pictures move the keyboard
-    focus to the list, selecting the first picture if none is selected. The context menu has Open, Open With
+    focus to the list, selecting the first picture if none is selected.
+    The context menu (Control-click, or ⌃Return at the selection) has Open, Open With
     (registered apps, default first), Quick Look (also Space), Reveal in
     Finder, Copy Path, Find Person, Recalculate Hash and Delete; for a
     person's pictures also Confirm as … and Not ….
@@ -43,10 +48,13 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     as not named. Faces are recognized on this Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
-  - **Editor**, for one picture: identifier, path, description, the
-    names of identified persons, file size and picture size (width ×
-    height), and tag/group checkboxes. Descriptions
-    of pictures, tags, groups and persons can have several lines.
+  - **Editor**, for one picture: identifier, path, description (two
+    lines visible), the names of identified persons, file size and picture
+    size (width × height), the recognized text and the hash (one line each;
+    a click shows all of it), and tag/group checkboxes. The text can be
+    corrected in its popover; corrections stay until the file changes.
+    Descriptions of pictures, tags, groups and persons can have several
+    lines.
   - **Editor**, for several pictures: only the checkboxes, for mass
     assignment. An entry that only some of the pictures have shows a dash.
   - Assigning an entry also assigns its ancestors; removing it also removes
@@ -83,7 +91,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     entry) makes a tag or group required in the Pictures filter.
   - The details show an entry's path, picture count and first pictures,
     as a table or as thumbnails, with the context menu of the Pictures tab
-    (also for a person's confirmed pictures, plus **Not …**).
+    (also for a person's confirmed pictures, plus **Not …**). **Show in
+    Picture List** hands the selected pictures to the Pictures tab for
+    editing, replacing or appending to its list.
   - ⌘L applies the filter, as it loads pictures in the Pictures tab.
 - **Persons** (⌘4): the identified persons with name, description, aliases
   and confirmed pictures; edit or delete them. An alias works wherever a
