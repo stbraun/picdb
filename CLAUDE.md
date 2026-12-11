@@ -86,7 +86,8 @@ File and picture sizes
 Text in pictures
 - Table `picture_text` (`scripts/migrate_picture_text.sql`; `''` = analyzed,
   no text), `TextRecognition.swift` (Vision, local only; change
-  `recognizerID` when the recognition changes), `Repository+Text.swift`
+  `recognizerID` when the recognition changes; one recognition at a time,
+  as parallel ones crashed in Apple's TextRecognition framework), `Repository+Text.swift`
   (`recognizeText` on the shared `scan` of `Repository+Scan.swift`,
   `text(ofPicture:)`). Recognized on import and after Modified Files (in the
   background, `PicturesModel.recognizeTextLater`), by `recalculateHash`, and

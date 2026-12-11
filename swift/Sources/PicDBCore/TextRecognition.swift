@@ -30,7 +30,26 @@ public enum TextRecognition {
         try await recognize(in: ImageLoading.displayImage(at: url, maxPixelSize: maxPixelSize))
     }
 
+    /// One recognition at a time: Vision's text recognizer crashed (in
+    /// TextRecognition, freeing a finished request) when several ran in
+    /// parallel (macOS 26.7, picdb-tool after about 7000 files). Loading
+    /// the images stays parallel.
     public static func recognize(in image: CGImage) async throws -> String {
+        await gate.acquire()
+        do {
+            try Task.checkCancellation()
+            let text = try await recognizeNow(image)
+            await gate.release()
+            return text
+        } catch {
+            await gate.release()
+            throw error
+        }
+    }
+
+    private static let gate = Gate()
+
+    private static func recognizeNow(_ image: CGImage) async throws -> String {
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -52,6 +71,28 @@ public enum TextRecognition {
                 escaped.append(character)
             }
             return "%" + escaped + "%"
+        }
+    }
+}
+
+/// A first-come, first-served lock for async code.
+private actor Gate {
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func acquire() async {
+        guard busy else {
+            busy = true
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func release() {
+        if waiting.isEmpty {
+            busy = false
+        } else {
+            waiting.removeFirst().resume()  // stays busy for the next one
         }
     }
 }

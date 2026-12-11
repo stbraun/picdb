@@ -26,7 +26,22 @@ struct TextRecognitionTests {
         #expect(text.localizedCaseInsensitiveContains("hello world"))
     }
 
-    @Test func videosAndRemoteFilesAreNotRecognized() {
+    /// Many callers at once (as picdb-tool's parallel jobs): one runs at a
+    /// time, and every one gets its result.
+    @Test func parallelCallsAreSerialized() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("picdb-text-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try TestImages.writeText(["GATE 12"], to: url)
+        let texts = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<8 { group.addTask { try await TextRecognition.recognize(at: url) } }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(texts.count == 8)
+        #expect(texts.allSatisfy { $0.contains("12") })
+    }
+
+        @Test func videosAndRemoteFilesAreNotRecognized() {
         #expect(TextRecognition.canRecognize("/a/b.jpg"))
         #expect(!TextRecognition.canRecognize("/a/b.mov"))
         #expect(!TextRecognition.canRecognize("https://example.com/b.jpg"))
