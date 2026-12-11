@@ -17,7 +17,7 @@ TEST_DB_PORT ?= 5432
 VERSION ?=
 PART    ?= patch
 
-.PHONY: help build run test cleardb app install uninstall open hash-all verify-hashes measure-all face-model content-models bump clean
+.PHONY: help build run test cleardb app install uninstall open hash-all verify-hashes measure-all recognize-text face-model content-models bump clean
 
 help:
 	@echo "make build      build the Swift package (debug)"
@@ -35,6 +35,8 @@ help:
 	@echo "                (DB=name, PATH_PATTERN as for hash-all; changes nothing)"
 	@echo "make measure-all  store file and picture sizes of all pictures (DB=name,"
 	@echo "                PATH_PATTERN as for hash-all; MISSING=1: only those without)"
+	@echo "make recognize-text  store the text found in pictures (DB=name, PATH_PATTERN"
+	@echo "                as for hash-all; skips pictures analyzed before)"
 	@echo "make face-model install the face recognition model on this Mac"
 	@echo "                (MODEL=path: copy a compiled model instead of downloading)"
 	@echo "make content-models install the models for the filter by content"
@@ -89,6 +91,9 @@ verify-hashes:
 measure-all:
 	cd swift && swift run -c release picdb-tool measure-all $(DB) $(if $(PATH_PATTERN),--path '$(PATH_PATTERN)') \
 		$(if $(MISSING),--missing)
+
+recognize-text:
+	cd swift && swift run -c release picdb-tool recognize-text $(DB) $(if $(PATH_PATTERN),--path '$(PATH_PATTERN)')
 
 face-model:
 	scripts/fetch_face_model.sh $(if $(MODEL),"$(MODEL)")

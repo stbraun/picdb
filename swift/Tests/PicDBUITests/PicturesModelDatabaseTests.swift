@@ -244,6 +244,25 @@ import PicDBTestSupport
         #expect(model.selection == [second.id])
     }
 
+    @Test func editorRecognizesTextAndFilterFindsIt() async throws {
+        let url = folder.appendingPathComponent(name("P") + ".png")
+        try TestImages.writeText(["OPENING HOURS"], to: url)
+        let sign = try await repo.addPicture(NewPicture(identifier: name("P"), path: url.path))
+        _ = try await picture()  // no file, no text: not found
+        await select([sign])
+        #expect(model.pictureText?.contains("HOURS") == true)
+        #expect(!model.isRecognizingText)
+
+        model.textWords = "hours opening"
+        model.load()
+        while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.pictures.map(\.id) == [sign.id])
+
+        model.reset()
+        #expect(model.textWords.isEmpty)
+        #expect(model.pictureText == nil)
+    }
+
     @Test func emptySearchResultShowsNotice() async throws {
         model.limit = 0
         model.findUntagged()

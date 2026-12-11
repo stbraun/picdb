@@ -252,6 +252,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case contentSearch(String)
     /// Flags are not set up, or there are too many.
     case flags(String)
+    /// The text in pictures is not set up (table picture_text missing).
+    case textSearch(String)
 
     public var description: String {
         switch self {
@@ -262,7 +264,7 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
         case .hasChildren(let message), .hierarchy(let message),
              .unknownEntity(let message), .invalidFile(let message),
              .faceRecognition(let message), .contentSearch(let message),
-             .flags(let message): message
+             .flags(let message), .textSearch(let message): message
         }
     }
 }

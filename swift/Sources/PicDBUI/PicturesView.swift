@@ -300,17 +300,27 @@ struct PictureEditor: View {
                 Text(sizeText).textSelection(.enabled)
             }
             // Not LabeledContent: a narrow form moves its content below the
-            // label; here the hash shortens instead.
-            HStack(spacing: 12) {
-                Text("Hash").fixedSize()
-                HashField(hash: picture.hash)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            // label; here the value shortens instead.
+            oneLineRow("Text") {
+                OneLineField(name: "text", value: model.pictureText, truncation: .tail,
+                             placeholder: model.isRecognizingText ? "Recognizing…" : "—")
+            }
+            oneLineRow("Hash") {
+                OneLineField(name: "hash", value: picture.hash, monospaced: true)
             }
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
         // Natural height for the fields; the outlines get the rest.
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func oneLineRow(_ label: String, @ViewBuilder content: () -> some View)
+        -> some View {
+        HStack(spacing: 12) {
+            Text(label).fixedSize()
+            content().frame(maxWidth: .infinity, alignment: .trailing)
+        }
     }
 
     /// File size and picture size, e.g. "2.4 MB · 4032 × 3024 pixels".
@@ -354,42 +364,54 @@ struct PictureEditor: View {
     }
 }
 
-/// A hash on one line, shortened in the middle when it does not fit; a click
-/// shows the whole hash in a popover, selectable and with a Copy button.
-struct HashField: View {
-    let hash: String?
+/// A long value on one line, shortened when it does not fit (a hash in
+/// the middle, text at the end; line breaks show as " · "); a click shows
+/// the whole value in a popover, selectable and with a Copy button.
+struct OneLineField: View {
+    /// What it is, for help and accessibility, e.g. "hash".
+    let name: String
+    let value: String?
+    var monospaced = false
+    var truncation = Text.TruncationMode.middle
+    /// Shown for nil.
+    var placeholder = "—"
     @State private var showingFull = false
 
     var body: some View {
-        if let hash {
+        if let value, !value.isEmpty {
             Button { showingFull = true } label: {
-                Text(hash)
-                    .font(.caption.monospaced())
+                Text(value.replacingOccurrences(of: "\n", with: " · "))
+                    .font(monospaced ? .caption.monospaced() : .body)
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                    .truncationMode(truncation)
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help("Click to show the whole hash")
-            .accessibilityLabel("Hash \(hash)")
+            .help("Click to show the whole \(name)")
+            .accessibilityLabel("\(name.capitalized) \(value)")
             .popover(isPresented: $showingFull, arrowEdge: .bottom) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(hash)
-                        .font(.body.monospaced())
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 360, alignment: .leading)
+                HStack(alignment: .top) {
+                    ScrollView {
+                        Text(value)
+                            .font(monospaced ? .body.monospaced() : .body)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(width: 360)
+                    .frame(maxHeight: 320)
+                    .fixedSize(horizontal: false, vertical: true)
                     Button("Copy", systemImage: "doc.on.doc") {
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(hash, forType: .string)
+                        NSPasteboard.general.setString(value, forType: .string)
                     }
                     .labelStyle(.iconOnly)
-                    .help("Copy the hash")
+                    .help("Copy the \(name)")
                 }
                 .padding(12)
             }
         } else {
-            Text("—")
+            Text(value == nil ? placeholder : "None").foregroundStyle(.secondary)
         }
     }
 }

@@ -816,6 +816,41 @@ import PicDBTestSupport
         #expect(try await repo.properties(ofPicture: picture.id)?.width == 20)
     }
 
+    @Test func recognizeTextStoresItAndFiltersByWords() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let sign = folder.appendingPathComponent(db.prefix + "sign.png")
+        try TestImages.writeText(["EXIT BERLIN", "Platform 7"], to: sign)
+        let plain = folder.appendingPathComponent(db.prefix + "plain.jpg")
+        try TestImages.writeJPEG(to: plain, width: 400, height: 300)
+        let withText = try await repo.addPicture(NewPicture(identifier: name("P"), path: sign.path))
+        let without = try await repo.addPicture(NewPicture(identifier: name("P"), path: plain.path))
+        let gone = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                        path: folder.path + "/" + db.prefix + "gone.jpg"))
+        let video = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                         path: folder.path + "/" + db.prefix + "clip.mov"))
+        let ids = [withText.id, without.id, gone.id, video.id]
+        #expect(try await repo.text(ofPicture: withText.id) == nil)
+
+        let report = try await repo.recognizeText(ids: ids)
+
+        #expect(report.scanned == 2)
+        #expect(Array(report.skipped.keys) == [gone.path])  // videos are left out
+        #expect(try await repo.text(ofPicture: withText.id)?.contains("BERLIN") == true)
+        #expect(try await repo.text(ofPicture: without.id) == "")
+        #expect(try await repo.text(ofPicture: video.id) == nil)
+        // Unchanged files are not analyzed again.
+        #expect(try await repo.recognizeText(ids: ids).scanned == 0)
+
+        func found(_ words: String) async throws -> [Int] {
+            try await repo.pictures(matching: PictureFilter(path: "%" + db.prefix + "%",
+                                                            textWords: words)).map(\.id)
+        }
+        #expect(try await found("berlin exit") == [withText.id])
+        #expect(try await found("berlin hamburg").isEmpty)
+        #expect(try await found("").count == 4)
+    }
+
     @Test func importNewMediaSkipsRegisteredAndUnreadableFiles() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

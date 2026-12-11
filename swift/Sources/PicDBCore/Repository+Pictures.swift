@@ -23,11 +23,15 @@ public struct PictureFilter: Sendable, Equatable {
     public var includesPictures = true
     /// Include videos (`MediaFiles.videoExtensions`).
     public var includesVideos = true
+    /// Words that must all occur in the recognized text, any case
+    /// (table picture_text); empty: no restriction.
+    public var textWords = ""
 
     public init(path: String = "%", description: String = "%", limit: Int? = 500,
                 groupIDs: [Int] = [], tagIDs: [Int] = [],
                 excludedGroupIDs: [Int] = [], excludedTagIDs: [Int] = [],
-                includesPictures: Bool = true, includesVideos: Bool = true) {
+                includesPictures: Bool = true, includesVideos: Bool = true,
+                textWords: String = "") {
         self.path = path
         self.description = description
         self.limit = limit
@@ -37,6 +41,7 @@ public struct PictureFilter: Sendable, Equatable {
         self.excludedTagIDs = excludedTagIDs
         self.includesPictures = includesPictures
         self.includesVideos = includesVideos
+        self.textWords = textWords
     }
 }
 
@@ -99,8 +104,8 @@ extension Repository {
     /// in code-point order, as in Python.
     public func pictures(matching filter: PictureFilter) async throws -> [PictureRecord] {
         let query = Self.query(Self.pictureColumns, matching: filter)
-        let pictures = try await read { db in
-            try await db.query(query, logger: logger).pictures()
+        let pictures = try await withTextTable(filter) {
+            try await read { db in try await db.query(query, logger: logger).pictures() }
         }
         return try await withTags(pictures).sortedByPath()
     }
@@ -112,11 +117,29 @@ extension Repository {
         var unlimited = filter
         unlimited.limit = nil
         let query = Self.query("id, path", matching: unlimited)
-        return try await read { db in
-            var result: [(id: Int, path: String)] = []
-            let rows = try await db.query(query, logger: logger)
-            for try await (id, path) in rows.decode((Int, String).self) { result.append((id, path)) }
-            return result
+        return try await withTextTable(filter) {
+            try await read { db in
+                var result: [(id: Int, path: String)] = []
+                let rows = try await db.query(query, logger: logger)
+                for try await (id, path) in rows.decode((Int, String).self) {
+                    result.append((id, path))
+                }
+                return result
+            }
+        }
+    }
+
+    /// Explain the missing table when the filter uses the recognized text.
+    private func withTextTable<Result: Sendable>(
+        _ filter: PictureFilter, _ body: () async throws -> Result
+    ) async throws -> Result {
+        do {
+            return try await body()
+        } catch let error as PSQLError where error.sqlState == "42P01" {
+            guard !TextRecognition.patterns(forWords: filter.textWords).isEmpty else { throw error }
+            throw PicDBError.textSearch(
+                "This database lacks the table for the text in pictures. "
+                + "Run scripts/migrate_picture_text.sql on it (see README).")
         }
     }
 
@@ -124,6 +147,9 @@ extension Repository {
         // Exclusions cover whole subtrees; inclusions require every id (one
         // INTERSECT per id in the Python version).
         let videos = MediaFiles.videoExtensions.sorted().map { "%." + $0 }
+        let words = TextRecognition.patterns(forWords: filter.textWords)
+        // Without words picture_text is not needed (databases without it).
+        let texts = words.isEmpty ? "(SELECT 0 AS picture, '' AS text)" : "picture_text"
         return """
         SELECT \(unescaped: columns) FROM pictures p
         WHERE p.path LIKE \(filter.path)
@@ -150,6 +176,9 @@ extension Repository {
             SELECT 1 FROM unnest(\(filter.tagIDs)::int[]) AS wanted(id)
             WHERE NOT EXISTS (SELECT 1 FROM picture2tag x
                               WHERE x.picture = p.id AND x.tag = wanted.id))
+          AND (cardinality(\(words)::text[]) = 0 OR EXISTS (
+            SELECT 1 FROM \(unescaped: texts) t
+            WHERE t.picture = p.id AND t.text ILIKE ALL(\(words)::text[])))
         ORDER BY p.path LIMIT \(filter.limit)
         """
     }
@@ -348,7 +377,7 @@ extension Repository {
     }
 
     /// Hash the picture's file again and save it (Recalculate hash), with
-    /// its file and picture size.
+    /// its file and picture size and its text.
     ///
     /// - Throws: `.invalidFile` for remote references or missing files.
     @discardableResult
@@ -363,6 +392,7 @@ extension Repository {
         }.value
         try await updatePicture(updated)
         await measureQuietly([picture.id])
+        await recognizeTextQuietly([picture.id])
         return updated
     }
 

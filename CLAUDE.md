@@ -51,7 +51,7 @@ Key modules and responsibilities
   `swift/Sources/PicDBUI/HelpContent.swift`; update it with UI changes
   (menus, shortcuts, context menu). `HelpTests` checks the shortcut table.
 - `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`,
-  `verify-hashes`, `measure-all`)
+  `verify-hashes`, `measure-all`, `recognize-text`)
 
 Picture discovery/import
 - `PicturesModel.importNewMedia(from:recursive:)` is the UI entry point for
@@ -82,6 +82,19 @@ File and picture sizes
   pictures. Shown in the editor only (`PicturesModel.properties`), not
   loaded with `PictureRecord`. Databases without the table must keep
   working (`hasPictureProperties` before writing).
+
+Text in pictures
+- Table `picture_text` (`scripts/migrate_picture_text.sql`; `''` = analyzed,
+  no text), `TextRecognition.swift` (Vision, local only; change
+  `recognizerID` when the recognition changes), `Repository+Text.swift`
+  (`recognizeText` on the shared `scan` of `Repository+Scan.swift`,
+  `text(ofPicture:)`). Recognized on import and after Modified Files (in the
+  background, `PicturesModel.recognizeTextLater`), by `recalculateHash`, and
+  on selecting a picture without text (`PicturesModel.loadText`);
+  `picdb-tool recognize-text` fills older pictures.
+- Filter field Text: `PictureFilter.textWords`, every word `ILIKE` (escaped
+  by `TextRecognition.patterns`). The query only names `picture_text` when
+  words are given, so databases without the table keep working.
 
 Kind of file
 - The picture filter's Pictures/Videos checkboxes

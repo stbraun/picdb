@@ -150,6 +150,11 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    the pictures registered so far once with `make measure-all DB=name`.
    Without the table, the editor shows no sizes.
 
+   For the text in pictures (filter field **Text**), run
+   `scripts/migrate_picture_text.sql` in the same way, then analyze the
+   pictures registered so far once with `make recognize-text DB=name`.
+   Recognition uses Apple's Vision on the Mac; nothing to install.
+
    For the filter by content, run `scripts/migrate_picture_content.sql` in the
    same way and install its models once (about 100 MB, needs Xcode), or copy
    ImageSearch's compiled models:
@@ -194,6 +199,7 @@ make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths
 make verify-hashes DB=npix # list pictures whose file changed since hashing
 make measure-all DB=npix   # store file and picture sizes of every picture
 make measure-all DB=npix MISSING=1   # only of pictures without them
+make recognize-text DB=npix          # store the text found in every picture
 ```
 
 - **Opening the app:** from Finder or the Dock, PicDB opens the database
@@ -213,6 +219,13 @@ make measure-all DB=npix MISSING=1   # only of pictures without them
   before PicDB measured them; `--missing` skips those already measured.
   Only file headers are read. New imports, **Recalculate Hash** and
   **Find Modified Files** keep the sizes current.
+- **`recognize-text`** runs `picdb-tool recognize-text [DATABASE] [--path
+  PATTERN] [--jobs N]`. It recognizes the text in each local image and
+  stores it for the filter field **Text**; videos are left out. Pictures
+  whose file has not changed since their last analysis are skipped, so an
+  interrupted run continues where it stopped. It takes about a second per
+  picture. New imports, **Recalculate Hash**, **Find Modified Files** and
+  selecting a picture keep the text current.
 - **`picdb-tool`** is installed by `make install` to `~/.local/bin`
   (`BINDIR=…` changes it), so e.g. `picdb-tool verify-hashes npix` works
   from any shell. The make targets above run it from the sources instead.
@@ -235,7 +248,7 @@ make help      # all targets
 | `PicDB` | The macOS app: scenes (main window, Settings, Help), command-line options, logging setup |
 | `PicDBUI` | SwiftUI views and view models, menu commands, Settings and Help; the picture list uses `NSTableView` |
 | `PicDBCore` | Models, configuration, `Repository` on PostgresNIO (reads, writes, hierarchy rules), file helpers, import, face recognition, ImageIO loading, log file |
-| `picdb-tool` | Maintenance commands (`hash-all`, `verify-hashes`, `measure-all`) |
+| `picdb-tool` | Maintenance commands (`hash-all`, `verify-hashes`, `measure-all`, `recognize-text`) |
 | `PicDBCoreTests`, `PicDBUITests` | Swift Testing: pure rules, database tests against `pictest`, view models, the editor in a hosted window |
 | `picdb-spike`, `PicDBListBench` | Measurement tools from the port's trial phase |
 

@@ -18,6 +18,9 @@ struct FilterPane: View {
                     .help("SQL LIKE pattern on the path, e.g. %/2024/%")
                 TextField("Description", text: $model.descriptionPattern, prompt: Text("%"))
                     .help("SQL LIKE pattern on the description")
+                TextField("Text", text: $model.textWords, prompt: Text("exit berlin"))
+                    .help("Words that must all occur in the text recognized in the "
+                          + "pictures, in any case")
                 TextField("Content", text: $model.contentText, prompt: Text("beach at sunset"))
                     .help("Describe in English what the pictures show. "
                           + "The best matches come first.")

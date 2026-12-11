@@ -65,6 +65,8 @@ public final class PicturesModel {
     public var limit = PicturesModel.defaultLimit
     /// Description of what the pictures show; empty: not used.
     public var contentText = ""
+    /// Words that must occur in the text recognized in the pictures.
+    public var textWords = ""
     /// Analyze new and changed pictures before filtering by content.
     public var scanContent = true
     /// Load pictures and videos; both by default.
@@ -117,6 +119,11 @@ public final class PicturesModel {
     /// File and picture size of the edited picture; nil for several
     /// pictures, or if not measured yet.
     public private(set) var properties: PictureProperties?
+    /// Text recognized in the edited picture ("" none); nil for several
+    /// pictures, videos, or databases without the table.
+    public private(set) var pictureText: String?
+    /// The edited picture's text is being recognized.
+    public private(set) var isRecognizingText = false
 
     public var isDirty: Bool {
         draft != baseline || tagSelection.hasChanges || groupSelection.hasChanges
@@ -153,7 +160,8 @@ public final class PicturesModel {
             groupIDs: ids(groupChoices, .include), tagIDs: ids(tagChoices, .include),
             excludedGroupIDs: ids(groupChoices, .exclude),
             excludedTagIDs: ids(tagChoices, .exclude),
-            includesPictures: includesPictures, includesVideos: includesVideos)
+            includesPictures: includesPictures, includesVideos: includesVideos,
+            textWords: textWords)
     }
 
     // MARK: Actions (buttons of the Python control frame)
@@ -237,8 +245,9 @@ public final class PicturesModel {
             }
             let ids = result.modified.map(\.id)
             // The hash stays until the user accepts the change (Recalculate
-            // Hash); the sizes follow the file at once.
+            // Hash); sizes and text follow the file at once.
             await repo.measureQuietly(ids)
+            Task.detached(priority: .utility) { await repo.recognizeTextQuietly(ids) }
             return try await repo.pictures(ids: ids)
         }
     }
@@ -430,6 +439,7 @@ public final class PicturesModel {
         descriptionPattern = "%"
         limit = Self.defaultLimit
         contentText = ""
+        textWords = ""
         contentNote = nil
         includesPictures = true
         includesVideos = true
@@ -479,6 +489,7 @@ public final class PicturesModel {
         }
         await loadPersons()
         await loadProperties()
+        await loadText()
     }
 
     /// Persons of a picture may have changed (Find Person sheet closed):
@@ -513,6 +524,36 @@ public final class PicturesModel {
         }
     }
 
+    /// The edited picture's text; a local image without stored text is
+    /// recognized first and the text stored. Cancelled with the selection.
+    func loadText() async {
+        guard editedIDs.count == 1, let id = editedIDs.first else {
+            pictureText = nil
+            return
+        }
+        let repository = app.repository
+        await app.perform {
+            var found = try await repository.text(ofPicture: id)
+            if found == nil, let picture = selectedPicture, picture.id == id,
+               TextRecognition.canRecognize(picture.path) {
+                isRecognizingText = true
+                defer { isRecognizingText = false }
+                // Unreadable files are not stored: the text stays unknown.
+                try await repository.recognizeText(ids: [id])
+                found = try await repository.text(ofPicture: id)
+            }
+            if editedIDs == [id] { pictureText = found }
+        }
+    }
+
+    /// Recognize the text of pictures in the background (after import and
+    /// Modified Files); the list does not wait for it.
+    private func recognizeTextLater(_ ids: [Int]) {
+        guard !ids.isEmpty else { return }
+        let repository = app.repository
+        Task.detached(priority: .utility) { await repository.recognizeTextQuietly(ids) }
+    }
+
     private func loadEditor(_ pictures: [PictureRecord], groupsByPicture: [Int: Set<Int>]) {
         let ids = pictures.map(\.id).sorted()
         if ids != editedIDs { persons = []; properties = nil }
@@ -533,6 +574,7 @@ public final class PicturesModel {
         editedIDs = []
         persons = []
         properties = nil
+        pictureText = nil
         draft = nil
         baseline = nil
         tagSelection = .empty
@@ -685,6 +727,7 @@ public final class PicturesModel {
             for (path, reason) in report.unreadable {
                 app.logger.warning("Unreadable file not imported: \(path) (\(reason))")
             }
+            recognizeTextLater(report.imported.map(\.id))
             if !report.imported.isEmpty {
                 pictures = report.imported.sortedByPath()
                 listing = .imported

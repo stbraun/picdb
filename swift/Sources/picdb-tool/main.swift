@@ -6,6 +6,8 @@
 //                            [--path PATTERN] [--jobs N]
 //   picdb-tool measure-all [DATABASE] [--user USER] [--host HOST] [--port PORT]
 //                          [--path PATTERN] [--jobs N] [--missing]
+//   picdb-tool recognize-text [DATABASE] [--user USER] [--host HOST] [--port PORT]
+//                             [--path PATTERN] [--jobs N]
 //
 // hash-all hashes the file of every picture (or of those whose path matches
 // the SQL LIKE pattern) and stores the SHA-256. Unreadable files are skipped
@@ -21,6 +23,12 @@
 // before PicDB stored them; with --missing only of pictures without them.
 // Unreadable files are skipped and listed. The database needs
 // scripts/migrate_picture_properties.sql.
+//
+// recognize-text recognizes the text in every local image (or in those whose
+// path matches) and stores it for the filter field Text. Pictures whose file
+// was analyzed before and has not changed are skipped, so an interrupted run
+// continues where it stopped. Unreadable files are skipped and listed. The
+// database needs scripts/migrate_picture_text.sql.
 //
 // Database settings are the app's (PicDB > Settings); arguments
 // override them. The password comes from the Keychain entry the app stores,
@@ -43,6 +51,8 @@ struct PicDBTool {
                 if try await verifyHashes(args) == false { exit(1) }
             case "measure-all":
                 try await measureAll(args)
+            case "recognize-text":
+                try await recognizeText(args)
             default:
                 usage()
             }
@@ -60,6 +70,8 @@ struct PicDBTool {
                                             [--path PATTERN] [--jobs N]
                    picdb-tool measure-all [DATABASE] [--user USER] [--host HOST] [--port PORT]
                                           [--path PATTERN] [--jobs N] [--missing]
+                   picdb-tool recognize-text [DATABASE] [--user USER] [--host HOST] [--port PORT]
+                                             [--path PATTERN] [--jobs N]
 
             """, stderr)
         exit(2)
@@ -147,6 +159,37 @@ struct PicDBTool {
             fputs("Skipping \(path): \(reason)\n", stderr)
         }
         print("\(report.updated) pictures updated; \(report.skipped.count) files skipped.")
+    }
+
+    static func recognizeText(_ args: [String]) async throws {
+        let options = try options(args)
+        let (pathPattern, parallelism) = (options.pattern, options.jobs)
+        print("""
+            Recognizing text in pictures of \(options.parameters.name) \
+            (path LIKE '\(pathPattern)') ...
+            """)
+        let report = try await Repository.withRepository(options.parameters) { repo in
+            try await repo.recognizeText(pathPattern: pathPattern,
+                                         parallelism: parallelism) { done, total in
+                // Reported in steps of total / 200; print about every 5 %.
+                let step = max(1, total / 200)
+                if done == total || done * 20 / total != (done - step) * 20 / total {
+                    print("  \(done) of \(total) files")
+                }
+            }
+        }
+        if report.tableMissing {
+            fputs("""
+                error: the database lacks the table picture_text. Run \
+                scripts/migrate_picture_text.sql on it first.
+
+                """, stderr)
+            exit(1)
+        }
+        for (path, reason) in report.skipped.sorted(by: { $0.key < $1.key }) {
+            fputs("Skipping \(path): \(reason)\n", stderr)
+        }
+        print("\(report.scanned) pictures analyzed; \(report.skipped.count) files skipped.")
     }
 
     /// Returns false if modified pictures were found.

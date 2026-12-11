@@ -19,7 +19,8 @@ user-invocable: true
   file and picture sizes (`measurePictures`, `properties(ofPicture:)`,
   table `picture_properties`) in `Repository+Properties` with the measuring
   in `PictureMeasuring.swift` (`MediaFiles.forEach` runs any per-file work
-  in parallel).
+  in parallel); text in pictures (`recognizeText`, `text(ofPicture:)`,
+  table `picture_text`) in `Repository+Text` on `Repository+Scan`.
 - Start the pool with `startPool()` (or use `Repository.withRepository`)
   before the first query; it returns once the pool task is running.
 - Reads use `read { db in ... }`, writes `transaction { db in ... }`: one
@@ -62,6 +63,9 @@ user-invocable: true
   (`PicDBError.flags`). Without the table, reads return no flags.
   Picture flags come from the loaded tags (ancestors included); groups use
   `flaggedTagsOfGroups()`.
+- `picture_text` is optional: `hasPictureText(on:)` before writing; reads
+  return nil without it; `query(_:matching:)` names it only when the
+  filter has text words (else a stand-in subquery).
 - `picture_properties` is optional, too: ask `hasPictureProperties(on:)`
   before writing; reads return nil without it. Width and height are as
   displayed (EXIF orientation, video transform) and NULL when unreadable;

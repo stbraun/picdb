@@ -65,6 +65,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "**Path** and **Description** are SQL LIKE patterns: `%` matches any text, `_` a single character. `%/2024/%` finds every path containing */2024/*. A picture without a description counts as having an empty one.",
                 "**Content** finds pictures by what they show. Describe it in English, for example *beach at sunset* or *two dogs on a sofa*. The best matches come first. The other criteria apply, too, so a path, tag or group narrows the search.",
                 "Each picture is analyzed once, on this Mac only; the first search of many pictures can take long. **Cancel** (Esc) keeps what was done. Turn off **Analyze new pictures first** to search only pictures analyzed before. Videos and web addresses are left out. Two things are needed once: `scripts/migrate_picture_content.sql` and `make content-models` (see the README).",
+                "**Text** finds pictures by the text in them, such as signs, labels or screenshots: every word you type must occur, in any case (*exit berlin*). PicDB recognizes the text on this Mac when pictures are imported, with **Recalculate Hash**, when **Modified Files** finds a changed file, and when you select a picture whose text is not known yet; `picdb-tool recognize-text` analyzes the pictures registered earlier. Videos have no text.",
                 "**Show Pictures** and **Videos** choose the kind of file; both are on by default. Videos are MP4, MPEG and QuickTime files, everything else counts as a picture.",
                 "**Max. records** limits how many pictures are loaded.",
                 "Click a tag or group in the filter to cycle it: **required** (the picture must have it) → **excluded** (pictures with it, or with an entry below it, are left out) → not used. The heading shows how many are required and excluded.",
@@ -92,6 +93,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("One picture", [
                 "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The description can have several lines (two are visible, more scroll): Return starts a new one, ⌘S saves. The preview below shows images and videos (MPEG files cannot be previewed).",
                 "**Size** shows the file size and the picture size in pixels, as displayed (rotation applied). PicDB measures them on import, with **Recalculate Hash**, and when **Modified Files** finds a changed file. For pictures registered earlier it shows a dash until `picdb-tool measure-all` has run.",
+                "**Text** shows the text recognized in the picture, *None* if it has none. Selecting a picture whose text is not known yet recognizes it (*Recognizing…*). Click the text to see all of it and copy it.",
                 "**Hash** is shortened in the middle when the editor is too narrow; click it to see the whole hash and copy it.",
                 "**Persons** lists the people identified in the picture, if there are any; point at them to see aliases and descriptions. Use **Find Person…** (⇧⌘P) to change them.",
             ]),
