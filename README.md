@@ -354,6 +354,23 @@ erDiagram
          TEXT stamp
          BYTEA embedding
       }
+      PICTURE_PROPERTIES {
+         INTEGER picture PK
+         BIGINT file_size
+         INTEGER width
+         INTEGER height
+      }
+      PICTURE_TEXT {
+         INTEGER picture PK
+         TEXT recognizer
+         TEXT stamp
+         TEXT text
+      }
+      TAG_FLAGS {
+         INTEGER tag PK
+         TEXT color
+         INTEGER position
+      }
       PERSON_ALIASES {
          TEXT alias PK
          INTEGER person FK
@@ -385,6 +402,8 @@ erDiagram
       GROUPS ||--o{ GROUP2TAG : has
       TAGS ||--o{ GROUP2TAG : tagged_by
       PICTURES ||--o| PICTURE_CONTENT : shows
+      PICTURES ||--o| PICTURE_PROPERTIES : measured
+      PICTURES ||--o| PICTURE_TEXT : contains
       PICTURES ||--o| FACE_SCANS : scanned
       FACE_SCANS ||--o{ FACES : found
       FACES ||--o{ FACE_REJECTIONS : rejected
@@ -392,6 +411,7 @@ erDiagram
       FACES ||--o| IGNORED_FACES : ignored
       PERSONS ||--o{ PERSON_ALIASES : has
       PERSONS ||--o{ FACES : identified_as
+      TAGS ||--o| TAG_FLAGS : flagged
       TAGS ||--o{ TAGS : parent_child
       GROUPS ||--o{ GROUPS : parent_child
 ```

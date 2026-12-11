@@ -16,6 +16,7 @@ erDiagram
       TEXT identifier
       TEXT path
       TEXT description
+      TEXT hash
     }
     TAGS {
       INTEGER id PK
@@ -61,6 +62,12 @@ erDiagram
       INTEGER width
       INTEGER height
     }
+    PICTURE_TEXT {
+      INTEGER picture PK
+      TEXT recognizer
+      TEXT stamp
+      TEXT text
+    }
     TAG_FLAGS {
       INTEGER tag PK
       TEXT color
@@ -98,6 +105,7 @@ erDiagram
     TAGS ||--o{ GROUP2TAG : tagged_by
     PICTURES ||--o| PICTURE_CONTENT : shows
     PICTURES ||--o| PICTURE_PROPERTIES : measured
+    PICTURES ||--o| PICTURE_TEXT : contains
     PICTURES ||--o| FACE_SCANS : scanned
     FACE_SCANS ||--o{ FACES : found
     FACES ||--o{ FACE_REJECTIONS : rejected
