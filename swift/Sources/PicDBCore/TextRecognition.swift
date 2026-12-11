@@ -9,6 +9,9 @@ public enum TextRecognition {
     /// Stored with the text; change it when the recognition changes, so
     /// `picdb-tool recognize-text` analyzes the pictures again.
     public static let recognizerID = "vision-accurate-1"
+    /// Recognizer of text corrected by the user: kept by later recognition
+    /// runs unless the file changes.
+    public static let editedID = "edited"
 
     /// Longest side of the analyzed image: enough for small print, bounded
     /// memory for huge files (PSB).

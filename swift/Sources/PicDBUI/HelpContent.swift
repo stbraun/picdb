@@ -93,7 +93,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
             HelpSection("One picture", [
                 "Select a picture to edit its **identifier**, **path** and **description**, and its tags and groups. The description can have several lines (two are visible, more scroll): Return starts a new one, ⌘S saves. The preview below shows images and videos (MPEG files cannot be previewed).",
                 "**Size** shows the file size and the picture size in pixels, as displayed (rotation applied). PicDB measures them on import, with **Recalculate Hash**, and when **Modified Files** finds a changed file. For pictures registered earlier it shows a dash until `picdb-tool measure-all` has run.",
-                "**Text** shows the text recognized in the picture, *None* if it has none. Selecting a picture whose text is not known yet recognizes it (*Recognizing…*). Click the text to see all of it and copy it.",
+                "**Text** shows the text recognized in the picture, *None* if it has none. Selecting a picture whose text is not known yet recognizes it (*Recognizing…*). Click the text to see all of it and to correct recognition errors: **Save** (⌘Return) stores your text at once, marked with a pencil. Corrected text stays until the file changes; **Recognize Again** replaces it with a new recognition.",
                 "**Hash** is shortened in the middle when the editor is too narrow; click it to see the whole hash and copy it.",
                 "**Persons** lists the people identified in the picture, if there are any; point at them to see aliases and descriptions. Use **Find Person…** (⇧⌘P) to change them.",
             ]),

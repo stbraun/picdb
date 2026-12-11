@@ -92,6 +92,10 @@ Text in pictures
   background, `PicturesModel.recognizeTextLater`), by `recalculateHash`, and
   on selecting a picture without text (`PicturesModel.loadText`);
   `picdb-tool recognize-text` fills older pictures.
+- Corrections (popover of the editor's Text row, `PictureTextField`):
+  `setText` stores them with recognizer `TextRecognition.editedID`; runs
+  keep them until the file's stamp changes; `recognizeText(force:)`
+  (Recognize Again) replaces them.
 - Filter field Text: `PictureFilter.textWords`, every word `ILIKE` (escaped
   by `TextRecognition.patterns`). The query only names `picture_text` when
   words are given, so databases without the table keep working.

@@ -851,6 +851,36 @@ import PicDBTestSupport
         #expect(try await found("").count == 4)
     }
 
+    @Test func correctedTextIsKeptUntilTheFileChanges() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent(db.prefix + "sign.png")
+        try TestImages.writeText(["EXIT BERLIN"], to: url)
+        let sign = try await repo.addPicture(NewPicture(identifier: name("P"), path: url.path))
+        try await repo.recognizeText(ids: [sign.id])
+        #expect(try await repo.storedText(ofPicture: sign.id)?.isEdited == false)
+
+        try await repo.setText("  Exit Berlin Mitte\n", ofPicture: sign.id)
+        #expect(try await repo.storedText(ofPicture: sign.id)
+                == PictureText(text: "Exit Berlin Mitte", isEdited: true))
+
+        // A later run keeps the correction...
+        #expect(try await repo.recognizeText(ids: [sign.id]).scanned == 0)
+        #expect(try await repo.text(ofPicture: sign.id) == "Exit Berlin Mitte")
+        // ...unless forced (Recognize Again) or the file changed.
+        try await repo.recognizeText(ids: [sign.id], force: true)
+        #expect(try await repo.storedText(ofPicture: sign.id)?.isEdited == false)
+        try await repo.setText("corrected", ofPicture: sign.id)
+        try await Task.sleep(for: .milliseconds(20))  // a newer modification date
+        try TestImages.writeText(["PLATFORM 7"], to: url)
+        #expect(try await repo.recognizeText(ids: [sign.id]).scanned == 1)
+        #expect(try await repo.text(ofPicture: sign.id)?.contains("PLATFORM") == true)
+
+        let gone = try await repo.addPicture(NewPicture(identifier: name("P"),
+                                                        path: folder.path + "/gone.jpg"))
+        await #expect(throws: PicDBError.self) { try await repo.setText("x", ofPicture: gone.id) }
+    }
+
     @Test func importNewMediaSkipsRegisteredAndUnreadableFiles() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

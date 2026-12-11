@@ -223,8 +223,8 @@ make recognize-text DB=npix          # store the text found in every picture
   PATTERN] [--jobs N]`. It recognizes the text in each local image and
   stores it for the filter field **Text**; videos are left out. Pictures
   whose file has not changed since their last analysis are skipped, so an
-  interrupted run continues where it stopped. It takes about a second per
-  picture. New imports, **Recalculate Hash**, **Find Modified Files** and
+  interrupted run continues where it stopped; text corrected in the editor
+  is kept until its file changes. It takes about a second per picture. New imports, **Recalculate Hash**, **Find Modified Files** and
   selecting a picture keep the text current.
 - **`picdb-tool`** is installed by `make install` to `~/.local/bin`
   (`BINDIR=…` changes it), so e.g. `picdb-tool verify-hashes npix` works

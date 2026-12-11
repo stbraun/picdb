@@ -258,6 +258,15 @@ import PicDBTestSupport
         while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
         #expect(model.pictures.map(\.id) == [sign.id])
 
+        await select([sign])
+        await model.saveText("Opening hours 9–18")
+        #expect(model.pictureText == "Opening hours 9–18")
+        #expect(model.pictureTextIsEdited)
+        await model.recognizeTextAgain()
+        #expect(model.pictureText?.contains("HOURS") == true)
+        #expect(!model.pictureTextIsEdited)
+        #expect(!model.isRecognizingText)
+
         model.reset()
         #expect(model.textWords.isEmpty)
         #expect(model.pictureText == nil)

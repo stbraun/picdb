@@ -302,8 +302,7 @@ struct PictureEditor: View {
             // Not LabeledContent: a narrow form moves its content below the
             // label; here the value shortens instead.
             oneLineRow("Text") {
-                OneLineField(name: "text", value: model.pictureText, truncation: .tail,
-                             placeholder: model.isRecognizingText ? "Recognizing…" : "—")
+                PictureTextField(model: model)
             }
             oneLineRow("Hash") {
                 OneLineField(name: "hash", value: picture.hash, monospaced: true)
@@ -364,26 +363,23 @@ struct PictureEditor: View {
     }
 }
 
-/// A long value on one line, shortened when it does not fit (a hash in
-/// the middle, text at the end; line breaks show as " · "); a click shows
-/// the whole value in a popover, selectable and with a Copy button.
+/// A long value (a hash) on one line, shortened in the middle when it does
+/// not fit; a click shows the whole value in a popover, selectable and with
+/// a Copy button.
 struct OneLineField: View {
     /// What it is, for help and accessibility, e.g. "hash".
     let name: String
     let value: String?
     var monospaced = false
-    var truncation = Text.TruncationMode.middle
-    /// Shown for nil.
-    var placeholder = "—"
     @State private var showingFull = false
 
     var body: some View {
         if let value, !value.isEmpty {
             Button { showingFull = true } label: {
-                Text(value.replacingOccurrences(of: "\n", with: " · "))
+                Text(value)
                     .font(monospaced ? .caption.monospaced() : .body)
                     .lineLimit(1)
-                    .truncationMode(truncation)
+                    .truncationMode(.middle)
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -411,8 +407,74 @@ struct OneLineField: View {
                 .padding(12)
             }
         } else {
-            Text(value == nil ? placeholder : "None").foregroundStyle(.secondary)
+            Text("—").foregroundStyle(.secondary)
         }
+    }
+}
+
+/// The text recognized in the edited picture on one line, shortened at the
+/// end; a click opens it in a popover for correcting it (Save stores it at
+/// once, Recognize Again replaces it with a fresh recognition).
+struct PictureTextField: View {
+    let model: PicturesModel
+    @State private var editing = false
+    @State private var draft = ""
+
+    var body: some View {
+        if let text = model.pictureText {
+            Button {
+                draft = text
+                editing = true
+            } label: {
+                HStack(spacing: 4) {
+                    if model.pictureTextIsEdited {
+                        Image(systemName: "pencil").help("Corrected by hand")
+                    }
+                    Text(text.isEmpty ? "None" : text.replacingOccurrences(of: "\n", with: " · "))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Click to show and correct the text")
+            .accessibilityLabel("Text \(text.isEmpty ? "none" : text)")
+            .popover(isPresented: $editing, arrowEdge: .bottom) { editor(original: text) }
+        } else {
+            Text(model.isRecognizingText ? "Recognizing…" : "—").foregroundStyle(.secondary)
+        }
+    }
+
+    private func editor(original: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(model.pictureTextIsEdited ? "Text in the picture (corrected)"
+                 : "Text in the picture (recognized)")
+                .font(.headline)
+            TextEditor(text: $draft)
+                .font(.body)
+                .frame(width: 420, height: 200)
+                .accessibilityLabel("Text in the picture")
+            HStack {
+                Button("Recognize Again") {
+                    editing = false
+                    Task { await model.recognizeTextAgain() }
+                }
+                .help("Recognize the text again; replaces your corrections")
+                Spacer()
+                Button("Cancel", role: .cancel) { editing = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    editing = false
+                    let text = draft
+                    Task { await model.saveText(text) }
+                }
+                .keyboardShortcut(.return, modifiers: .command)
+                .buttonStyle(.borderedProminent)
+                .disabled(draft == original)
+                .help("Store the corrected text (⌘Return)")
+            }
+        }
+        .padding(12)
     }
 }
 

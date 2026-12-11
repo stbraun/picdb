@@ -122,6 +122,8 @@ public final class PicturesModel {
     /// Text recognized in the edited picture ("" none); nil for several
     /// pictures, videos, or databases without the table.
     public private(set) var pictureText: String?
+    /// The edited picture's text was corrected by the user.
+    public private(set) var pictureTextIsEdited = false
     /// The edited picture's text is being recognized.
     public private(set) var isRecognizingText = false
 
@@ -528,21 +530,51 @@ public final class PicturesModel {
     /// recognized first and the text stored. Cancelled with the selection.
     func loadText() async {
         guard editedIDs.count == 1, let id = editedIDs.first else {
-            pictureText = nil
+            showText(nil)
             return
         }
         let repository = app.repository
         await app.perform {
-            var found = try await repository.text(ofPicture: id)
+            var found = try await repository.storedText(ofPicture: id)
             if found == nil, let picture = selectedPicture, picture.id == id,
                TextRecognition.canRecognize(picture.path) {
                 isRecognizingText = true
                 defer { isRecognizingText = false }
                 // Unreadable files are not stored: the text stays unknown.
                 try await repository.recognizeText(ids: [id])
-                found = try await repository.text(ofPicture: id)
+                found = try await repository.storedText(ofPicture: id)
             }
-            if editedIDs == [id] { pictureText = found }
+            if editedIDs == [id] { showText(found) }
+        }
+    }
+
+    private func showText(_ text: PictureText?) {
+        pictureText = text?.text
+        pictureTextIsEdited = text?.isEdited ?? false
+    }
+
+    /// Store the corrected text of the edited picture.
+    public func saveText(_ text: String) async {
+        guard editedIDs.count == 1, let id = editedIDs.first else { return }
+        await app.perform {
+            try await app.repository.setText(text, ofPicture: id)
+            let stored = try await app.repository.storedText(ofPicture: id)
+            if editedIDs == [id] { showText(stored) }
+        }
+    }
+
+    /// Recognize the edited picture's text again, replacing a correction.
+    public func recognizeTextAgain() async {
+        guard editedIDs.count == 1, let id = editedIDs.first else { return }
+        isRecognizingText = true
+        defer { isRecognizingText = false }
+        await app.perform {
+            let report = try await app.repository.recognizeText(ids: [id], force: true)
+            if let reason = report.skipped.values.first {
+                throw PicDBError.invalidFile("The text could not be recognized: \(reason)")
+            }
+            let stored = try await app.repository.storedText(ofPicture: id)
+            if editedIDs == [id] { showText(stored) }
         }
     }
 
@@ -574,7 +606,7 @@ public final class PicturesModel {
         editedIDs = []
         persons = []
         properties = nil
-        pictureText = nil
+        showText(nil)
         draft = nil
         baseline = nil
         tagSelection = .empty
