@@ -1,5 +1,6 @@
 // The multi-line description of pictures, tags, groups and persons.
 
+import AppKit
 import SwiftUI
 
 /// A labeled text editor for a description: Return starts a new line, ⌘S
@@ -7,6 +8,8 @@ import SwiftUI
 struct DescriptionEditor: View {
     @Binding var text: String
     var title = "Description"
+    /// Visible lines; more text scrolls.
+    var lines = 4
 
     var body: some View {
         // Label above, the editor over the whole row: forms align
@@ -16,8 +19,16 @@ struct DescriptionEditor: View {
             TextEditor(text: $text)
                 .font(.body)
                 .multilineTextAlignment(.leading)
-                .frame(height: 72)
+                .frame(height: Self.height(lines: lines))
                 .accessibilityLabel(title)
         }
+    }
+
+    /// Height of the editor for the given number of lines of body text,
+    /// with the text view's insets.
+    static func height(lines: Int) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+        return (CGFloat(max(lines, 1)) * lineHeight + 8).rounded(.up)
     }
 }

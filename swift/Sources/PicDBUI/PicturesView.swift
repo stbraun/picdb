@@ -282,7 +282,7 @@ struct PictureEditor: View {
             }
             TextField("Identifier", text: draftBinding(\.identifier))
             TextField("Path", text: draftBinding(\.path))
-            DescriptionEditor(text: draftBinding(\.description))
+            DescriptionEditor(text: draftBinding(\.description), lines: 2)
             if !model.persons.isEmpty {
                 LabeledContent("Persons") {
                     Text(model.persons.map(\.identifier).joined(separator: ", "))
@@ -294,8 +294,12 @@ struct PictureEditor: View {
             LabeledContent("Size") {
                 Text(sizeText).textSelection(.enabled)
             }
-            LabeledContent("Hash") {
-                Text(picture.hash ?? "—").font(.caption.monospaced()).textSelection(.enabled)
+            // Not LabeledContent: a narrow form moves its content below the
+            // label; here the hash shortens instead.
+            HStack(spacing: 12) {
+                Text("Hash").fixedSize()
+                HashField(hash: picture.hash)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .formStyle(.grouped)
@@ -342,6 +346,46 @@ struct PictureEditor: View {
                 .disabled(!model.isDirty || model.isSaving)
         }
         .padding(10)
+    }
+}
+
+/// A hash on one line, shortened in the middle when it does not fit; a click
+/// shows the whole hash in a popover, selectable and with a Copy button.
+struct HashField: View {
+    let hash: String?
+    @State private var showingFull = false
+
+    var body: some View {
+        if let hash {
+            Button { showingFull = true } label: {
+                Text(hash)
+                    .font(.caption.monospaced())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Click to show the whole hash")
+            .accessibilityLabel("Hash \(hash)")
+            .popover(isPresented: $showingFull, arrowEdge: .bottom) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(hash)
+                        .font(.body.monospaced())
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 360, alignment: .leading)
+                    Button("Copy", systemImage: "doc.on.doc") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(hash, forType: .string)
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Copy the hash")
+                }
+                .padding(12)
+            }
+        } else {
+            Text("—")
+        }
     }
 }
 
