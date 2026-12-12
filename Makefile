@@ -28,7 +28,7 @@ help:
 	@echo "make install    build it and install it as $(APPDIR)/$(APP).app,"
 	@echo "                and $(TOOL) as $(BINDIR)/$(TOOL)"
 	@echo "make uninstall  remove $(APPDIR)/$(APP).app and $(BINDIR)/$(TOOL)"
-	@echo "make open       open the installed app on DB=name (default npix)"
+	@echo "make open       open the installed app on DB=name (default mypics)"
 	@echo "make hash-all   hash all picture files of DB=name (default: configured);"
 	@echo "                PATH_PATTERN='%/2024/%' limits it"
 	@echo "make verify-hashes  list pictures whose file differs from the stored hash"

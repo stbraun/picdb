@@ -4,12 +4,12 @@
 # Usage: swift/Scripts/open_picdb.sh [DATABASE] [more app options]
 #    or: make open DB=name
 #
-# DATABASE defaults to npix. Uses ~/Applications/PicDB.app (make install),
+# DATABASE defaults to mypics. Uses ~/Applications/PicDB.app (make install),
 # else the build in swift/dist. Opens a new instance, so --db applies even
 # if PicDB is already running with another database.
 
 set -eu
-db=${1:-npix}
+db=${1:-mypics}
 if [ "$#" -gt 0 ]; then shift; fi
 
 app="$HOME/Applications/PicDB.app"
