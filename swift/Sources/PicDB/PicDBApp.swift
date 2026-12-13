@@ -38,6 +38,7 @@ struct PicDBApp: App {
             Logger(label: "picdb").info(
                 "PicDB \(PicDBVersion.current) started: database \(parameters.name) on \(parameters.host):\(parameters.port)")
             _app = State(initialValue: AppModel(parameters: parameters))
+            ClickDiagnostics.install()
         } catch {
             PicDBLogging.bootstrap(LogSettings())
             Logger(label: "picdb").error("Cannot read the settings: \(error)")
