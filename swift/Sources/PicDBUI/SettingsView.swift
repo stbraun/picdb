@@ -1,8 +1,9 @@
 // PicDB > Settings… (⌘,): database connection, log file, the tag for
 // imported pictures and the question before files go to the Trash. Stored with AppSettings (defaults domain,
-// password in the Keychain). Save stores the settings that are not about the
-// database (log, Trash question) without reconnecting; Save and Reconnect is
-// only for a changed database. The import tag applies at once.
+// password in the Keychain). The database fields are the default database;
+// Save and Reconnect stores them and connects to it. Save stores the other
+// settings without reconnecting: log, Trash question and the import tag,
+// which belongs to the open database (its tags are the ones loaded).
 
 import AppKit
 import Logging
@@ -20,12 +21,11 @@ public struct SettingsView: View {
     /// PicDB could not start.
     let app: AppModel?
 
-    @State private var draft = Draft(AppSettings.initial, confirmFileDeletion: true)
+    @State private var draft = Draft(AppSettings.initial, confirmFileDeletion: true,
+                                     importTagID: nil)
     @State private var saved: Draft?
     @State private var test = TestState.idle
     @State private var errorMessage: String?
-    /// Import tag of the open database, as stored (it may no longer exist).
-    @State private var importTagID: Int?
 
     public init(overrides: String?, activeLog: LogSettings?, app: AppModel?,
                 apply: @escaping (AppConfiguration) -> Void) {
@@ -35,16 +35,19 @@ public struct SettingsView: View {
         self.apply = apply
     }
 
-    /// Editable form of AppConfiguration and the Trash question.
+    /// Editable form of AppConfiguration, the Trash question and the import
+    /// tag of the open database (as stored; the tag may no longer exist).
     struct Draft: Equatable {
         var name, user, password, host: String
         var port: Int
         var logFile: String
         var logLevel: Logger.Level
         var confirmFileDeletion: Bool
+        var importTagID: Int?
 
-        init(_ configuration: AppConfiguration, confirmFileDeletion: Bool) {
+        init(_ configuration: AppConfiguration, confirmFileDeletion: Bool, importTagID: Int?) {
             self.confirmFileDeletion = confirmFileDeletion
+            self.importTagID = importTagID
             let database = configuration.database
             name = database.name
             user = database.user
@@ -71,11 +74,13 @@ public struct SettingsView: View {
                 && host == other.host && port == other.port
         }
 
-        /// Same settings apart from the database: log and Trash question.
+        /// Same settings apart from the database: log, Trash question and
+        /// import tag.
         func sameGeneral(as other: Draft?) -> Bool {
             guard let other else { return false }
             return logFile == other.logFile && logLevel == other.logLevel
                 && confirmFileDeletion == other.confirmFileDeletion
+                && importTagID == other.importTagID
         }
 
         var isValid: Bool {
@@ -109,10 +114,11 @@ public struct SettingsView: View {
                     testResult
                 }
             } header: {
-                Text("PostgreSQL Database")
+                Text("Default Database (PostgreSQL)")
             } footer: {
-                Text("The password is kept in the Keychain. Without one, PGPASSWORD or the "
-                     + "server's trust authentication is used.")
+                Text("PicDB connects to it at start and with Save and Reconnect. The password "
+                     + "is kept in the Keychain. Without one, PGPASSWORD or the server's trust "
+                     + "authentication is used.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -157,7 +163,7 @@ public struct SettingsView: View {
                 Button("Save", action: saveGeneral)
                     .keyboardShortcut(databaseChanged ? nil : .defaultAction)
                     .disabled(draft.sameGeneral(as: saved) || draft.logFile.trimmed.isEmpty)
-                    .help("Store the log settings and the Trash question; "
+                    .help("Store the log settings, the Trash question and the import tag; "
                           + "the open database stays connected")
                 Button("Save and Reconnect", action: save)
                     .keyboardShortcut(databaseChanged ? .defaultAction : nil)
@@ -170,7 +176,10 @@ public struct SettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onAppear(perform: load)
         .task(id: app.map(ObjectIdentifier.init)) {
-            importTagID = app.flatMap { AppSettings.importTagID(for: $0.parameters) }
+            // After a reconnect: the import tag of the database now open.
+            let stored = storedImportTagID
+            draft.importTagID = stored
+            saved?.importTagID = stored
         }
         .onChange(of: draft) {
             if case .running = test {} else { test = .idle }
@@ -178,17 +187,15 @@ public struct SettingsView: View {
     }
 
     /// Tag for imported pictures, chosen from the open database's tags and
-    /// stored for that database at once.
+    /// stored for that database by Save. Locked while the database fields
+    /// are edited: the tags of another database are not loaded.
     private func importSection(_ app: AppModel) -> some View {
-        let tags = app.tags.map { (id: $0.id, path: app.tagPath($0)) }
-            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        let tags = sortedTags(app)
+        let open = app.parameters
+        let locked = !draft.sameDatabase(as: saved)
         let selection = Binding<Int?>(
-            get: { importTagID.flatMap { app.tagsByID[$0] == nil ? nil : $0 } },
-            set: { id in
-                importTagID = id
-                AppSettings.setImportTagID(id, for: app.parameters,
-                                           tagName: tags.first { $0.id == id }?.path)
-            })
+            get: { draft.importTagID.flatMap { app.tagsByID[$0] == nil ? nil : $0 } },
+            set: { draft.importTagID = $0 })
         return Section {
             Picker("Tag for imported pictures", selection: selection) {
                 Text("None").tag(Int?.none)
@@ -196,14 +203,39 @@ public struct SettingsView: View {
                     Text(tag.path).tag(Int?.some(tag.id))
                 }
             }
+            .disabled(locked)
         } header: {
-            Text("Import")
+            Text("Import: database \(open.name) on \(open.host):\(String(open.port)) (open)")
         } footer: {
-            Text("Import New Pictures… assigns this tag, with its parent tags, to every "
-                 + "picture it adds. Each database has its own; this one applies to "
-                 + "\(app.parameters.name) at once.")
-                .font(.caption).foregroundStyle(.secondary)
+            if locked {
+                Text("The database settings above are changed. Save and Reconnect first, "
+                     + "then choose the tag for \(draft.name.trimmed).")
+                    .font(.caption).foregroundStyle(.orange)
+            } else {
+                Text("Import New Pictures… assigns this tag, with its parent tags, to every "
+                     + "picture it adds. Each database has its own; this one is for the open "
+                     + "database \(open.name).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
+    }
+
+    private func sortedTags(_ app: AppModel) -> [(id: Int, path: String)] {
+        app.tags.map { (id: $0.id, path: app.tagPath($0)) }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    /// Import tag stored for the open database.
+    private var storedImportTagID: Int? {
+        app.flatMap { AppSettings.importTagID(for: $0.parameters) }
+    }
+
+    /// Store the edited import tag for the open database (logged if changed).
+    private func storeImportTag() {
+        guard let app else { return }
+        let id = draft.importTagID
+        AppSettings.setImportTagID(id, for: app.parameters,
+                                   tagName: sortedTags(app).first { $0.id == id }?.path)
     }
 
     /// The database settings differ from the stored ones, or the session
@@ -227,7 +259,8 @@ public struct SettingsView: View {
     private func load() {
         do {
             let stored = Draft(try AppSettings.load(),
-                               confirmFileDeletion: AppSettings.confirmsFileDeletion())
+                               confirmFileDeletion: AppSettings.confirmsFileDeletion(),
+                               importTagID: storedImportTagID)
             draft = stored
             saved = stored
             errorMessage = nil
@@ -241,7 +274,9 @@ public struct SettingsView: View {
         do {
             try AppSettings.save(configuration)
             AppSettings.setConfirmsFileDeletion(draft.confirmFileDeletion)
-            draft = Draft(configuration, confirmFileDeletion: draft.confirmFileDeletion)
+            storeImportTag()  // for the database open until now
+            draft = Draft(configuration, confirmFileDeletion: draft.confirmFileDeletion,
+                          importTagID: draft.importTagID)
             saved = draft
             errorMessage = nil
             apply(configuration)
@@ -251,17 +286,19 @@ public struct SettingsView: View {
     }
 
     /// Store the settings that are not about the database (log, Trash
-    /// question) without reconnecting, so a session on another database
+    /// question, import tag of the open database) without reconnecting, so a session on another database
     /// (command-line options) stays on it.
     private func saveGeneral() {
         let log = draft.configuration.log
         do {
             try AppSettings.saveLog(log)
             AppSettings.setConfirmsFileDeletion(draft.confirmFileDeletion)
+            storeImportTag()
             draft.logFile = log.file
             saved?.logFile = log.file
             saved?.logLevel = log.level
             saved?.confirmFileDeletion = draft.confirmFileDeletion
+            saved?.importTagID = draft.importTagID
             errorMessage = nil
         } catch {
             errorMessage = "Settings not saved: \(error)"

@@ -65,8 +65,9 @@ Picture discovery/import
   and adds them with `addPicture`. With `tagID` it assigns that tag (with
   ancestors, via `changeTags`) to all imported pictures; a missing tag sets
   `ImportReport.tagMissing` instead of failing.
-- The import tag is chosen in Settings from the open database's tags and
-  stored per database (`AppSettings.importTagID(for:)`, key
+- The import tag is chosen in Settings from the open database's tags (the
+  section names that database; locked while the default database fields
+  are edited) and stored by Save per database (`AppSettings.importTagID(for:)`, key
   `import.tag.<user@host:port/db>`), because tag ids belong to one database.
 - Supported extensions (`MediaFiles.extensions`): `.jpg`, `.jpeg`, `.png`,
   `.gif`, `.bmp`, `.tif`, `.tiff`, `.webp`, `.heic`, `.heif`, `.psd`,
@@ -185,8 +186,8 @@ Configuration
 - Options `--db --user --host --port` override for one session; Save and
   Reconnect in Settings reconnects with the stored values. Settings that are
   not about the database never reconnect: Save stores the log settings
-  (`AppSettings.saveLog`) and the Trash question; the import tag applies
-  at once.
+  (`AppSettings.saveLog`), the Trash question and the import tag of the
+  open database.
 - Every settings change is logged (info, logger `picdb.settings`) with old
   and new values, by `AppSettings` (`changes(from:to:)`); the password only
   as set, changed or removed. Change settings through `AppSettings`, not

@@ -191,9 +191,9 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .shortcuts: []  // a table, see HelpContent.shortcuts
         case .settings: [
             HelpSection("Settings", [
-                "**PicDB › Settings…** (⌘,) holds the database connection, the log file, the tag for imported pictures and the question before files go to the Trash. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
-                "**Save** stores the log settings and the question before files go to the Trash, without reconnecting; log changes take effect after restarting PicDB. **Save and Reconnect**, available when the database settings were changed, stores all settings and switches the open window to that database at once.",
-                "**Tag for imported pictures** is assigned, with its parent tags, to every picture **Import New Pictures…** adds. It is chosen from the tags of the open database and kept for that database; it takes effect at once.",
+                "**PicDB › Settings…** (⌘,) holds the default database, the log file, the tag for imported pictures and the question before files go to the Trash. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
+                "**Save** stores the log settings, the question before files go to the Trash and the tag for imported pictures, without reconnecting; log changes take effect after restarting PicDB. **Save and Reconnect**, available when the default database was changed, stores all settings and switches the open window to that database at once.",
+                "**Tag for imported pictures** is assigned, with its parent tags, to every picture **Import New Pictures…** adds. It belongs to the open database, which its section names (it can differ from the default database, e.g. after starting with `--db`): it is chosen from that database's tags and kept for it by **Save**. While the default database is being changed, the choice is locked; choose the tag after **Save and Reconnect**.",
                 "**Ask before moving files to the Trash** (on by default) makes deleting pictures with their files ask once more. **Save** stores the switch; no reconnect is needed.",
                 "PicDB can be started on another database for one session: `open -n -a PicDB --args --db name` (also `--user`, `--host`, `--port`).",
             ]),

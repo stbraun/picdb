@@ -38,7 +38,8 @@ PostgreSQL database. The former Python app is gone; the git tag
   (`AppSettings.importTagID(for:)`), as tag ids belong to one database.
   Change settings only through `AppSettings`, which logs every change (the
   password only as changed). Only database changes reconnect (Save and
-  Reconnect); Save stores the log settings and the Trash question alone.
+  Reconnect); Save stores the rest: log settings, Trash question and the
+  import tag of the open database (named in Settings).
 - The picture editor keeps its fields compact for the outlines and the
   preview: rows without a value (Persons, Text) are left out, long values
   take one shortened line.

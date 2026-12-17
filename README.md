@@ -103,12 +103,12 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   the tabs, ⌘L to load (or to apply the tag or group filter), ⌘F for the filter, ⌘R to reset it, ⇧⌘M/⇧⌘H/⇧⌘D/⇧⌘U for the
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
-- **Settings** (⌘,): database connection (password in the Keychain) and
-  log file, with a connection test. Save and Reconnect switches to a
-  changed database at once; Save stores the log settings and whether
-  PicDB asks before moving files to the Trash (on by default) without
-  reconnecting. The tag for imported pictures (per database) applies at
-  once. Every change is written to the log file.
+- **Settings** (⌘,): the default database (password in the Keychain) with
+  a connection test, the log file, whether PicDB asks before moving files
+  to the Trash (on by default) and the tag for imported pictures, which
+  belongs to the open database (named in Settings). Save and Reconnect
+  switches to a changed default database at once; Save stores the other
+  settings without reconnecting. Every change is written to the log file.
 - **Help** (⌘?): a searchable help window, including all shortcuts.
 - Dialogs start with the keyboard focus where input begins, e.g. the
   identifier of a new tag or group; Return in the import window chooses the
