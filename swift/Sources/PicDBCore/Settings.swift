@@ -39,8 +39,7 @@ public enum AppSettings {
     public static let confirmFileDeletionKey = "confirm.fileDeletion"
 
     /// Whether PicDB asks once more before it moves files to the Trash.
-    /// On unless turned off in Settings; takes effect at once, without
-    /// Save and Reconnect.
+    /// On unless turned off in Settings; stored by Save, without reconnecting.
     public static func confirmsFileDeletion(defaults: UserDefaults = defaults) -> Bool {
         defaults.object(forKey: confirmFileDeletionKey) as? Bool ?? true
     }

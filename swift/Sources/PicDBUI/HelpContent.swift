@@ -192,9 +192,9 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
         case .settings: [
             HelpSection("Settings", [
                 "**PicDB › Settings…** (⌘,) holds the database connection, the log file, the tag for imported pictures and the question before files go to the Trash. The password is stored in the Keychain; leave it empty to use the PGPASSWORD environment variable or the server's trust authentication.",
-                "**Save** stores the log settings without reconnecting; they take effect after restarting PicDB. **Save and Reconnect**, available when the database settings were changed, stores all settings and switches the open window to that database at once.",
+                "**Save** stores the log settings and the question before files go to the Trash, without reconnecting; log changes take effect after restarting PicDB. **Save and Reconnect**, available when the database settings were changed, stores all settings and switches the open window to that database at once.",
                 "**Tag for imported pictures** is assigned, with its parent tags, to every picture **Import New Pictures…** adds. It is chosen from the tags of the open database and kept for that database; it takes effect at once.",
-                "**Ask before moving files to the Trash** (on by default) makes deleting pictures with their files ask once more. The switch takes effect at once, without Save and Reconnect.",
+                "**Ask before moving files to the Trash** (on by default) makes deleting pictures with their files ask once more. **Save** stores the switch; no reconnect is needed.",
                 "PicDB can be started on another database for one session: `open -n -a PicDB --args --db name` (also `--user`, `--host`, `--port`).",
             ]),
             HelpSection("Troubleshooting", [

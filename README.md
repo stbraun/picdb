@@ -105,10 +105,10 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
   log file, with a connection test. Save and Reconnect switches to a
-  changed database at once; Save stores log settings without
-  reconnecting. Every change is written to the log file. The tag for
-  imported pictures (per database) and whether PicDB asks before moving
-  files to the Trash (on by default) apply at once.
+  changed database at once; Save stores the log settings and whether
+  PicDB asks before moving files to the Trash (on by default) without
+  reconnecting. The tag for imported pictures (per database) applies at
+  once. Every change is written to the log file.
 - **Help** (⌘?): a searchable help window, including all shortcuts.
 - Dialogs start with the keyboard focus where input begins, e.g. the
   identifier of a new tag or group; Return in the import window chooses the

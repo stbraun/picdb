@@ -108,9 +108,9 @@ user-invocable: true
 - `SettingsView` (Settings scene, `AppSettings`) and `HelpView` (Help
   window; text in `HelpContent.swift`, `HelpButton` opens a topic).
   Settings gets the running `AppModel` for the import tag picker (tags of
-  the open database); that tag and the Trash question apply at once, not
-  through Save and Reconnect. Save stores the log settings without
-  reconnecting (`AppSettings.saveLog`); Save and Reconnect is enabled only
+  the open database); that tag applies at once. The other settings are a
+  `Draft` with Revert: Save stores the log settings and the Trash question
+  without reconnecting (`saveGeneral`, `AppSettings.saveLog`); Save and Reconnect is enabled only
   for changed database settings or command-line overrides. `AppSettings`
   logs every change (logger `picdb.settings`).
 - `ClickDiagnostics` (installed at launch) logs a warning with the window

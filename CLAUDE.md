@@ -168,8 +168,8 @@ Rules for the code
   only place; always to the Trash, never removed outright) needs an explicit
   confirmation of its own in the UI, apart from deleting the records. The
   confirmation is on by default and can be turned off in Settings
-  (`AppSettings.confirmsFileDeletion`, key `confirm.fileDeletion`, applies
-  at once). New functions that delete or trash user files must follow it.
+  (`AppSettings.confirmsFileDeletion`, key `confirm.fileDeletion`, stored
+  by Save). New functions that delete or trash user files must follow it.
 - Bind values as query parameters; only fixed table/column names from the
   closed enums go into SQL with `\(unescaped:)`.
 - Schema changes need both `scripts/setup_db.sql` and an idempotent
@@ -185,8 +185,8 @@ Configuration
 - Options `--db --user --host --port` override for one session; Save and
   Reconnect in Settings reconnects with the stored values. Settings that are
   not about the database never reconnect: Save stores the log settings
-  (`AppSettings.saveLog`), the import tag and the Trash question apply at
-  once.
+  (`AppSettings.saveLog`) and the Trash question; the import tag applies
+  at once.
 - Every settings change is logged (info, logger `picdb.settings`) with old
   and new values, by `AppSettings` (`changes(from:to:)`); the password only
   as set, changed or removed. Change settings through `AppSettings`, not

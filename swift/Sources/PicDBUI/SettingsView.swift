@@ -1,7 +1,8 @@
 // PicDB > Settings… (⌘,): database connection, log file, the tag for
 // imported pictures and the question before files go to the Trash. Stored with AppSettings (defaults domain,
-// password in the Keychain). Save stores the log settings without
-// reconnecting; Save and Reconnect is only for a changed database.
+// password in the Keychain). Save stores the settings that are not about the
+// database (log, Trash question) without reconnecting; Save and Reconnect is
+// only for a changed database. The import tag applies at once.
 
 import AppKit
 import Logging
@@ -19,13 +20,10 @@ public struct SettingsView: View {
     /// PicDB could not start.
     let app: AppModel?
 
-    @State private var draft = Draft(AppSettings.initial)
+    @State private var draft = Draft(AppSettings.initial, confirmFileDeletion: true)
     @State private var saved: Draft?
     @State private var test = TestState.idle
     @State private var errorMessage: String?
-    /// Applies at once, independent of Save and Reconnect.
-    @AppStorage(AppSettings.confirmFileDeletionKey, store: AppSettings.defaults)
-    private var confirmFileDeletion = true
     /// Import tag of the open database, as stored (it may no longer exist).
     @State private var importTagID: Int?
 
@@ -37,14 +35,16 @@ public struct SettingsView: View {
         self.apply = apply
     }
 
-    /// Editable form of AppConfiguration.
+    /// Editable form of AppConfiguration and the Trash question.
     struct Draft: Equatable {
         var name, user, password, host: String
         var port: Int
         var logFile: String
         var logLevel: Logger.Level
+        var confirmFileDeletion: Bool
 
-        init(_ configuration: AppConfiguration) {
+        init(_ configuration: AppConfiguration, confirmFileDeletion: Bool) {
+            self.confirmFileDeletion = confirmFileDeletion
             let database = configuration.database
             name = database.name
             user = database.user
@@ -71,9 +71,11 @@ public struct SettingsView: View {
                 && host == other.host && port == other.port
         }
 
-        func sameLog(as other: Draft?) -> Bool {
+        /// Same settings apart from the database: log and Trash question.
+        func sameGeneral(as other: Draft?) -> Bool {
             guard let other else { return false }
             return logFile == other.logFile && logLevel == other.logLevel
+                && confirmFileDeletion == other.confirmFileDeletion
         }
 
         var isValid: Bool {
@@ -135,15 +137,13 @@ public struct SettingsView: View {
                 importSection(app)
             }
             Section {
-                // Through AppSettings, which logs the change.
-                Toggle("Ask before moving files to the Trash", isOn: Binding(
-                    get: { confirmFileDeletion },
-                    set: { AppSettings.setConfirmsFileDeletion($0) }))
+                Toggle("Ask before moving files to the Trash",
+                       isOn: $draft.confirmFileDeletion)
             } header: {
                 Text("Deleting")
             } footer: {
                 Text("Deleting pictures with their files asks once more before the files "
-                     + "go to the Trash. This takes effect at once.")
+                     + "go to the Trash.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let errorMessage {
@@ -154,10 +154,11 @@ public struct SettingsView: View {
                 Spacer()
                 Button("Revert") { if let saved { draft = saved } }
                     .disabled(draft == saved)
-                Button("Save", action: saveLog)
+                Button("Save", action: saveGeneral)
                     .keyboardShortcut(databaseChanged ? nil : .defaultAction)
-                    .disabled(draft.sameLog(as: saved) || draft.logFile.trimmed.isEmpty)
-                    .help("Store the log settings; the open database stays connected")
+                    .disabled(draft.sameGeneral(as: saved) || draft.logFile.trimmed.isEmpty)
+                    .help("Store the log settings and the Trash question; "
+                          + "the open database stays connected")
                 Button("Save and Reconnect", action: save)
                     .keyboardShortcut(databaseChanged ? .defaultAction : nil)
                     .disabled(!draft.isValid || !databaseChanged)
@@ -225,7 +226,8 @@ public struct SettingsView: View {
 
     private func load() {
         do {
-            let stored = Draft(try AppSettings.load())
+            let stored = Draft(try AppSettings.load(),
+                               confirmFileDeletion: AppSettings.confirmsFileDeletion())
             draft = stored
             saved = stored
             errorMessage = nil
@@ -238,8 +240,9 @@ public struct SettingsView: View {
         let configuration = draft.configuration
         do {
             try AppSettings.save(configuration)
-            saved = Draft(configuration)
-            draft = Draft(configuration)
+            AppSettings.setConfirmsFileDeletion(draft.confirmFileDeletion)
+            draft = Draft(configuration, confirmFileDeletion: draft.confirmFileDeletion)
+            saved = draft
             errorMessage = nil
             apply(configuration)
         } catch {
@@ -247,15 +250,18 @@ public struct SettingsView: View {
         }
     }
 
-    /// Store the log settings only: no reconnect, so a session on another
-    /// database (command-line options) stays on it.
-    private func saveLog() {
+    /// Store the settings that are not about the database (log, Trash
+    /// question) without reconnecting, so a session on another database
+    /// (command-line options) stays on it.
+    private func saveGeneral() {
         let log = draft.configuration.log
         do {
             try AppSettings.saveLog(log)
+            AppSettings.setConfirmsFileDeletion(draft.confirmFileDeletion)
             draft.logFile = log.file
             saved?.logFile = log.file
             saved?.logLevel = log.level
+            saved?.confirmFileDeletion = draft.confirmFileDeletion
             errorMessage = nil
         } catch {
             errorMessage = "Settings not saved: \(error)"
