@@ -300,9 +300,12 @@ struct PictureEditor: View {
                 Text(sizeText).textSelection(.enabled)
             }
             // Not LabeledContent: a narrow form moves its content below the
-            // label; here the value shortens instead.
-            oneLineRow("Text") {
-                PictureTextField(model: model)
+            // label; here the value shortens instead. Only with text, as
+            // Persons, to save height.
+            if let text = model.pictureText, !text.isEmpty {
+                oneLineRow("Text") {
+                    PictureTextField(model: model, text: text)
+                }
             }
             oneLineRow("Hash") {
                 OneLineField(name: "hash", value: picture.hash, monospaced: true)
@@ -417,39 +420,37 @@ struct OneLineField: View {
 /// once, Recognize Again replaces it with a fresh recognition).
 struct PictureTextField: View {
     let model: PicturesModel
+    /// The picture's text, not empty.
+    let text: String
     @State private var editing = false
 
     var body: some View {
-        if let text = model.pictureText {
-            Button { editing = true } label: {
-                HStack(spacing: 4) {
-                    if model.pictureTextIsEdited {
-                        Image(systemName: "pencil").help("Corrected by hand")
-                    }
-                    Text(text.isEmpty ? "None" : text.replacingOccurrences(of: "\n", with: " · "))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+        Button { editing = true } label: {
+            HStack(spacing: 4) {
+                if model.pictureTextIsEdited {
+                    Image(systemName: "pencil").help("Corrected by hand")
                 }
-                .foregroundStyle(.secondary)
+                Text(text.replacingOccurrences(of: "\n", with: " · "))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            .buttonStyle(.plain)
-            .help("Click to show and correct the text")
-            .accessibilityLabel("Text \(text.isEmpty ? "none" : text)")
-            .popover(isPresented: $editing, arrowEdge: .bottom) {
-                TextCorrectionEditor(
-                    original: text, isEdited: model.pictureTextIsEdited,
-                    save: { corrected in
-                        editing = false
-                        Task { await model.saveText(corrected) }
-                    },
-                    recognizeAgain: {
-                        editing = false
-                        Task { await model.recognizeTextAgain() }
-                    },
-                    cancel: { editing = false })
-            }
-        } else {
-            Text(model.isRecognizingText ? "Recognizing…" : "—").foregroundStyle(.secondary)
+            .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help("Click to show and correct the text")
+        .accessibilityLabel("Text \(text)")
+        .popover(isPresented: $editing, arrowEdge: .bottom) {
+            TextCorrectionEditor(
+                original: text, isEdited: model.pictureTextIsEdited,
+                save: { corrected in
+                    editing = false
+                    Task { await model.saveText(corrected) }
+                },
+                recognizeAgain: {
+                    editing = false
+                    Task { await model.recognizeTextAgain() }
+                },
+                cancel: { editing = false })
         }
     }
 }
