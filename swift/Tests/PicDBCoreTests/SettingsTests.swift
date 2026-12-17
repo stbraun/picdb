@@ -64,6 +64,24 @@ final class MemoryPasswords: PasswordStore, @unchecked Sendable {
         #expect(try load().database.password == nil)
     }
 
+    @Test func savingTheLogKeepsTheDatabase() throws {
+        let stored = AppConfiguration(
+            database: DatabaseParameters(name: "npix", user: "u", password: "secret",
+                                         host: "db.local", port: 5433),
+            log: LogSettings(file: "/tmp/picdb.log", level: .info))
+        try AppSettings.save(stored, defaults: defaults, passwords: passwords)
+        let log = LogSettings(file: "/tmp/other.log", level: .debug)
+        try AppSettings.saveLog(log, defaults: defaults, passwords: passwords, legacyFiles: [])
+        #expect(try load() == AppConfiguration(database: stored.database, log: log))
+    }
+
+    @Test func savingTheLogFirstStoresTheSettingsInUse() throws {
+        let log = LogSettings(file: "/tmp/other.log", level: .debug)
+        try AppSettings.saveLog(log, defaults: defaults, passwords: passwords, legacyFiles: [])
+        #expect(AppSettings.exist(defaults: defaults))
+        #expect(try load() == AppConfiguration(database: AppSettings.initial.database, log: log))
+    }
+
     @Test func fileDeletionIsConfirmedUnlessTurnedOff() {
         #expect(AppSettings.confirmsFileDeletion(defaults: defaults))
         AppSettings.setConfirmsFileDeletion(false, defaults: defaults)

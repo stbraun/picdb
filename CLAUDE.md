@@ -182,8 +182,11 @@ Configuration
   `picdb-tool` and the dev tools read the same settings.
 - With nothing stored, `./picdb_app.yaml` or `~/.picdb/picdb_app.yaml`
   (Python-era YAML) is imported once; else database `pictest`.
-- Options `--db --user --host --port` override for one session; saving in
-  Settings reconnects with the stored values.
+- Options `--db --user --host --port` override for one session; Save and
+  Reconnect in Settings reconnects with the stored values. Settings that are
+  not about the database never reconnect: Save stores the log settings
+  (`AppSettings.saveLog`), the import tag and the Trash question apply at
+  once.
 - Log file and level take effect on restart; default log file
   `~/.picdb/picdb_swift.log`.
 - Tests never touch these settings: `TestDatabase.parameters` (pictest),

@@ -181,7 +181,8 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    password (optional, kept in the Keychain; PGPASSWORD works, too), host
    and port, plus log file and level. **Test Connection** checks them;
    **Save and Reconnect** stores them and switches the open window to that
-   database. On the first start, an existing `~/.picdb/picdb_app.yaml` (or
+   database. **Save** stores changed log settings only, without
+   reconnecting. On the first start, an existing `~/.picdb/picdb_app.yaml` (or
    `./picdb_app.yaml`) of the Python app is imported once; without one,
    PicDB starts on `pictest`.
 

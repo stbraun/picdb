@@ -123,6 +123,24 @@ public enum AppSettings {
         defaults.set(configuration.log.level.rawValue, forKey: Key.logLevel)
         try passwords.setPassword(database.password, for: database)
     }
+
+    /// Store only the log settings; the stored database settings and the
+    /// password stay as they are. With nothing stored yet, the settings in
+    /// use (`load`) are stored with the new log settings.
+    public static func saveLog(_ log: LogSettings,
+                               defaults: UserDefaults = defaults,
+                               passwords: PasswordStore = KeychainPasswords(),
+                               legacyFiles: [URL] = AppConfiguration.legacyPaths) throws {
+        guard exist(defaults: defaults) else {
+            var configuration = try load(defaults: defaults, passwords: passwords,
+                                         legacyFiles: legacyFiles)
+            configuration.log = log
+            try save(configuration, defaults: defaults, passwords: passwords)
+            return
+        }
+        defaults.set(log.file, forKey: Key.logFile)
+        defaults.set(log.level.rawValue, forKey: Key.logLevel)
+    }
 }
 
 /// Where database passwords are kept, per user, host, port and database.

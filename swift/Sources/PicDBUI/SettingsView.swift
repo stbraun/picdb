@@ -1,6 +1,7 @@
 // PicDB > Settings… (⌘,): database connection, log file, the tag for
 // imported pictures and the question before files go to the Trash. Stored with AppSettings (defaults domain,
-// password in the Keychain).
+// password in the Keychain). Save stores the log settings without
+// reconnecting; Save and Reconnect is only for a changed database.
 
 import AppKit
 import Logging
@@ -64,6 +65,17 @@ public struct SettingsView: View {
                                  level: logLevel))
         }
 
+        func sameDatabase(as other: Draft?) -> Bool {
+            guard let other else { return false }
+            return name == other.name && user == other.user && password == other.password
+                && host == other.host && port == other.port
+        }
+
+        func sameLog(as other: Draft?) -> Bool {
+            guard let other else { return false }
+            return logFile == other.logFile && logLevel == other.logLevel
+        }
+
         var isValid: Bool {
             !name.trimmed.isEmpty && !user.trimmed.isEmpty && (1...65535).contains(port)
                 && !logFile.trimmed.isEmpty
@@ -78,8 +90,8 @@ public struct SettingsView: View {
         Form {
             if let overrides {
                 Section {
-                    Label("This session was started with \(overrides). Saving connects "
-                          + "to the database below instead.", systemImage: "terminal")
+                    Label("This session was started with \(overrides). Save and Reconnect "
+                          + "connects to the database below instead.", systemImage: "terminal")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -139,9 +151,14 @@ public struct SettingsView: View {
                 Spacer()
                 Button("Revert") { if let saved { draft = saved } }
                     .disabled(draft == saved)
+                Button("Save", action: saveLog)
+                    .keyboardShortcut(databaseChanged ? nil : .defaultAction)
+                    .disabled(draft.sameLog(as: saved) || draft.logFile.trimmed.isEmpty)
+                    .help("Store the log settings; the open database stays connected")
                 Button("Save and Reconnect", action: save)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!draft.isValid || (draft == saved && overrides == nil))
+                    .keyboardShortcut(databaseChanged ? .defaultAction : nil)
+                    .disabled(!draft.isValid || !databaseChanged)
+                    .help("Store all settings and connect to this database")
             }
         }
         .formStyle(.grouped)
@@ -184,6 +201,12 @@ public struct SettingsView: View {
         }
     }
 
+    /// The database settings differ from the stored ones, or the session
+    /// runs on command-line options: only then Save and Reconnect.
+    private var databaseChanged: Bool {
+        !draft.sameDatabase(as: saved) || overrides != nil
+    }
+
     @ViewBuilder private var testResult: some View {
         switch test {
         case .idle: EmptyView()
@@ -215,6 +238,21 @@ public struct SettingsView: View {
             draft = Draft(configuration)
             errorMessage = nil
             apply(configuration)
+        } catch {
+            errorMessage = "Settings not saved: \(error)"
+        }
+    }
+
+    /// Store the log settings only: no reconnect, so a session on another
+    /// database (command-line options) stays on it.
+    private func saveLog() {
+        let log = draft.configuration.log
+        do {
+            try AppSettings.saveLog(log)
+            draft.logFile = log.file
+            saved?.logFile = log.file
+            saved?.logLevel = log.level
+            errorMessage = nil
         } catch {
             errorMessage = "Settings not saved: \(error)"
         }
