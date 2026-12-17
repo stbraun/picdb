@@ -159,6 +159,11 @@ Rules for the code
 - Every repository write runs in one transaction (`transaction`); errors are
   `PicDBError` (`duplicate`, `hasChildren`, `hierarchy`, ...), shown by the
   UI through `AppModel.perform`.
+- The picture editor (`PictureEditor` in `PicturesView.swift`) keeps its
+  fields compact: the vertical space belongs to the tag and group outlines
+  and to the preview. Rows without a value are left out (Persons, Text);
+  long values take one shortened line with the whole value in a popover
+  or help (`oneLineRow`, `OneLineField`), not several lines.
 - Deleting files on the filesystem (`deletePicture(moveFileToTrash:)`, the
   only place; always to the Trash, never removed outright) needs an explicit
   confirmation of its own in the UI, apart from deleting the records. The
