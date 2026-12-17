@@ -51,7 +51,8 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   - **Editor**, for one picture: identifier, path, description (two
     lines visible), the names of identified persons, file size and picture
     size (width × height), the recognized text and the hash (one line each;
-    a click shows all of it), and tag/group checkboxes. The text can be
+    a click shows all of it), and tag/group checkboxes. Persons and text
+    appear only when the picture has some, leaving room for the tags. The text can be
     corrected in its popover; corrections stay until the file changes.
     Descriptions of pictures, tags, groups and persons can have several
     lines.
@@ -103,7 +104,9 @@ a Python/Tkinter app. That code was removed after the port; the git tag
   Find functions, ⇧⌘P and ⌥⌘P to find persons, ⌘I to import, ⌘N for a new tag or group, ⇧⌘L to add the selected tag
   or group to the picture filter, ⌫ to delete.
 - **Settings** (⌘,): database connection (password in the Keychain) and
-  log file, with a connection test; saving reconnects at once. The tag for
+  log file, with a connection test. Save and Reconnect switches to a
+  changed database at once; Save stores log settings without
+  reconnecting. Every change is written to the log file. The tag for
   imported pictures (per database) and whether PicDB asks before moving
   files to the Trash (on by default) apply at once.
 - **Help** (⌘?): a searchable help window, including all shortcuts.
@@ -203,7 +206,7 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
 ## Usage
 
 ```bash
-make open DB=npix          # open the installed app on another database
+make open DB=npix          # open the installed app on a database (default mypics)
 make run DB=pictest        # run from the sources (debug build)
 make hash-all DB=npix      # hash every picture file and store it
 make hash-all DB=npix PATH_PATTERN='%/2024/%'   # only matching paths

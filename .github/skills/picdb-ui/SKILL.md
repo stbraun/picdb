@@ -24,7 +24,7 @@ user-invocable: true
     (`includesPictures`, `includesVideos`, on after Reset) and a Text
     field (`textWords`); the editor's Text row (`PictureTextField`, popover
     `TextCorrectionEditor`: `saveText`, `recognizeTextAgain`) shows
-    `pictureText`, loaded and if needed recognized per selection
+    `pictureText` and is left out when there is none (like Persons), loaded and if needed recognized per selection
     (`loadText`); the hash row is a `OneLineField`; `show(_:appending:)`
     takes pictures from the other tabs (listing `.collected`)
   - `PicturesView` with `FilterPane`, the picture list, `PictureEditor` and
@@ -109,7 +109,13 @@ user-invocable: true
   window; text in `HelpContent.swift`, `HelpButton` opens a topic).
   Settings gets the running `AppModel` for the import tag picker (tags of
   the open database); that tag and the Trash question apply at once, not
-  through Save and Reconnect.
+  through Save and Reconnect. Save stores the log settings without
+  reconnecting (`AppSettings.saveLog`); Save and Reconnect is enabled only
+  for changed database settings or command-line overrides. `AppSettings`
+  logs every change (logger `picdb.settings`).
+- `ClickDiagnostics` (installed at launch) logs a warning with the window
+  state when a click on a table, collection view or text view does not
+  focus it (lost clicks in full screen, cause not yet known).
 - Deleting files on disk (to the Trash) always asks for a confirmation of
   its own, unless the user turned it off in Settings
   (`AppSettings.confirmFileDeletionKey`, read with `@AppStorage(…, store:
