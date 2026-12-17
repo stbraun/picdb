@@ -135,7 +135,10 @@ public struct SettingsView: View {
                 importSection(app)
             }
             Section {
-                Toggle("Ask before moving files to the Trash", isOn: $confirmFileDeletion)
+                // Through AppSettings, which logs the change.
+                Toggle("Ask before moving files to the Trash", isOn: Binding(
+                    get: { confirmFileDeletion },
+                    set: { AppSettings.setConfirmsFileDeletion($0) }))
             } header: {
                 Text("Deleting")
             } footer: {
@@ -180,9 +183,10 @@ public struct SettingsView: View {
             .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         let selection = Binding<Int?>(
             get: { importTagID.flatMap { app.tagsByID[$0] == nil ? nil : $0 } },
-            set: {
-                importTagID = $0
-                AppSettings.setImportTagID($0, for: app.parameters)
+            set: { id in
+                importTagID = id
+                AppSettings.setImportTagID(id, for: app.parameters,
+                                           tagName: tags.first { $0.id == id }?.path)
             })
         return Section {
             Picker("Tag for imported pictures", selection: selection) {

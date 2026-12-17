@@ -82,6 +82,27 @@ final class MemoryPasswords: PasswordStore, @unchecked Sendable {
         #expect(try load() == AppConfiguration(database: AppSettings.initial.database, log: log))
     }
 
+    @Test func changesNameOldAndNewValuesButNoPassword() {
+        let old = AppConfiguration(
+            database: DatabaseParameters(name: "npix", user: "u", password: "secret",
+                                         host: "127.0.0.1", port: 5432),
+            log: LogSettings(file: "/tmp/picdb.log", level: .info))
+        var new = old
+        new.database.name = "mypics"
+        new.database.password = "other"
+        new.log.level = .debug
+        let changes = AppSettings.changes(from: old, to: new)
+        #expect(changes == ["database npix → mypics", "password changed", "log level info → debug"])
+        #expect(AppSettings.changes(from: old, to: old).isEmpty)
+
+        new.database.password = ""
+        #expect(AppSettings.changes(from: old, to: new).contains("password removed"))
+        let first = AppSettings.changes(from: nil, to: old)
+        #expect(first.contains("database npix") && first.contains("password set"))
+        #expect(!(first + changes).joined().contains("secret"))
+        #expect(!changes.joined().contains("other"))
+    }
+
     @Test func fileDeletionIsConfirmedUnlessTurnedOff() {
         #expect(AppSettings.confirmsFileDeletion(defaults: defaults))
         AppSettings.setConfirmsFileDeletion(false, defaults: defaults)

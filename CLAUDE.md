@@ -187,6 +187,10 @@ Configuration
   not about the database never reconnect: Save stores the log settings
   (`AppSettings.saveLog`), the import tag and the Trash question apply at
   once.
+- Every settings change is logged (info, logger `picdb.settings`) with old
+  and new values, by `AppSettings` (`changes(from:to:)`); the password only
+  as set, changed or removed. Change settings through `AppSettings`, not
+  by writing the defaults keys directly.
 - Log file and level take effect on restart; default log file
   `~/.picdb/picdb_swift.log`.
 - Tests never touch these settings: `TestDatabase.parameters` (pictest),

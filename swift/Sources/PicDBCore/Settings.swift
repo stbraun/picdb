@@ -2,6 +2,7 @@
 // Keychain. The app edits them in its Settings window; picdb-tool and the
 // development tools read the same domain. A YAML file of the Python era
 // (~/.picdb/picdb_app.yaml) is imported once, when no settings exist yet.
+// Every change is logged (info), the password only as changed.
 
 import Foundation
 import Logging
@@ -17,6 +18,8 @@ public enum AppSettings {
         Bundle.main.bundleIdentifier == domain
             ? .standard : UserDefaults(suiteName: domain) ?? .standard
     }
+
+    static let logger = Logger(label: "picdb.settings")
 
     /// Used when nothing is stored and there is no file to import.
     public static var initial: AppConfiguration {
@@ -44,7 +47,11 @@ public enum AppSettings {
 
     public static func setConfirmsFileDeletion(_ value: Bool,
                                                defaults: UserDefaults = defaults) {
+        let old = confirmsFileDeletion(defaults: defaults)
         defaults.set(value, forKey: confirmFileDeletionKey)
+        if old != value {
+            logger.info("Settings changed: ask before moving files to the Trash \(old) → \(value)")
+        }
     }
 
     /// Defaults key of the import tag of `database`: tag ids belong to one
@@ -60,9 +67,19 @@ public enum AppSettings {
         defaults.object(forKey: importTagKey(database)) as? Int
     }
 
-    /// nil removes the import tag of `database`.
+    /// nil removes the import tag of `database`. `tagName` (e.g. its path)
+    /// goes into the log.
     public static func setImportTagID(_ tagID: Int?, for database: DatabaseParameters,
+                                      tagName: String? = nil,
                                       defaults: UserDefaults = defaults) {
+        let old = importTagID(for: database, defaults: defaults)
+        if old != tagID {
+            let new = tagID.map { id in tagName.map { "\(id) (\($0))" } ?? String(id) } ?? "none"
+            logger.info("""
+                Settings changed: import tag of \(database.account) \
+                \(old.map(String.init) ?? "none") → \(new)
+                """)
+        }
         if let tagID {
             defaults.set(tagID, forKey: importTagKey(database))
         } else {
@@ -80,6 +97,7 @@ public enum AppSettings {
         for url in legacyFiles where FileManager.default.fileExists(atPath: url.path) {
             let imported = try AppConfiguration.parse(String(contentsOf: url, encoding: .utf8),
                                                       source: url)
+            logger.info("Settings imported from \(url.path)")
             try save(imported, defaults: defaults, passwords: passwords)
             return imported
         }
@@ -114,6 +132,7 @@ public enum AppSettings {
     public static func save(_ configuration: AppConfiguration,
                             defaults: UserDefaults = defaults,
                             passwords: PasswordStore = KeychainPasswords()) throws {
+        let old = read(defaults: defaults, passwords: passwords)
         let database = configuration.database
         defaults.set(database.name, forKey: Key.name)
         defaults.set(database.user, forKey: Key.user)
@@ -122,6 +141,7 @@ public enum AppSettings {
         defaults.set(configuration.log.file, forKey: Key.logFile)
         defaults.set(configuration.log.level.rawValue, forKey: Key.logLevel)
         try passwords.setPassword(database.password, for: database)
+        logChanges(from: old, to: configuration)
     }
 
     /// Store only the log settings; the stored database settings and the
@@ -138,8 +158,47 @@ public enum AppSettings {
             try save(configuration, defaults: defaults, passwords: passwords)
             return
         }
+        let old = read(defaults: defaults, passwords: passwords)
         defaults.set(log.file, forKey: Key.logFile)
         defaults.set(log.level.rawValue, forKey: Key.logLevel)
+        if let old {
+            logChanges(from: old, to: AppConfiguration(database: old.database, log: log))
+        }
+    }
+
+    private static func logChanges(from old: AppConfiguration?, to new: AppConfiguration) {
+        let changes = changes(from: old, to: new)
+        guard !changes.isEmpty else { return }
+        logger.info("Settings \(old == nil ? "stored" : "changed"): \(changes.joined(separator: "; "))")
+    }
+
+    /// What differs between stored settings and new ones, e.g.
+    /// "database npix → mypics"; with nothing stored before, every value.
+    /// The password appears only as set, changed or removed.
+    static func changes(from old: AppConfiguration?, to new: AppConfiguration) -> [String] {
+        func value<T: Equatable>(_ name: String, _ path: KeyPath<AppConfiguration, T>,
+                                 _ text: (T) -> String) -> String? {
+            guard let old else { return "\(name) \(text(new[keyPath: path]))" }
+            let before = old[keyPath: path], after = new[keyPath: path]
+            return before == after ? nil : "\(name) \(text(before)) → \(text(after))"
+        }
+        let passwordBefore = old?.database.password.flatMap { $0.isEmpty ? nil : $0 }
+        let passwordAfter = new.database.password.flatMap { $0.isEmpty ? nil : $0 }
+        let password: String? = switch (passwordBefore, passwordAfter) {
+        case (nil, nil): nil
+        case (nil, _): "password set"
+        case (_, nil): "password removed"
+        case let (before, after): before == after ? nil : "password changed"
+        }
+        return [
+            value("database", \.database.name) { $0 },
+            value("user", \.database.user) { $0 },
+            value("host", \.database.host) { $0 },
+            value("port", \.database.port) { String($0) },
+            password,
+            value("log file", \.log.file) { $0 },
+            value("log level", \.log.level) { $0.rawValue },
+        ].compactMap { $0 }
     }
 }
 
