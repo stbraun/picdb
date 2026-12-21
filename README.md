@@ -187,7 +187,8 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    files under MIT; they are neither in this repository nor in the app.
 
 2. Configure the database in **PicDB > Settings…** (⌘,): database, user,
-   password (optional, kept in the Keychain; PGPASSWORD works, too), host
+   password (optional, kept in the Keychain; PGPASSWORD and `~/.pgpass`
+   work, too, as for psql), host
    and port, plus log file and level. **Test Connection** checks them;
    **Save and Reconnect** stores them and switches the open window to that
    database. **Save** stores changed log settings only, without
@@ -205,7 +206,9 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    the owner, then set its password with `\password picdb_app`). On the
    server, avoid `trust` in `pg_hba.conf`: with it every local process can
    connect as any role, superusers included. Use `peer` for the Unix
-   socket and `scram-sha-256` for TCP.
+   socket and `scram-sha-256` for TCP. `swift test` and `picdb-tool` then
+   find their passwords in `~/.pgpass` (one line per role, e.g.
+   `127.0.0.1:5432:*:sb:…`; `chmod 600`).
 
 3. Install the app: download `PicDB-X.Y.Z.zip` from the
    [releases](https://github.com/stbraun/picdb/releases) and move

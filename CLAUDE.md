@@ -196,6 +196,9 @@ Configuration
   `picdb-tool` and the dev tools read the same settings.
 - With nothing stored, `./picdb_app.yaml` or `~/.picdb/picdb_app.yaml`
   (Python-era YAML) is imported once; else database `pictest`.
+- Password: Keychain, else PGPASSWORD, else libpq's password file
+  (`PasswordFile.swift`: PGPASSFILE or `~/.pgpass`, ignored unless 0600;
+  hosts compare as written, `127.0.0.1` ≠ `localhost`).
 - Options `--db --user --host --port` override for one session; Save and
   Reconnect in Settings reconnects with the stored values. Settings that are
   not about the database never reconnect: Save stores the log settings

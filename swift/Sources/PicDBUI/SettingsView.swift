@@ -117,8 +117,8 @@ public struct SettingsView: View {
                 Text("Default Database (PostgreSQL)")
             } footer: {
                 Text("PicDB connects to it at start and with Save and Reconnect. The password "
-                     + "is kept in the Keychain. Without one, PGPASSWORD or the server's trust "
-                     + "authentication is used.")
+                     + "is kept in the Keychain. Without one, PGPASSWORD or a matching line of "
+                     + "~/.pgpass is used, as by psql.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {

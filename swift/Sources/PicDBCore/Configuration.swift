@@ -10,7 +10,8 @@ import Yams
 public struct DatabaseParameters: Sendable, Equatable {
     public var name: String
     public var user: String
-    /// nil falls back to PGPASSWORD, or connects without one (trust auth).
+    /// nil falls back to PGPASSWORD, then ~/.pgpass, or connects without
+    /// one (peer or trust auth).
     public var password: String?
     public var host: String
     public var port: Int
@@ -24,13 +25,16 @@ public struct DatabaseParameters: Sendable, Equatable {
         self.port = port
     }
 
-    /// Password to use for the connection: configured value, else PGPASSWORD.
+    /// Password to use for the connection, in libpq's order: configured
+    /// value (Keychain), else PGPASSWORD, else the password file
+    /// (PGPASSFILE or ~/.pgpass, see `PasswordFile`).
     public func effectivePassword(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> String? {
         if let password, !password.isEmpty { return password }
         if let fromEnv = environment["PGPASSWORD"], !fromEnv.isEmpty { return fromEnv }
-        return nil
+        return PasswordFile.path(environment: environment)
+            .flatMap { PasswordFile.password(for: self, inFileAt: $0) }
     }
 }
 

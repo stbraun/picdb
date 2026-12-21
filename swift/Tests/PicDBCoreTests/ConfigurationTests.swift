@@ -40,6 +40,79 @@ import Testing
     }
 }
 
+@Suite struct PasswordFileTests {
+    private let app = DatabaseParameters(name: "npix", user: "picdb_app")  // 127.0.0.1:5432
+
+    private func password(_ contents: String, for parameters: DatabaseParameters? = nil) -> String? {
+        PasswordFile.password(for: parameters ?? app, inContents: contents)
+    }
+
+    @Test func firstMatchingLineWins() {
+        let file = """
+            # comment
+            localhost:5432:*:picdb_app:viaLocalhost
+            127.0.0.1:5432:mypics:picdb_app:otherDatabase
+            127.0.0.1:5432:*:sb:otherUser
+            127.0.0.1:*:npix:picdb_app:first
+            *:*:*:*:second
+            """
+        #expect(password(file) == "first")
+        #expect(password(file, for: DatabaseParameters(name: "x", user: "y", port: 5433))
+                == "second")
+    }
+
+    @Test func hostsCompareAsWrittenLikeLibpq() {
+        #expect(password("localhost:5432:*:*:pw") == nil)
+        #expect(password("localhost:5432:*:*:pw",
+                         for: DatabaseParameters(name: "n", user: "u", host: "localhost")) == "pw")
+    }
+
+    @Test func escapesAndColonsInThePassword() {
+        #expect(password(#"127.0.0.1:5432:npix:picdb_app:a\:b\\c:d"#) == #"a:b\c:d"#)
+        #expect(password("127.0.0.1:5432:np\\:ix:picdb_app:pw",
+                         for: DatabaseParameters(name: "np:ix", user: "picdb_app")) == "pw")
+        #expect(password("127.0.0.1:5432:npix:picdb_app:pw\r\n*:*:*:*:x") == "pw")  // CRLF
+        #expect(password("127.0.0.1:5432:npix:picdb_app:\n*:*:*:*:x") == nil)  // empty: none
+    }
+
+    @Test func incompleteLinesAreSkipped() {
+        #expect(password("127.0.0.1:5432:npix\n*:*:*:*:pw") == "pw")
+    }
+
+    private func file(_ contents: String, mode: Int) throws -> String {
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("picdb-pgpass-\(UUID().uuidString)").path
+        FileManager.default.createFile(atPath: path, contents: Data(contents.utf8),
+                                       attributes: [.posixPermissions: mode])
+        return path
+    }
+
+    @Test func fileComesAfterSettingsAndPGPASSWORD() throws {
+        let path = try file("*:*:*:*:fromFile\n", mode: 0o600)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let environment = ["PGPASSFILE": path]
+        #expect(app.effectivePassword(environment: environment) == "fromFile")
+        #expect(app.effectivePassword(environment: environment.merging(["PGPASSWORD": "env"]) { $1 })
+                == "env")
+        var configured = app
+        configured.password = "keychain"
+        #expect(configured.effectivePassword(environment: environment) == "keychain")
+    }
+
+    @Test func fileOthersMayReadIsIgnored() throws {
+        let path = try file("*:*:*:*:fromFile\n", mode: 0o644)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        #expect(PasswordFile.password(for: app, inFileAt: path) == nil)
+        #expect(PasswordFile.password(for: app, inFileAt: path + ".missing") == nil)
+    }
+
+    @Test func defaultFileIsInHome() {
+        #expect(PasswordFile.path(environment: ["HOME": "/Users/x"]) == "/Users/x/.pgpass")
+        #expect(PasswordFile.path(environment: ["HOME": "/Users/x", "PGPASSFILE": "/p"]) == "/p")
+        #expect(PasswordFile.path(environment: [:]) == nil)
+    }
+}
+
 @Suite struct OrderingTests {
     @Test func picturePathsSortByCodePointLikePython() {
         // '4' (U+0034) < 'n' (U+006E), whatever the database collation says.

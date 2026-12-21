@@ -32,7 +32,7 @@
 //
 // Database settings are the app's (PicDB > Settings); arguments
 // override them. The password comes from the Keychain entry the app stores,
-// or PGPASSWORD, never from the command line.
+// PGPASSWORD or ~/.pgpass, never from the command line.
 
 import Foundation
 import PicDBCore

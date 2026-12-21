@@ -1,6 +1,6 @@
 // Command-line options of the app, as in picdb/app.py (--db, --user,
-// --host, --port; the password comes from the settings or PGPASSWORD,
-// never from the command line). Plus a debug snapshot for development.
+// --host, --port; the password comes from the settings, PGPASSWORD or
+// ~/.pgpass, never from the command line). Plus a debug snapshot for development.
 
 import AppKit
 import Foundation
