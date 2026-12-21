@@ -13,6 +13,9 @@ PostgreSQL database. The former Python app is gone; the git tag
   `psql -U sb -d pictest -p 5432 -f test/cleardb.sql`.
 - Tests use the `pictest` database only; never run tests or cleanup against
   `npix` (the real library) or `mypics`.
+- The server wants a password over TCP (`scram-sha-256`): `swift test`
+  connects as `sb` and finds the password in `~/.pgpass`
+  (`PasswordFile.swift`, libpq's rules); `psql` uses the socket (`peer`).
 - Fixtures carry a per-test `UT_<random>_` prefix (`TestDatabase` in
   `swift/Tests/Support`) and are deleted after each test.
 - See skill `picdb-testing` for testing details.
@@ -37,7 +40,8 @@ PostgreSQL database. The former Python app is gone; the git tag
   configuration files any more. The import tag is stored per database
   (`AppSettings.importTagID(for:)`), as tag ids belong to one database.
   Change settings only through `AppSettings`, which logs every change (the
-  password only as changed). Only database changes reconnect (Save and
+  password only as changed). Password order, as in libpq: Keychain, then
+  `PGPASSWORD`, then `~/.pgpass` (ignored unless 0600). Only database changes reconnect (Save and
   Reconnect); Save stores the rest: log settings, Trash question and the
   import tag of the open database (named in Settings).
 - The picture editor keeps its fields compact for the outlines and the
@@ -46,6 +50,14 @@ PostgreSQL database. The former Python app is gone; the git tag
 - Persons have their own tab (`PersonsView`); aliases count as names
   everywhere (`PersonSearch`, `Person.isNamed`).
 - The Help window's text (`HelpContent.swift`) must follow UI changes.
+- Stored paths are not trusted to be pictures: hand files to other apps
+  (Open, Open With, Quick Look) only through `PictureActions.isOpenable` /
+  `openableFiles` (`MediaFiles.isOpenableMedia`), never an app or script.
+- Toolbar icons get their hover tips from `PicturesView.toolbarTips`
+  (`ToolbarToolTips.swift`); SwiftUI's `.help` does not reach the toolbar.
+- Unify Numbering… (`NumberingSheet`, `PicturesModel.numberingPlan`/
+  `applyNumbering`) pads the last number of the selected file names; it
+  shows the renames first.
 - Destructive actions and moves ask for confirmation (`confirmationDialog`).
   Groups that lose their last picture are offered for deletion
   (`PicturesModel.emptiedGroups`, `Hierarchy.emptied`, asked in `ContentView`).
@@ -69,6 +81,12 @@ PostgreSQL database. The former Python app is gone; the git tag
   functions and repository methods, never raw assignment inserts.
 - Schema changes need both `scripts/setup_db.sql` and an idempotent
   `scripts/migrate_*.sql`.
+- The app connects as `picdb_app` (`scripts/create_app_role.sql`): rows
+  only, so no DDL, TRUNCATE or superuser functions in app code; migrations
+  run as the table owner.
+- Renaming files (`Repository+Numbering`, the only place): records and file
+  renames in one transaction, never overwriting, renamed files restored on
+  failure; `FileNumbering` plans it without touching the disk.
 - Face recognition is local only (Vision plus an InsightFace model installed
   by `make face-model`; never bundle the model, its license is
   non-commercial). Only the user identifies or rejects faces, or marks
@@ -96,7 +114,8 @@ PostgreSQL database. The former Python app is gone; the git tag
 ## Releases & Packaging
 - `make bump` (PART=minor|major, VERSION=x.y.z) changes
   `swift/Config/Version.xcconfig`, commits and tags `vX.Y.Z`.
-- `make app` builds the ad-hoc signed `swift/dist/PicDB.app`; `make install`
-  installs it to `~/Applications`.
+- `make app` builds `swift/dist/PicDB.app` with the hardened runtime
+  (ad hoc unless `PICDB_SIGN_IDENTITY` names a certificate; only then does
+  macOS enforce it); `make install` installs it to `~/Applications`.
 - Releases end with a GitHub release carrying the zipped app.
 - See skill `picdb-release` for release procedures.

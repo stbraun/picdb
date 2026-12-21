@@ -24,7 +24,10 @@ user-invocable: true
   - `Info.plist` from `swift/Packaging/Info.plist`, with the versions from
     the xcconfig
   - `resrc/Icon.icns` into `Contents/Resources`
-  - ad-hoc `codesign` and `codesign --verify --strict`
+  - `codesign --options runtime` (hardened runtime) with
+    `PICDB_SIGN_IDENTITY`, or ad hoc without it, then
+    `codesign --verify --strict` and a check for the runtime flag; macOS
+    enforces the hardened runtime only with a certificate
 - `make install` copies it to `~/Applications/PicDB.app` and builds
   `picdb-tool` into `~/.local/bin`; `make uninstall` removes both.
 - The app reads its version from `Info.plist` (`PicDBVersion`); unpackaged
@@ -34,7 +37,8 @@ user-invocable: true
 
 ## GitHub release
 - Never attach or bundle the face recognition model (non-commercial
-  license) or the content models. Name new `scripts/migrate_*.sql` in the notes.
+  license) or the content models. Name new `scripts/migrate_*.sql` and
+  other scripts users must run (e.g. `create_app_role.sql`) in the notes.
 - Publish a release for the pushed tag `vX.Y.Z` in `stbraun/picdb`
   (remote `github`), titled `PicDB X.Y.Z`, with the zipped app attached.
 - Release notes: for people browsing the repository, from

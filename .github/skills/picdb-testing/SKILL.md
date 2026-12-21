@@ -13,11 +13,18 @@ user-invocable: true
   `psql -U sb -d pictest -p 5432 -f test/cleardb.sql`.
 - Only `pictest` is ever used for tests, probes or benchmarks; never `npix`
   or `mypics`.
+- The server wants passwords over TCP (`scram-sha-256`): `swift test`
+  connects as `sb` with the password from `~/.pgpass` (libpq's rules,
+  `PasswordFile`); `psql` without `-h` uses the socket (`peer`, no
+  password). The whole suite also passes as `picdb_app` (row rights
+  only), so tests need no DDL.
 
 ## Suites
 - `PicDBCoreTests`:
   - `HierarchyTests` and `MediaFilesTests`: pure, no database
-  - `ConfigurationTests` and `LoggingTests`
+  - `ConfigurationTests` (with `PasswordFileTests`) and `LoggingTests`
+    (also the log's 0600 permissions)
+  - `FileNumberingTests`: pure planning of Unify Numbering
   - `RepositoryTests`: database
   - `ContentSearchTests.swift`: filter by content, also with the real models
     and macOS desktop photos if present

@@ -20,7 +20,10 @@ user-invocable: true
   table `picture_properties`) in `Repository+Properties` with the measuring
   in `PictureMeasuring.swift` (`MediaFiles.forEach` runs any per-file work
   in parallel); text in pictures (`recognizeText`, `text(ofPicture:)`,
-  table `picture_text`) in `Repository+Text` on `Repository+Scan`.
+  table `picture_text`) in `Repository+Text` on `Repository+Scan`;
+  renaming files to unify their numbering in `Repository+Numbering`
+  (`numberingPlan`, `applyNumbering`), planned by the pure
+  `FileNumbering`.
 - Start the pool with `startPool()` (or use `Repository.withRepository`)
   before the first query; it returns once the pool task is running.
 - Reads use `read { db in ... }`, writes `transaction { db in ... }`: one
@@ -29,6 +32,14 @@ user-invocable: true
   violations (23503) to `.unknownEntity`.
 
 ## Rules
+- The app connects as `picdb_app` (`scripts/create_app_role.sql`): it may
+  only read and write rows (also `LOCK TABLE tag_flags`, which needs
+  UPDATE). No DDL, TRUNCATE or superuser functions in app code; schema
+  changes run as the owner. Tables the owner creates get the rights by
+  default privileges; tables made by another role need the script again.
+- `applyNumbering` updates path and identifier in one transaction and
+  renames the files inside it (`moveItem` never overwrites); on failure the
+  renamed files get their old names back.
 - Bind every value through `PostgresQuery` interpolation. Only fixed names
   from the closed enums (`Table`, `HierarchyTable`, `Assignment`) go in with
   `\(unescaped:)`.

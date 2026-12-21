@@ -54,7 +54,7 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     as not named. Faces are recognized on this Mac only.
   - **Find Person by Name…** (⌥⌘P) lists the pictures of a person named
     before, optionally without searching new and changed pictures first.
-  - **Editor**, for one picture: identifier, path, description (two
+  - **Editor**, for one picture: identifier and ID (one row), path, description (two
     lines visible), the names of identified persons, file size and picture
     size (width × height), the recognized text and the hash (one line each;
     a click shows all of it), and tag/group checkboxes. Persons and text
@@ -269,7 +269,8 @@ make recognize-text DB=npix          # store the text found in every picture
 ```bash
 make build     # debug build of the Swift package
 make test      # all tests, then test/cleardb.sql on pictest
-make app       # release build of swift/dist/PicDB.app, ad-hoc signed
+make app       # release build of swift/dist/PicDB.app, hardened runtime
+               # (signed ad hoc unless PICDB_SIGN_IDENTITY names a certificate)
 make bump      # 1.2.3 -> 1.2.4 (PART=minor|major or VERSION=x.y.z)
 make help      # all targets
 ```

@@ -37,7 +37,7 @@ user-invocable: true
     (`PictureList.swift`): selection sync, sort order (kept in
     `PictureListHandle`), the context menu (Open, Open With, Quick Look,
     Reveal, Copy Path, Find Person, the person actions Confirm as …/Not …,
-    Recalculate Hash, Delete), Home/End and paging, and
+    Recalculate Hash, Unify Numbering…, Delete), Home/End and paging, and
     `focus()` (Go to Picture List ⌥⌘F, after Load). Keys go through
     `handlePictureListKey` (Space, ⌘↓, ⌫, Home/End, ⌥↑/⌥↓, Page Up/Down,
     ⌃F/⌃B, ⌃Return for the context menu: `showMenuForSelection`); `QuickLookController` drives the Quick Look panel. Add list
@@ -75,8 +75,9 @@ user-invocable: true
   their `PictureSample` shows the first pictures as table or thumbnails
   (`PictureListModeControls`, choice shared by both tabs). With a
   `PictureTabLink` (from `ContentView`) its context menu has the Pictures
-  tab's items: Find Person…, Recalculate Hash and Delete… go through
-  `PicturesModel.delete(_:moveFilesToTrash:)`/`recalculateHashes(of:)`, and
+  tab's items: Find Person…, Recalculate Hash, Unify Numbering… and
+  Delete… go through `PicturesModel.delete(_:moveFilesToTrash:)`/
+  `recalculateHashes(of:)`/`numberingPlan(for:)`, and
   in the Persons tab Not … through `rejectPerson(_:confirmedIn:)`; the
   delete questions are the shared `pictureDeletionDialogs` modifier. Show
   in Picture List (menu item and button) asks Replace/Append when the
@@ -116,6 +117,16 @@ user-invocable: true
   and the picker is locked while the database fields differ from the
   stored ones (that database's tags are not loaded). `AppSettings`
   logs every change (logger `picdb.settings`).
+- Open, Open With and Quick Look go through `PictureActions.isOpenable`/
+  `openableFiles` (`MediaFiles.isOpenableMedia`: media extension, regular
+  file, also after resolving links); other paths are refused with an
+  alert, so a stored path to an app or a script is never launched.
+- Unify Numbering…: `NumberingSheet` (old → new names, skipped files with
+  reasons) on a `FileNumbering.Plan`; refused while the editor has unsaved
+  changes of a renamed picture; afterwards list and editor are reloaded.
+- Toolbar hover tips: `ToolbarToolTips` sets `NSToolbarItem.toolTip` by
+  label from `PicturesView.toolbarTips`; keep `.help` too (accessibility).
+- The editor shows identifier and ID in one row.
 - Deleting files on disk (to the Trash) always asks for a confirmation of
   its own, unless the user turned it off in Settings
   (`AppSettings.confirmFileDeletionKey`, read with `@AppStorage(…, store:
