@@ -45,10 +45,6 @@ Key modules and responsibilities
   assignment changes) at the end of every outline row;
   `SettingsView`, `HelpView`, `AboutPanel` (About box: copyright in
   `PicDBVersion.copyright`, repeated in `swift/Packaging/Info.plist`)
-- `ClickDiagnostics.swift` (PicDBUI, installed at launch): logs a warning
-  with the window state when a click on a table, collection view or text
-  view does not give it the focus (clicks lost in full screen until a
-  Space switch; cause not yet known)
 - `swift/Sources/PicDB/`: the app (scenes: main window, Settings, Help;
   options, logging setup)
 - Help window (Help > PicDB Help, ⌘?): text in

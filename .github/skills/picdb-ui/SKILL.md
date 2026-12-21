@@ -116,9 +116,6 @@ user-invocable: true
   and the picker is locked while the database fields differ from the
   stored ones (that database's tags are not loaded). `AppSettings`
   logs every change (logger `picdb.settings`).
-- `ClickDiagnostics` (installed at launch) logs a warning with the window
-  state when a click on a table, collection view or text view does not
-  focus it (lost clicks in full screen, cause not yet known).
 - Deleting files on disk (to the Trash) always asks for a confirmation of
   its own, unless the user turned it off in Settings
   (`AppSettings.confirmFileDeletionKey`, read with `@AppStorage(…, store:
