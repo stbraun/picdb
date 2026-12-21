@@ -71,6 +71,8 @@ install: app
 	cd swift && swift build -c release --product $(TOOL)
 	mkdir -p $(BINDIR)
 	install -m 755 "$$(cd swift && swift build -c release --show-bin-path)/$(TOOL)" $(BINDIR)/$(TOOL)
+	# Hardened runtime, as for the app (see build_app.sh): the tool reads the same password.
+	codesign --force --sign "$${PICDB_SIGN_IDENTITY:--}" --options runtime --timestamp=none $(BINDIR)/$(TOOL)
 	@echo "Installed $(TOOL) to $(BINDIR)"
 
 uninstall:

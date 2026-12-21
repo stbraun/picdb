@@ -323,7 +323,7 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
 
     /// Local files of the selection that exist, in row order.
     var quickLookURLs: [URL] {
-        PictureActions.existingFiles(selectedIndexes.compactMap {
+        PictureActions.openableFiles(selectedIndexes.compactMap {
             rows.indices.contains($0) ? rows[$0] : nil
         })
     }
@@ -491,7 +491,7 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     /// apps by name, then "Other…". Disabled without existing local files.
     private func openWithItem() -> NSMenuItem {
         let item = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
-        let files = PictureActions.existingFiles(actionPictures)
+        let files = PictureActions.openableFiles(actionPictures)
         guard !files.isEmpty else {
             item.isEnabled = false
             return item

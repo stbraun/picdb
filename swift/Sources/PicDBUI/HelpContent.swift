@@ -149,6 +149,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "• **Recalculate Hash**: reads the files again, e.g. after editing them, and updates their file and picture sizes.",
                 "• **Unify Numbering…**: gives numbered file names the same number of digits. See **Unifying numbering** below.",
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
+                "**Open** and **Open With** hand only pictures and videos to other apps. A stored path to anything else, such as an app or a script, is not opened, even through a link named like a picture; PicDB says which files it refused.",
             ]),
             HelpSection("Unifying numbering", [
                 "Numbered files often have numbers of different lengths: *img-1*, *img-10*, *img-100*. Sorted by name, *img-10* comes before *img-2*. **Unify Numbering…** (context menu, **Pictures** menu) adds leading zeros, so the selected files are named *img-001*, *img-010*, *img-100*.",

@@ -120,6 +120,21 @@ public enum MediaFiles {
         return Array(found.prefix(limit))
     }
 
+    /// Whether a local file may be handed to other apps (Open, Open With):
+    /// an existing regular file with a media extension, also after
+    /// resolving symbolic links. Stored paths come from the database, so a
+    /// path to an app, a script or a link to one must not be launched.
+    public static func isOpenableMedia(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let resolved = url.resolvingSymlinksInPath()
+        for candidate in [url, resolved] {
+            guard let ext = fileExtension(of: candidate.lastPathComponent),
+                  extensions.contains(ext) else { return false }
+        }
+        let values = try? resolved.resourceValues(forKeys: [.isRegularFileKey, .isPackageKey])
+        return values?.isRegularFile == true && values?.isPackage != true
+    }
+
     /// Lower-cased extension without the dot, following os.path.splitext:
     /// leading dots do not start an extension (".jpg" has none).
     public static func fileExtension(of name: String) -> String? {

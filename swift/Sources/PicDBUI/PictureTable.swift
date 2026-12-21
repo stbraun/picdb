@@ -243,13 +243,38 @@ public enum PictureActions {
         }
     }
 
-    public static func open(_ pictures: [PictureRecord]) {
-        for url in urls(pictures) { NSWorkspace.shared.open(url) }
+    /// Web links, and local files that are pictures or videos
+    /// (`MediaFiles.isOpenableMedia`): a stored path to an app or a script
+    /// is never launched.
+    static func isOpenable(_ url: URL) -> Bool {
+        url.isFileURL ? MediaFiles.isOpenableMedia(url) : ["http", "https"].contains(url.scheme)
     }
 
-    /// Local files of these pictures that exist.
-    static func existingFiles(_ pictures: [PictureRecord]) -> [URL] {
-        urls(pictures).filter { $0.isFileURL && FileManager.default.fileExists(atPath: $0.path) }
+    /// Open the pictures in their default apps. Missing files are skipped;
+    /// files that are not pictures or videos are refused with an alert.
+    public static func open(_ pictures: [PictureRecord]) {
+        let urls = urls(pictures)
+        for url in urls where isOpenable(url) { NSWorkspace.shared.open(url) }
+        refuse(urls.filter {
+            !isOpenable($0) && (!$0.isFileURL || FileManager.default.fileExists(atPath: $0.path))
+        })
+    }
+
+    /// Local files of these pictures that may be opened: existing pictures
+    /// and videos (Open With, Quick Look).
+    static func openableFiles(_ pictures: [PictureRecord]) -> [URL] {
+        urls(pictures).filter { $0.isFileURL && MediaFiles.isOpenableMedia($0) }
+    }
+
+    private static func refuse(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let names = urls.prefix(5).map { $0.isFileURL ? $0.path : $0.absoluteString }
+        let alert = NSAlert()
+        alert.messageText = urls.count == 1 ? "This file was not opened"
+                                            : "\(urls.count) files were not opened"
+        alert.informativeText = "PicDB opens only pictures and videos, never apps or "
+            + "scripts:\n" + names.joined(separator: "\n") + (urls.count > 5 ? "\n…" : "")
+        alert.runModal()
     }
 
     /// Applications registered for all these files (by content type), the
@@ -280,7 +305,7 @@ public enum PictureActions {
 
     /// Open the pictures' existing files in `app`; failures show an alert.
     public static func open(_ pictures: [PictureRecord], with app: URL) {
-        let files = existingFiles(pictures)
+        let files = openableFiles(pictures)
         guard !files.isEmpty else { return }
         NSWorkspace.shared.open(files, withApplicationAt: app,
                                 configuration: NSWorkspace.OpenConfiguration()) { _, error in

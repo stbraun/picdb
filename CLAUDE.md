@@ -179,6 +179,11 @@ Rules for the code
   confirmation is on by default and can be turned off in Settings
   (`AppSettings.confirmsFileDeletion`, key `confirm.fileDeletion`, stored
   by Save). New functions that delete or trash user files must follow it.
+- Stored paths are not trusted to be pictures: only hand files to other
+  apps (`NSWorkspace.open`, Open With, Quick Look) through
+  `PictureActions.isOpenable` / `openableFiles`
+  (`MediaFiles.isOpenableMedia`: media extension, regular file, also after
+  resolving links), so a path to an app or a script is never launched.
 - Bind values as query parameters; only fixed table/column names from the
   closed enums go into SQL with `\(unescaped:)`.
 - Schema changes need both `scripts/setup_db.sql` and an idempotent

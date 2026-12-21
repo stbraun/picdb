@@ -52,6 +52,27 @@ import Testing
         }
     }
 
+    @Test func onlyTheUserMayReadTheLog() throws {
+        let manager = FileManager.default
+        func permissions(_ path: String) throws -> Int {
+            try #require(manager.attributesOfItem(atPath: path)[.posixPermissions] as? Int)
+        }
+        let path = folder.appendingPathComponent("private/new.log").path
+        RotatingLogFile(path: path).write("line")
+        #expect(try permissions(path) == 0o600)
+        #expect(try permissions((path as NSString).deletingLastPathComponent) == 0o700)
+
+        // Files of earlier versions are tightened when the log opens.
+        let old = folder.appendingPathComponent("old.log").path
+        for file in [old, old + ".1"] {
+            manager.createFile(atPath: file, contents: Data("x\n".utf8),
+                               attributes: [.posixPermissions: 0o644])
+        }
+        RotatingLogFile(path: old).write("line")
+        #expect(try permissions(old) == 0o600)
+        #expect(try permissions(old + ".1") == 0o600)
+    }
+
     @Test func handlerWritesFromItsLevelInPythonFormat() {
         let path = folder.appendingPathComponent("handler.log").path
         let file = RotatingLogFile(path: path)

@@ -189,7 +189,31 @@ typealias Tag = PicDBCore.Tag
             PictureRecord(id: 2, identifier: "b", path: "/nonexistent/b.jpg"),
             PictureRecord(id: 3, identifier: "c", path: "https://example.com/c.jpg"),
         ]
-        #expect(PictureActions.existingFiles(pictures).map(\.path) == [existing.path])
+        #expect(PictureActions.openableFiles(pictures).map(\.path) == [existing.path])
+    }
+
+    @Test func appsScriptsAndLinksToThemAreNotOpenable() throws {
+        let script = try file("run.command")
+        let folder = script.deletingLastPathComponent()
+        let app = folder.appendingPathComponent("Tool.app")
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"),
+                                                withIntermediateDirectories: true)
+        let fakeImage = folder.appendingPathComponent("folder.jpg")
+        try FileManager.default.createDirectory(at: fakeImage, withIntermediateDirectories: true)
+        let linkToScript = folder.appendingPathComponent("photo.jpg")
+        try FileManager.default.createSymbolicLink(at: linkToScript, withDestinationURL: script)
+        let linkToPicture = folder.appendingPathComponent("other.png")
+        let picture = try file("real.jpg")
+        try FileManager.default.createSymbolicLink(at: linkToPicture, withDestinationURL: picture)
+
+        for refused in [script, app, fakeImage, linkToScript] {
+            #expect(!PictureActions.isOpenable(refused), "\(refused.lastPathComponent)")
+        }
+        #expect(PictureActions.isOpenable(picture))
+        #expect(PictureActions.isOpenable(linkToPicture))
+        #expect(PictureActions.isOpenable(URL(string: "https://example.com/a.jpg")!))
+        #expect(!PictureActions.isOpenable(URL(string: "ftp://example.com/a.jpg")!))
+        #expect(!PictureActions.isOpenable(URL(string: "x-man-page://ls")!))
     }
 
     @Test func defaultApplicationComesFirst() throws {

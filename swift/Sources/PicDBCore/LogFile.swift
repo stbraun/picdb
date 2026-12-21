@@ -65,10 +65,20 @@ public final class RotatingLogFile: @unchecked Sendable {
     private func openHandle() throws -> FileHandle {
         if let handle { return handle }
         let manager = FileManager.default
+        // Only the user may read the log: it names files, persons and
+        // databases. New folders are private, too; an existing folder is
+        // left alone (it may have been chosen on purpose).
         try manager.createDirectory(atPath: (path as NSString).deletingLastPathComponent,
-                                    withIntermediateDirectories: true)
+                                    withIntermediateDirectories: true,
+                                    attributes: [.posixPermissions: 0o700])
         if !manager.fileExists(atPath: path) {
-            manager.createFile(atPath: path, contents: nil)
+            manager.createFile(atPath: path, contents: nil,
+                               attributes: [.posixPermissions: 0o600])
+        }
+        // Files of earlier versions were readable by everyone.
+        for file in [path] + (1...max(backupCount, 1)).map({ "\(path).\($0)" })
+            where manager.fileExists(atPath: file) {
+            try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
         }
         let opened = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
         try opened.seekToEnd()
