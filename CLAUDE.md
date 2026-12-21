@@ -105,6 +105,15 @@ Text in pictures
   by `TextRecognition.patterns`). The query only names `picture_text` when
   words are given, so databases without the table keep working.
 
+Unify numbering
+- `FileNumbering.swift` (pure: pads the last digit run to the widest among
+  names with the same prefix and suffix, over the whole selection; plan
+  with skipped files), `Repository+Numbering.swift` (`numberingPlan`,
+  `applyNumbering`: records and file renames in one transaction, renamed
+  files restored on failure; never overwrites), `NumberingSheet.swift`
+  (preview), `PicturesModel.numberingPlan`/`applyNumbering`. Context menu
+  (`PictureListActions.unifyNumbering`) and Pictures menu.
+
 Kind of file
 - The picture filter's Pictures/Videos checkboxes
   (`PictureFilter.includesPictures`/`includesVideos`) go into

@@ -15,6 +15,7 @@ struct PicturesCommandContext {
     /// nil unless one local image is selected.
     let findPerson: (() -> Void)?
     let findPersonByName: () -> Void
+    let unifyNumbering: () -> Void
 }
 
 /// What the tags, groups or persons tab offers to the menu bar.
@@ -153,6 +154,8 @@ public struct PicDBCommands: Commands {
                 .keyboardShortcut("c", modifiers: [.command, .option])
                 .disabled(noSelection)
             Button("Recalculate Hash") { Task { await model?.recalculateHashes() } }
+                .disabled(noSelection)
+            Button("Unify Numbering…") { pictures?.unifyNumbering() }
                 .disabled(noSelection)
             // ⌫ in the list; a menu shortcut ⌘⌫ would steal it from text fields.
             Button("Delete…") { pictures?.delete() }

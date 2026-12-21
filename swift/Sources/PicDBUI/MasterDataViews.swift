@@ -674,6 +674,8 @@ struct PictureSample: View {
     @State private var confirmingRejection = false
     /// Picture of the Find Person sheet.
     @State private var personPicture: PictureRecord?
+    /// Plan of Unify Numbering… while asking.
+    @State private var numbering: NumberingRequest?
     /// Pictures for Show in Picture List while asking Replace or Append.
     @State private var picturesToShow: [PictureRecord] = []
 
@@ -707,6 +709,15 @@ struct PictureSample: View {
             }
         }
         .frame(minHeight: 160)
+        .sheet(item: $numbering) { request in
+            if let model = pictureTab?.model {
+                NumberingSheet(plan: request.plan) {
+                    let done = await model.applyNumbering(request.plan)
+                    await changed()
+                    return done
+                }
+            }
+        }
         .pictureDeletionDialogs(isPresented: $confirmingDelete, count: selected.count) { trash in
             guard let model = pictureTab?.model else { return }
             let doomed = selected
@@ -768,6 +779,14 @@ struct PictureSample: View {
                 Task {
                     await model.recalculateHashes(of: targets)
                     await changed()
+                }
+            },
+            unifyNumbering: {
+                let targets = selected
+                Task {
+                    if let plan = await model.numberingPlan(for: targets) {
+                        numbering = NumberingRequest(plan: plan)
+                    }
                 }
             },
             findPerson: { personPicture = $0 },

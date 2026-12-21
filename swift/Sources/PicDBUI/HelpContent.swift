@@ -147,7 +147,13 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
                 "• **Reveal in Finder** (⇧⌘R) and **Copy Path** (⌥⌘C).",
                 "• **Find Person…** (⇧⌘P): names a face and finds more pictures of the person. See **Finding Persons**.",
                 "• **Recalculate Hash**: reads the files again, e.g. after editing them, and updates their file and picture sizes.",
+                "• **Unify Numbering…**: gives numbered file names the same number of digits. See **Unifying numbering** below.",
                 "Right-clicking a picture outside the selection selects it first. Missing files and web addresses are skipped.",
+            ]),
+            HelpSection("Unifying numbering", [
+                "Numbered files often have numbers of different lengths: *img-1*, *img-10*, *img-100*. Sorted by name, *img-10* comes before *img-2*. **Unify Numbering…** (context menu, **Pictures** menu) adds leading zeros, so the selected files are named *img-001*, *img-010*, *img-100*.",
+                "Only the last number in a file name changes. All selected files with the same text before and after the number get as many digits as the longest number among them, also across folders; numbers are never shortened, and names without a number stay as they are.",
+                "A sheet lists the new names before anything is renamed. The pictures' paths follow, and so does an identifier that was the file name; other identifiers stay. Files are skipped if they are missing or not local, or if their new name is taken by a file on disk or another picture. If a file cannot be renamed, the files renamed so far get their old names back.",
             ]),
             HelpSection("Deleting", [
                 "**Delete…** (⌫ in the list) removes the selected pictures and their tag and group assignments from the database. You choose whether the files stay on disk or go to the Trash. Before files go to the Trash, PicDB asks once more; you can turn this question off in Settings. Afterwards the next picture in the list is selected (the previous one at the end of the list), so you can go on with the keyboard.",

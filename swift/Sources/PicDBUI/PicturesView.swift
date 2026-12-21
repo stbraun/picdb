@@ -9,6 +9,7 @@ public struct PicturesView: View {
     @State private var confirmingDelete = false
     @State private var confirmingRejection = false
     @State private var showingImport = false
+    @State private var numbering: NumberingRequest?
     @State private var showingPersonByName = false
     /// Person chosen at the start of that sheet.
     @State private var searchedPerson: Person?
@@ -86,6 +87,9 @@ public struct PicturesView: View {
         .sheet(isPresented: $showingImport) {
             ImportSheet(model: model)
         }
+        .sheet(item: $numbering) { request in
+            NumberingSheet(plan: request.plan) { await model.applyNumbering(request.plan) }
+        }
         .sheet(isPresented: $showingPersonByName) {
             PersonByNameSheet(app: app, initial: searchedPerson) { model.findPerson($0, scan: $1) }
         }
@@ -110,7 +114,19 @@ public struct PicturesView: View {
             listMode: $listMode,
             focusList: focusList,
             findPerson: canFindPerson ? { personPicture = model.selectedPicture } : nil,
-            findPersonByName: { findByName(nil) })
+            findPersonByName: { findByName(nil) },
+            unifyNumbering: unifyNumbering)
+    }
+
+    /// Unify Numbering… of the selected pictures: plan, then ask.
+    private func unifyNumbering() {
+        let targets = model.selectedPictures
+        guard !targets.isEmpty else { return }
+        Task {
+            if let plan = await model.numberingPlan(for: targets) {
+                numbering = NumberingRequest(plan: plan)
+            }
+        }
     }
 
     /// One local image is selected.
@@ -148,6 +164,7 @@ public struct PicturesView: View {
         PictureListActions(
             delete: { confirmingDelete = true },
             recalculateHash: { Task { await model.recalculateHashes() } },
+            unifyNumbering: unifyNumbering,
             findPerson: { personPicture = $0 },
             personActions: model.listedPerson.map { person in
                 [PictureListActions.PersonAction(
@@ -183,6 +200,7 @@ public struct PicturesView: View {
         defer {
             if automation.contains("person-name") { findByName(nil) }
             if automation.contains("person") { personPicture = model.selectedPicture }
+            if automation.contains("numbering") { unifyNumbering() }
         }
         guard automation.contains("load") else { return }
         model.load()

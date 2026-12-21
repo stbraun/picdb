@@ -958,6 +958,79 @@ import PicDBTestSupport
         #expect(report.imported[0].tags.isEmpty)
     }
 
+    // MARK: Unify numbering
+
+    /// Files `prefix + img-N.jpg` registered with the file name as identifier.
+    private func numberedPictures(_ numbers: [Int], in folder: URL) async throws
+        -> [PictureRecord] {
+        var pictures: [PictureRecord] = []
+        for number in numbers {
+            let file = folder.appendingPathComponent(db.prefix + "img-\(number).jpg")
+            try Data("\(number)".utf8).write(to: file)
+            pictures.append(try await repo.addPicture(
+                NewPicture(identifier: file.lastPathComponent, path: file.path)))
+        }
+        return pictures
+    }
+
+    @Test func applyNumberingRenamesFilesAndRecords() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var pictures = try await numberedPictures([1, 10, 100], in: folder)
+        pictures[1].identifier = name("custom")
+        try await repo.updatePicture(pictures[1])
+
+        let plan = try await repo.numberingPlan(for: pictures)
+        #expect(plan.renames.count == 2)
+        #expect(plan.unchanged == 1)
+        try await repo.applyNumbering(plan.renames)
+
+        let first = try #require(try await repo.picture(id: pictures[0].id))
+        #expect(first.path == folder.appendingPathComponent(db.prefix + "img-001.jpg").path)
+        #expect(first.identifier == db.prefix + "img-001.jpg")
+        let second = try #require(try await repo.picture(id: pictures[1].id))
+        #expect(second.path.hasSuffix("img-010.jpg"))
+        #expect(second.identifier == pictures[1].identifier)
+        #expect(FileManager.default.fileExists(atPath: second.path))
+        #expect(!FileManager.default.fileExists(atPath: pictures[1].path))
+        #expect(try String(contentsOfFile: second.path, encoding: .utf8) == "10")
+    }
+
+    @Test func numberingPlanSkipsPathsOfOtherPictures() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pictures = try await numberedPictures([1, 10], in: folder)
+        // A record without a file holds the new name of img-1.
+        _ = try await repo.addPicture(NewPicture(
+            identifier: name("P"), path: folder.appendingPathComponent(db.prefix + "img-01.jpg").path))
+
+        let plan = try await repo.numberingPlan(for: pictures)
+
+        #expect(plan.renames.isEmpty)
+        #expect(plan.skipped.map(\.reason) == [db.prefix + "img-01.jpg belongs to another picture"])
+    }
+
+    @Test func applyNumberingUndoesEverythingWhenAFileCannotBeRenamed() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pictures = try await numberedPictures([1, 2, 10], in: folder)
+        let plan = try await repo.numberingPlan(for: pictures)
+        #expect(plan.renames.count == 2)
+        // Meanwhile another program takes the new name of img-2.
+        try Data("other".utf8).write(to: folder.appendingPathComponent(db.prefix + "img-02.jpg"))
+
+        await #expect(throws: (any Error).self) { try await repo.applyNumbering(plan.renames) }
+
+        for picture in pictures {
+            #expect(try await repo.picture(id: picture.id)?.path == picture.path)
+            #expect(FileManager.default.fileExists(atPath: picture.path))
+        }
+        #expect(!FileManager.default.fileExists(
+            atPath: folder.appendingPathComponent(db.prefix + "img-01.jpg").path))
+        #expect(try String(contentsOf: folder.appendingPathComponent(db.prefix + "img-02.jpg"),
+                           encoding: .utf8) == "other")
+    }
+
     private func temporaryFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("picdb-repo-\(UUID().uuidString)")

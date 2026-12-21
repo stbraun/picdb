@@ -729,6 +729,33 @@ public final class PicturesModel {
         }
     }
 
+    /// What unifying the numbering of these pictures' file names would do;
+    /// nil after an error. Refused while the editor holds unsaved changes
+    /// of one of them, as renaming reloads it.
+    public func numberingPlan(for targets: [PictureRecord]) async -> FileNumbering.Plan? {
+        if isDirty, targets.contains(where: { editedIDs.contains($0.id) }) {
+            app.errorMessage = "Save or revert the changes in the editor first."
+            return nil
+        }
+        var plan: FileNumbering.Plan?
+        await app.perform { plan = try await app.repository.numberingPlan(for: targets) }
+        return plan
+    }
+
+    /// Rename the files of the plan; updates the list and the editor.
+    /// Returns whether it succeeded.
+    @discardableResult
+    public func applyNumbering(_ plan: FileNumbering.Plan) async -> Bool {
+        let ids = plan.renames.map(\.pictureID)
+        let done = await app.perform {
+            try await app.repository.applyNumbering(plan.renames)
+            app.logger.info("Unified the numbering: renamed \(ids.count) files")
+        }
+        await refresh(ids)
+        if editedIDs.contains(where: ids.contains) { await selectionChanged() }
+        return done
+    }
+
     /// Path of the tag newly imported pictures get (Settings), if it exists.
     public var importTagPath: String? {
         AppSettings.importTagID(for: app.parameters).flatMap { app.tagsByID[$0] }

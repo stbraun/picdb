@@ -66,6 +66,8 @@ struct PictureListModeControls: View {
 public struct PictureListActions {
     public var delete: (@MainActor () -> Void)?
     public var recalculateHash: (@MainActor () -> Void)?
+    /// Unify Numbering… of the selected files.
+    public var unifyNumbering: (@MainActor () -> Void)?
     /// Find Person… for one picture.
     public var findPerson: (@MainActor (PictureRecord) -> Void)?
     /// Confirm or reject the listed person.
@@ -81,11 +83,13 @@ public struct PictureListActions {
 
     public init(delete: (@MainActor () -> Void)? = nil,
                 recalculateHash: (@MainActor () -> Void)? = nil,
+                unifyNumbering: (@MainActor () -> Void)? = nil,
                 findPerson: (@MainActor (PictureRecord) -> Void)? = nil,
                 personActions: [PersonAction] = [],
                 showInPictureList: (@MainActor () -> Void)? = nil) {
         self.delete = delete
         self.recalculateHash = recalculateHash
+        self.unifyNumbering = unifyNumbering
         self.findPerson = findPerson
         self.personActions = personActions
         self.showInPictureList = showInPictureList
@@ -462,11 +466,16 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
             menu.addItem(withTitle: action.title, action: #selector(personActionClicked(_:)),
                          keyEquivalent: "").representedObject = action
         }
-        if actions.recalculateHash != nil || actions.delete != nil {
+        if actions.recalculateHash != nil || actions.unifyNumbering != nil
+            || actions.delete != nil {
             menu.addItem(.separator())
         }
         if actions.recalculateHash != nil {
             menu.addItem(withTitle: "Recalculate Hash", action: #selector(hashClicked),
+                         keyEquivalent: "")
+        }
+        if actions.unifyNumbering != nil {
+            menu.addItem(withTitle: "Unify Numbering…", action: #selector(numberingClicked),
                          keyEquivalent: "")
         }
         if actions.delete != nil {
@@ -544,6 +553,12 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     @objc func hashClicked() {
         selectClickedRow()
         let action = actions.recalculateHash
+        Task { @MainActor in action?() }
+    }
+
+    @objc func numberingClicked() {
+        selectClickedRow()
+        let action = actions.unifyNumbering
         Task { @MainActor in action?() }
     }
 
