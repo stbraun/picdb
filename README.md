@@ -199,6 +199,14 @@ Supported media: `.jpg .jpeg .png .gif .bmp .tif .tiff .webp .heic .heif
    override the settings for one session. A password is never given on the
    command line.
 
+   Let PicDB connect as a role that may only read and write rows, not as
+   the owner of the tables or a superuser: `scripts/create_app_role.sql`
+   creates `picdb_app` with exactly those rights (run it per database as
+   the owner, then set its password with `\password picdb_app`). On the
+   server, avoid `trust` in `pg_hba.conf`: with it every local process can
+   connect as any role, superusers included. Use `peer` for the Unix
+   socket and `scram-sha-256` for TCP.
+
 3. Install the app: download `PicDB-X.Y.Z.zip` from the
    [releases](https://github.com/stbraun/picdb/releases) and move
    `PicDB.app` to Applications (it is not notarized: Control-click it and

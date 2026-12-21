@@ -213,6 +213,10 @@ Configuration
 Database & scripts
 - DB setup script: `scripts/setup_db.sql`; migrations: `scripts/migrate_*.sql`
 - Test DB reset: `test/cleardb.sql`
+- App role: `scripts/create_app_role.sql` (`picdb_app`: rows only, via
+  default privileges also on tables of later migrations). The app must
+  keep working with it: no DDL, no TRUNCATE, no superuser functions;
+  migrations run as the owner. The whole test suite passes as `picdb_app`.
 
 Running locally
 - `make run` (or `make run DB=name`) starts the app from the sources.
