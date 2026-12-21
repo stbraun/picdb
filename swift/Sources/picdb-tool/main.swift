@@ -30,6 +30,10 @@
 // continues where it stopped. Unreadable files are skipped and listed. The
 // database needs scripts/migrate_picture_text.sql.
 //
+// --path takes an SQL LIKE pattern for the stored path (% any characters,
+// _ one character), e.g. '/Volumes/pics/2024/%' for a folder and its
+// subfolders; the default % selects all pictures.
+//
 // Database settings are the app's (PicDB > Settings); arguments
 // override them. The password comes from the Keychain entry the app stores,
 // PGPASSWORD or ~/.pgpass, never from the command line.
@@ -73,6 +77,20 @@ struct PicDBTool {
                    picdb-tool recognize-text [DATABASE] [--user USER] [--host HOST] [--port PORT]
                                              [--path PATTERN] [--jobs N]
 
+            options:
+              DATABASE        database name; default: the app's settings
+              --user, --host, --port
+                              connection; default: the app's settings
+              --path PATTERN  only pictures whose stored path matches PATTERN, an SQL
+                              LIKE pattern: % matches any characters, _ one character,
+                              anything else only itself. Default: % (all pictures).
+                              Quote it for the shell. Examples:
+                                --path '/Volumes/pics/2024/%'   a folder and its subfolders
+                                --path '%.png'                  all PNG files
+                                --path '/Volumes/pics/a.jpg'    one file
+              --jobs N        files processed in parallel (default 4)
+              --missing       measure-all: only pictures without sizes
+
             """, stderr)
         exit(2)
     }
@@ -86,12 +104,13 @@ struct PicDBTool {
     }
 
     /// Settings with the command-line overrides; sets up logging.
-    static func options(_ args: [String]) throws -> Options {
+    static func options(_ args: [String]) async throws -> Options {
         let configuration = try AppSettings.load()
         // Log to the app's log file; only warnings on the console.
         PicDBLogging.bootstrap(configuration.log)
         var options = Options(parameters: configuration.database)
         var iterator = args.makeIterator()
+        var named = false
         func value() -> String {
             guard let value = iterator.next() else { usage() }
             return value
@@ -110,15 +129,26 @@ struct PicDBTool {
             case "--missing": options.missing = true
             case "--help", "-h": usage()
             default:
-                guard !arg.hasPrefix("-") else { usage() }
+                guard !arg.hasPrefix("-"), !named else { usage() }
+                guard !arg.contains("/") else {
+                    fputs("""
+                        error: "\(arg)" is not a database name. To select pictures by \
+                        path, use --path PATTERN (an SQL LIKE pattern, e.g. '/Volumes/pics/%').
+
+                        """, stderr)
+                    exit(2)
+                }
                 options.parameters.name = arg
+                named = true
             }
         }
+        // The pool hides why a connection fails; ask once without it.
+        try await Repository.checkConnection(options.parameters)
         return options
     }
 
     static func hashAll(_ args: [String]) async throws {
-        let options = try options(args)
+        let options = try await options(args)
         let (parameters, pattern) = (options.parameters, options.pattern)
         print("Hashing pictures in \(parameters.name) (path LIKE '\(pattern)') ...")
         let (pathPattern, parallelism) = (pattern, options.jobs)
@@ -135,7 +165,7 @@ struct PicDBTool {
     }
 
     static func measureAll(_ args: [String]) async throws {
-        let options = try options(args)
+        let options = try await options(args)
         let (pathPattern, parallelism, missing) = (options.pattern, options.jobs, options.missing)
         print("""
             Measuring \(missing ? "unmeasured " : "")pictures in \(options.parameters.name) \
@@ -162,7 +192,7 @@ struct PicDBTool {
     }
 
     static func recognizeText(_ args: [String]) async throws {
-        let options = try options(args)
+        let options = try await options(args)
         let (pathPattern, parallelism) = (options.pattern, options.jobs)
         print("""
             Recognizing text in pictures of \(options.parameters.name) \
@@ -194,7 +224,7 @@ struct PicDBTool {
 
     /// Returns false if modified pictures were found.
     static func verifyHashes(_ args: [String]) async throws -> Bool {
-        let options = try options(args)
+        let options = try await options(args)
         let (pathPattern, parallelism) = (options.pattern, options.jobs)
         fputs("Verifying picture hashes in \(options.parameters.name) (path LIKE '\(pathPattern)') ...\n",
               stderr)

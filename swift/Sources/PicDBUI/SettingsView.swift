@@ -319,7 +319,9 @@ public struct SettingsView: View {
         do {
             let count = try await withThrowingTaskGroup(of: Int?.self) { group in
                 group.addTask {
-                    try await Repository.withRepository(parameters) {
+                    // Reports the cause, which the pool hides.
+                    try await Repository.checkConnection(parameters)
+                    return try await Repository.withRepository(parameters) {
                         try await $0.numberOfPictures()
                     }
                 }

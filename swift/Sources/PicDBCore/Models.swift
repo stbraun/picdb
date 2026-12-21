@@ -254,6 +254,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case flags(String)
     /// The text in pictures is not set up (table picture_text missing).
     case textSearch(String)
+    /// The database cannot be reached (unknown database, password, server).
+    case connection(String)
 
     public var description: String {
         switch self {
@@ -264,7 +266,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
         case .hasChildren(let message), .hierarchy(let message),
              .unknownEntity(let message), .invalidFile(let message),
              .faceRecognition(let message), .contentSearch(let message),
-             .flags(let message), .textSearch(let message): message
+             .flags(let message), .textSearch(let message),
+             .connection(let message): message
         }
     }
 }

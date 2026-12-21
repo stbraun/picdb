@@ -237,6 +237,14 @@ make recognize-text DB=npix          # store the text found in every picture
   from its settings. `make open` runs
   `swift/Scripts/open_picdb.sh`, which opens a new instance so that `--db`
   applies even if PicDB is already running.
+- **Arguments of `picdb-tool`:** `DATABASE`, `--user`, `--host` and
+  `--port` override the app's settings. `--path PATTERN` limits a command
+  to the pictures whose stored path matches an SQL `LIKE` pattern (`%` any
+  characters, `_` one character; quote it for the shell), e.g.
+  `--path '/Volumes/pics/2024/%'` for a folder and its subfolders or
+  `--path '/Volumes/pics/a.jpg'` for one file; the default `%` selects all
+  pictures. A path given without `--path` is refused, not taken as a
+  database name. `picdb-tool` without arguments prints all options.
 - **`hash-all`** runs `picdb-tool hash-all [DATABASE] [--path PATTERN]
   [--jobs N]`. It lists skipped files with the reason.
 - **`verify-hashes`** runs `picdb-tool verify-hashes` with the same

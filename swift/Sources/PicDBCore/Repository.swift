@@ -60,6 +60,35 @@ public struct Repository: Sendable {
         return pool
     }
 
+    /// Open and close one connection, outside the pool, to report why the
+    /// database cannot be reached. The pool retries a failing connection
+    /// until its circuit breaker trips and then throws only
+    /// `connectionCreationCircuitBreakerTripped`, which hides the cause
+    /// (unknown database, wrong password, server down).
+    public static func checkConnection(
+        _ parameters: DatabaseParameters, logger: Logger = Logger(label: "picdb.db")
+    ) async throws {
+        let config = PostgresConnection.Configuration(
+            host: parameters.host,
+            port: parameters.port,
+            username: parameters.user,
+            password: parameters.effectivePassword(),
+            database: parameters.name,
+            tls: .disable)
+        let connection: PostgresConnection
+        do {
+            connection = try await PostgresConnection.connect(
+                configuration: config, id: 0, logger: logger)
+        } catch let error as PSQLError {
+            // PSQLError's description is deliberately generic.
+            let reason = error.serverInfo?[.message] ?? String(reflecting: error)
+            throw PicDBError.connection(
+                "Cannot connect to \(parameters.user)@\(parameters.host):\(parameters.port)/"
+                    + "\(parameters.name): \(reason)")
+        }
+        try? await connection.close()
+    }
+
     /// Run `body` with the connection pool running, then shut it down.
     public static func withRepository<Result: Sendable>(
         _ parameters: DatabaseParameters,
