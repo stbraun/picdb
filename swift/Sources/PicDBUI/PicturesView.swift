@@ -282,10 +282,17 @@ struct PictureEditor: View {
 
     private func fields(_ picture: PictureRecord) -> some View {
         Form {
-            LabeledContent("ID") {
-                Text(String(picture.id)).textSelection(.enabled)
+            // Identifier and ID share one row to save height.
+            HStack(spacing: 12) {
+                Text("Identifier").fixedSize()
+                TextField("Identifier", text: draftBinding(\.identifier))
+                    .labelsHidden()
+                Divider().frame(height: 14)
+                Text("ID").fixedSize()
+                Text(String(picture.id))
+                    .textSelection(.enabled)
+                    .fixedSize()
             }
-            TextField("Identifier", text: draftBinding(\.identifier))
             TextField("Path", text: draftBinding(\.path))
             DescriptionEditor(text: draftBinding(\.description), lines: 2)
             if !model.persons.isEmpty {
