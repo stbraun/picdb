@@ -54,6 +54,9 @@ Key modules and responsibilities
 - Help window (Help > PicDB Help, ⌘?): text in
   `swift/Sources/PicDBUI/HelpContent.swift`; update it with UI changes
   (menus, shortcuts, context menu). `HelpTests` checks the shortcut table.
+- Toolbar hover tips: SwiftUI `.help` does not reach the `NSToolbarItem`,
+  so `ToolbarToolTips.swift` sets `toolTip` by item label; new toolbar
+  items need an entry in `PicturesView.toolbarTips`.
 - `swift/Sources/picdb-tool/`: maintenance commands (`hash-all`,
   `verify-hashes`, `measure-all`, `recognize-text`)
 

@@ -56,6 +56,7 @@ public struct PicturesView: View {
             .frame(minWidth: 380, idealWidth: 560)
         }
         .toolbar { toolbar }
+        .background(ToolbarToolTips(tips: Self.toolbarTips))
         .focusedSceneValue(\.picturesCommands, isActive ? commands : nil)
         .task(id: model.selection) { await model.selectionChanged() }
         .onChange(of: model.filteredLoads) { focusList() }
@@ -218,11 +219,22 @@ public struct PicturesView: View {
         return selected > 1 ? "\(selected) of \(base) selected" : base
     }
 
+    /// Hover tips of the toolbar items, by label (`ToolbarToolTips`).
+    static let toolbarTips = [
+        "Load Pictures": "Load pictures matching the filter (⌘L, ⏎ in a filter field)",
+        "Find": "Find missing, modified, duplicate or untagged pictures, or a person",
+        "Import New Pictures…": "Register media files of a folder that are not in the database yet (⌘I)",
+        "Delete…": "Delete the selected pictures (⌫ in the list)",
+        "Reset": "Reset filter and list (⌘R)",
+    ]
+
+    private func tip(_ label: String) -> String { Self.toolbarTips[label] ?? "" }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             Button("Load Pictures", systemImage: "arrow.down.circle") { model.load() }
-                .help("Load pictures matching the filter (⌘L, ⏎ in a filter field)")
+                .help(tip("Load Pictures"))
             Menu("Find", systemImage: "magnifyingglass") {
                 Button("Missing Files (⇧⌘M)") { model.findMissing() }
                 Button("Modified Files (⇧⌘H)") { model.findModified() }
@@ -233,15 +245,16 @@ public struct PicturesView: View {
                     .disabled(!canFindPerson)
                 Button("Person by Name… (⌥⌘P)") { findByName(nil) }
             }
+            .help(tip("Find"))
             Button("Import New Pictures…", systemImage: "square.and.arrow.down.on.square") {
                 showingImport = true
             }
-            .help("Register media files of a folder that are not in the database yet (⌘I)")
+            .help(tip("Import New Pictures…"))
             Button("Delete…", systemImage: "trash") { confirmingDelete = true }
                 .disabled(model.selection.isEmpty)
-                .help("Delete the selected pictures (⌫ in the list)")
+                .help(tip("Delete…"))
             Button("Reset", systemImage: "arrow.counterclockwise") { model.reset() }
-                .help("Reset filter and list (⌘R)")
+                .help(tip("Reset"))
         }
     }
 }
