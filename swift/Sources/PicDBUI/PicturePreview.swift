@@ -31,6 +31,10 @@ public struct PicturePreview: View {
                 switch PreviewKind.of(path: picture.path) {
                 case .image: ImagePreview(path: picture.path)
                 case .video: VideoPreview(path: picture.path)
+                // A missing file matters more than its format.
+                case .unsupported where !MediaFiles.exists(picture.path):
+                    Placeholder(symbol: "exclamationmark.triangle", title: "File not found",
+                                picture: nil)
                 case .unsupported:
                     Placeholder(symbol: "questionmark.square.dashed",
                                 title: "No preview for this format",
