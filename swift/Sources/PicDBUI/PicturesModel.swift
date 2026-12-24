@@ -756,6 +756,81 @@ public final class PicturesModel {
         return done
     }
 
+    /// Whether Change Paths… may start for these pictures; refused while
+    /// the editor holds unsaved changes of one of them, as it reloads them.
+    public func canChangePaths(of targets: [PictureRecord]) -> Bool {
+        guard !targets.isEmpty else { return false }
+        if isDirty, targets.contains(where: { editedIDs.contains($0.id) }) {
+            app.errorMessage = "Save or revert the changes in the editor first."
+            return false
+        }
+        return true
+    }
+
+    /// What `rule` would do to these pictures, for the preview.
+    ///
+    /// - Throws: `PicDBError.pattern` for an invalid rule (shown in the
+    ///   sheet, not as an error).
+    public func pathChangePlan(for targets: [PictureRecord],
+                               rule: PathRewriting.Rule) async throws -> PathRewriting.Plan {
+        try await app.repository.pathChangePlan(for: targets, rule: rule)
+    }
+
+    /// The last Change Paths… of this session, until it is undone.
+    public private(set) var lastPathChange: PathChangeUndo?
+
+    /// Store the new paths and identifiers; with `recalculatingHashes`,
+    /// the files are read again afterwards (converted files). Updates the
+    /// list and the editor; returns whether the records changed.
+    @discardableResult
+    public func applyPathChanges(_ changes: [PathRewriting.Change],
+                                 recalculatingHashes: Bool) async -> Bool {
+        guard !changes.isEmpty else { return false }
+        let done = await app.perform {
+            try await app.repository.changePaths(changes)
+        }
+        guard done else { return false }
+        logPathChanges(changes, title: "Changed paths of \(changes.count) pictures")
+        lastPathChange = PathChangeUndo(changes: changes, recalculatedHashes: recalculatingHashes)
+        await pathsChanged(changes.map(\.pictureID))
+        if recalculatingHashes {
+            var fresh: [PictureRecord] = []
+            await app.perform { fresh = try await app.repository.pictures(ids: changes.map(\.pictureID)) }
+            await recalculateHashes(of: fresh)
+        }
+        return true
+    }
+
+    /// Give the pictures of the last Change Paths… their old paths and
+    /// identifiers back (and their old hashes, if they were recalculated).
+    /// Nothing changes if one of them was changed or deleted meanwhile.
+    @discardableResult
+    public func undoPathChange() async -> Bool {
+        guard let last = lastPathChange else { return false }
+        let reversed = last.changes.map { $0.reversed(restoringHash: last.recalculatedHashes) }
+        let done = await app.perform { try await app.repository.changePaths(reversed) }
+        guard done else { return false }
+        logPathChanges(reversed, title: "Undid the path change of \(reversed.count) pictures")
+        lastPathChange = nil
+        await pathsChanged(reversed.map(\.pictureID))
+        return true
+    }
+
+    private func pathsChanged(_ ids: [Int]) async {
+        await refresh(ids)
+        if editedIDs.contains(where: ids.contains) { await selectionChanged() }
+    }
+
+    /// Every old and new path in the log, to find them again later.
+    private func logPathChanges(_ changes: [PathRewriting.Change], title: String) {
+        app.logger.info("\(title)")
+        for change in changes {
+            let identifier = change.changesIdentifier
+                ? ", identifier \(change.oldIdentifier) → \(change.newIdentifier)" : ""
+            app.logger.info("Picture \(change.pictureID): \(change.oldPath) → \(change.newPath)\(identifier)")
+        }
+    }
+
     /// Path of the tag newly imported pictures get (Settings), if it exists.
     public var importTagPath: String? {
         AppSettings.importTagID(for: app.parameters).flatMap { app.tagsByID[$0] }

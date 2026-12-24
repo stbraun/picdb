@@ -16,6 +16,7 @@ struct PicturesCommandContext {
     let findPerson: (() -> Void)?
     let findPersonByName: () -> Void
     let unifyNumbering: () -> Void
+    let changePaths: () -> Void
 }
 
 /// What the tags, groups or persons tab offers to the menu bar.
@@ -157,6 +158,10 @@ public struct PicDBCommands: Commands {
                 .disabled(noSelection)
             Button("Unify Numbering…") { pictures?.unifyNumbering() }
                 .disabled(noSelection)
+            Button("Change Paths…") { pictures?.changePaths() }
+                .disabled(noSelection)
+            Button("Undo Path Change") { Task { await model?.undoPathChange() } }
+                .disabled(model?.lastPathChange == nil)
             // ⌫ in the list; a menu shortcut ⌘⌫ would steal it from text fields.
             Button("Delete…") { pictures?.delete() }
                 .disabled(noSelection)

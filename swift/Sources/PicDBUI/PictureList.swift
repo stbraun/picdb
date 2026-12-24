@@ -68,6 +68,8 @@ public struct PictureListActions {
     public var recalculateHash: (@MainActor () -> Void)?
     /// Unify Numbering… of the selected files.
     public var unifyNumbering: (@MainActor () -> Void)?
+    /// Change Paths… of the selected pictures.
+    public var changePaths: (@MainActor () -> Void)?
     /// Find Person… for one picture.
     public var findPerson: (@MainActor (PictureRecord) -> Void)?
     /// Confirm or reject the listed person.
@@ -84,12 +86,14 @@ public struct PictureListActions {
     public init(delete: (@MainActor () -> Void)? = nil,
                 recalculateHash: (@MainActor () -> Void)? = nil,
                 unifyNumbering: (@MainActor () -> Void)? = nil,
+                changePaths: (@MainActor () -> Void)? = nil,
                 findPerson: (@MainActor (PictureRecord) -> Void)? = nil,
                 personActions: [PersonAction] = [],
                 showInPictureList: (@MainActor () -> Void)? = nil) {
         self.delete = delete
         self.recalculateHash = recalculateHash
         self.unifyNumbering = unifyNumbering
+        self.changePaths = changePaths
         self.findPerson = findPerson
         self.personActions = personActions
         self.showInPictureList = showInPictureList
@@ -467,7 +471,7 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
                          keyEquivalent: "").representedObject = action
         }
         if actions.recalculateHash != nil || actions.unifyNumbering != nil
-            || actions.delete != nil {
+            || actions.changePaths != nil || actions.delete != nil {
             menu.addItem(.separator())
         }
         if actions.recalculateHash != nil {
@@ -476,6 +480,10 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
         }
         if actions.unifyNumbering != nil {
             menu.addItem(withTitle: "Unify Numbering…", action: #selector(numberingClicked),
+                         keyEquivalent: "")
+        }
+        if actions.changePaths != nil {
+            menu.addItem(withTitle: "Change Paths…", action: #selector(changePathsClicked),
                          keyEquivalent: "")
         }
         if actions.delete != nil {
@@ -559,6 +567,12 @@ public class PictureListCoordinator: NSObject, NSMenuDelegate {
     @objc func numberingClicked() {
         selectClickedRow()
         let action = actions.unifyNumbering
+        Task { @MainActor in action?() }
+    }
+
+    @objc func changePathsClicked() {
+        selectClickedRow()
+        let action = actions.changePaths
         Task { @MainActor in action?() }
     }
 

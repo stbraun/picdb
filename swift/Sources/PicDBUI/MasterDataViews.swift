@@ -676,6 +676,8 @@ struct PictureSample: View {
     @State private var personPicture: PictureRecord?
     /// Plan of Unify Numbering… while asking.
     @State private var numbering: NumberingRequest?
+    /// Pictures of Change Paths…
+    @State private var pathChange: PathChangeRequest?
     /// Pictures for Show in Picture List while asking Replace or Append.
     @State private var picturesToShow: [PictureRecord] = []
 
@@ -716,6 +718,11 @@ struct PictureSample: View {
                     await changed()
                     return done
                 }
+            }
+        }
+        .sheet(item: $pathChange) { request in
+            if let model = pictureTab?.model {
+                PathChangeSheet(model: model, request: request) { await changed() }
             }
         }
         .pictureDeletionDialogs(isPresented: $confirmingDelete, count: selected.count) { trash in
@@ -787,6 +794,12 @@ struct PictureSample: View {
                     if let plan = await model.numberingPlan(for: targets) {
                         numbering = NumberingRequest(plan: plan)
                     }
+                }
+            },
+            changePaths: {
+                let targets = selected
+                if model.canChangePaths(of: targets) {
+                    pathChange = PathChangeRequest(targets: targets)
                 }
             },
             findPerson: { personPicture = $0 },

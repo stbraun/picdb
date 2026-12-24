@@ -114,6 +114,17 @@ Unify numbering
   (preview), `PicturesModel.numberingPlan`/`applyNumbering`. Context menu
   (`PictureListActions.unifyNumbering`) and Pictures menu.
 
+Change paths
+- Records of moved or converted files: `PathRewriting.swift` (pure; rules
+  Replace Text, Regular Expression with `$1`, Change Extension; identifier
+  follows when it is the file name; skips taken paths, duplicate targets
+  and new non-media extensions; marks missing files), `Repository+Paths.swift`
+  (`pathChangePlan`, `changePaths`: one transaction, only where path and
+  identifier are still the old ones), `PathChangeSheet.swift` (live
+  preview, Undo), `PicturesModel.applyPathChanges` / `undoPathChange`
+  (`lastPathChange`, session only, also Pictures > Undo Path Change; every
+  old and new path is logged). Never moves or renames files.
+
 Kind of file
 - The picture filter's Pictures/Videos checkboxes
   (`PictureFilter.includesPictures`/`includesVideos`) go into

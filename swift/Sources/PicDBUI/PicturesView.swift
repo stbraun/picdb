@@ -10,6 +10,7 @@ public struct PicturesView: View {
     @State private var confirmingRejection = false
     @State private var showingImport = false
     @State private var numbering: NumberingRequest?
+    @State private var pathChange: PathChangeRequest?
     @State private var showingPersonByName = false
     /// Person chosen at the start of that sheet.
     @State private var searchedPerson: Person?
@@ -90,6 +91,9 @@ public struct PicturesView: View {
         .sheet(item: $numbering) { request in
             NumberingSheet(plan: request.plan) { await model.applyNumbering(request.plan) }
         }
+        .sheet(item: $pathChange) { request in
+            PathChangeSheet(model: model, request: request)
+        }
         .sheet(isPresented: $showingPersonByName) {
             PersonByNameSheet(app: app, initial: searchedPerson) { model.findPerson($0, scan: $1) }
         }
@@ -115,7 +119,15 @@ public struct PicturesView: View {
             focusList: focusList,
             findPerson: canFindPerson ? { personPicture = model.selectedPicture } : nil,
             findPersonByName: { findByName(nil) },
-            unifyNumbering: unifyNumbering)
+            unifyNumbering: unifyNumbering,
+            changePaths: { changePaths() })
+    }
+
+    /// Change Paths… of the selected pictures.
+    private func changePaths(_ rule: PathRewriting.Rule = .init()) {
+        let targets = model.selectedPictures
+        guard model.canChangePaths(of: targets) else { return }
+        pathChange = PathChangeRequest(targets: targets, rule: rule)
     }
 
     /// Unify Numbering… of the selected pictures: plan, then ask.
@@ -165,6 +177,7 @@ public struct PicturesView: View {
             delete: { confirmingDelete = true },
             recalculateHash: { Task { await model.recalculateHashes() } },
             unifyNumbering: unifyNumbering,
+            changePaths: { changePaths() },
             findPerson: { personPicture = $0 },
             personActions: model.listedPerson.map { person in
                 [PictureListActions.PersonAction(
@@ -201,6 +214,16 @@ public struct PicturesView: View {
             if automation.contains("person-name") { findByName(nil) }
             if automation.contains("person") { personPicture = model.selectedPicture }
             if automation.contains("numbering") { unifyNumbering() }
+            // "paths:find=replacement" opens Change Paths… with that text rule,
+            // "paths-ext:jpg" with a new extension.
+            for step in automation where step.hasPrefix("paths:") {
+                let parts = step.dropFirst(6).split(separator: "=", maxSplits: 1)
+                changePaths(.init(find: String(parts.first ?? ""),
+                                  replacement: parts.count > 1 ? String(parts[1]) : ""))
+            }
+            for step in automation where step.hasPrefix("paths-ext:") {
+                changePaths(.init(kind: .fileExtension, replacement: String(step.dropFirst(10))))
+            }
         }
         guard automation.contains("load") else { return }
         model.load()

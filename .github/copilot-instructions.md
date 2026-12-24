@@ -58,6 +58,9 @@ PostgreSQL database. The former Python app is gone; the git tag
 - Unify Numbering… (`NumberingSheet`, `PicturesModel.numberingPlan`/
   `applyNumbering`) pads the last number of the selected file names; it
   shows the renames first.
+- Change Paths… (`PathChangeSheet`, `PicturesModel.pathChangePlan`/
+  `applyPathChanges`/`undoPathChange`) rewrites stored paths of moved or
+  converted files with a live preview; only records change, never files.
 - Destructive actions and moves ask for confirmation (`confirmationDialog`).
   Groups that lose their last picture are offered for deletion
   (`PicturesModel.emptiedGroups`, `Hierarchy.emptied`, asked in `ContentView`).

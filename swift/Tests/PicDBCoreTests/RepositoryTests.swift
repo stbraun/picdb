@@ -1031,6 +1031,96 @@ import PicDBTestSupport
                            encoding: .utf8) == "other")
     }
 
+    // MARK: Change Paths
+
+    @Test func changePathsMovesRecordsAndTheirUndoRestoresThem() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pictures = try await numberedPictures([1, 2], in: folder)
+        var custom = pictures[1]
+        custom.identifier = name("custom")
+        custom.hash = "old-hash"
+        try await repo.updatePicture(custom)
+        let moved = folder.appendingPathComponent("moved")
+        try FileManager.default.createDirectory(at: moved, withIntermediateDirectories: true)
+        for picture in pictures {
+            try FileManager.default.moveItem(
+                atPath: picture.path,
+                toPath: moved.appendingPathComponent((picture.path as NSString).lastPathComponent).path)
+        }
+        let rule = PathRewriting.Rule(find: folder.path + "/", replacement: moved.path + "/")
+
+        let plan = try await repo.pathChangePlan(
+            for: [pictures[0], try #require(try await repo.picture(id: custom.id))], rule: rule)
+        #expect(plan.changes.count == 2)
+        #expect(plan.missingFiles == 0)
+        try await repo.changePaths(plan.changes.map {
+            PathRewriting.Change(pictureID: $0.pictureID, oldPath: $0.oldPath, newPath: $0.newPath,
+                                 oldIdentifier: $0.oldIdentifier, newIdentifier: $0.newIdentifier,
+                                 hash: $0.pictureID == custom.id ? "new-hash" : nil,
+                                 oldHash: $0.oldHash)
+        })
+
+        let first = try #require(try await repo.picture(id: pictures[0].id))
+        #expect(first.path == moved.appendingPathComponent(db.prefix + "img-1.jpg").path)
+        #expect(first.identifier == db.prefix + "img-1.jpg")
+        let second = try #require(try await repo.picture(id: custom.id))
+        #expect(second.identifier == custom.identifier)
+        #expect(second.hash == "new-hash")
+
+        try await repo.changePaths(plan.changes.map { $0.reversed(restoringHash: true) })
+        #expect(try await repo.picture(id: pictures[0].id)?.path == pictures[0].path)
+        let restored = try #require(try await repo.picture(id: custom.id))
+        #expect((restored.path, restored.identifier, restored.hash)
+                == (custom.path, custom.identifier, "old-hash"))
+    }
+
+    @Test func changePathsChangesNothingIfAPictureMovedMeanwhile() async throws {
+        let first = try await newPicture()
+        let second = try await newPicture()
+        let rule = PathRewriting.Rule(find: "/path/", replacement: "/other/")
+        let plan = try await repo.pathChangePlan(for: [first, second], rule: rule)
+        #expect(plan.changes.count == 2)
+        #expect(plan.missingFiles == 2)
+        var meanwhile = second
+        meanwhile.path = "/elsewhere/" + second.identifier
+        try await repo.updatePicture(meanwhile)
+
+        await #expect(throws: PicDBError.self) { try await self.repo.changePaths(plan.changes) }
+
+        #expect(try await repo.picture(id: first.id)?.path == first.path)
+    }
+
+    @Test func changePathsKeepsAnIdentifierEditedMeanwhile() async throws {
+        let picture = try await repo.addPicture(NewPicture(
+            identifier: db.prefix + "a.tif", path: "/path/\(db.prefix)a.tif"))
+        let plan = try await repo.pathChangePlan(
+            for: [picture], rule: .init(kind: .fileExtension, replacement: "jpg"))
+        var edited = picture
+        edited.identifier = name("edited")
+        try await repo.updatePicture(edited)
+
+        try await repo.changePaths(plan.changes)
+
+        let result = try #require(try await repo.picture(id: picture.id))
+        #expect(result.path == "/path/\(db.prefix)a.jpg")
+        #expect(result.identifier == edited.identifier)
+    }
+
+    @Test func pathChangePlanSkipsPathsOfOtherPictures() async throws {
+        let picture = try await newPicture()
+        _ = try await repo.addPicture(NewPicture(
+            identifier: name("taken"), path: "/other/" + picture.identifier + ".jpg"))
+        let moved = try await repo.addPicture(NewPicture(
+            identifier: name("Q"), path: "/path/" + picture.identifier + ".jpg"))
+
+        let plan = try await repo.pathChangePlan(
+            for: [moved], rule: .init(find: "/path/", replacement: "/other/"))
+
+        #expect(plan.changes.isEmpty)
+        #expect(plan.skipped.map(\.reason) == ["the new path belongs to another picture"])
+    }
+
     private func temporaryFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("picdb-repo-\(UUID().uuidString)")

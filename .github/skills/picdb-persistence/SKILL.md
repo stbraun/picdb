@@ -23,7 +23,9 @@ user-invocable: true
   table `picture_text`) in `Repository+Text` on `Repository+Scan`;
   renaming files to unify their numbering in `Repository+Numbering`
   (`numberingPlan`, `applyNumbering`), planned by the pure
-  `FileNumbering`.
+  `FileNumbering`; new paths for moved or converted files in
+  `Repository+Paths` (`pathChangePlan`, `changePaths`), planned by the pure
+  `PathRewriting`.
 - Start the pool with `startPool()` (or use `Repository.withRepository`)
   before the first query; it returns once the pool task is running.
 - Reads use `read { db in ... }`, writes `transaction { db in ... }`: one
@@ -40,6 +42,9 @@ user-invocable: true
 - `applyNumbering` updates path and identifier in one transaction and
   renames the files inside it (`moveItem` never overwrites); on failure the
   renamed files get their old names back.
+- `changePaths` updates only records: path where it is still the old one
+  (else nothing changes), identifier only where it is still the old one,
+  hash where the change carries one (undo after recalculating).
 - Bind every value through `PostgresQuery` interpolation. Only fixed names
   from the closed enums (`Table`, `HierarchyTable`, `Assignment`) go in with
   `\(unescaped:)`.

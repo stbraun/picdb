@@ -36,14 +36,22 @@ a Python/Tkinter app. That code was removed after the port; the git tag
     focus to the list, selecting the first picture if none is selected.
     The context menu (Control-click, or ⌃Return at the selection) has Open, Open With
     (registered apps, default first), Quick Look (also Space), Reveal in
-    Finder, Copy Path, Find Person, Recalculate Hash, Unify Numbering and
-    Delete; for a person's pictures also Confirm as … and Not ….
+    Finder, Copy Path, Find Person, Recalculate Hash, Unify Numbering, Change
+    Paths and Delete; for a person's pictures also Confirm as … and Not ….
   - **Unify Numbering…** (context menu, Pictures menu) gives the numbers in
     the selected file names the same number of digits, so they sort
     correctly: `img-1`, `img-10`, `img-100` become `img-001`, `img-010`,
     `img-100`. Only the last number changes, padded to the longest among
     names with the same text around it; a sheet shows the new names first.
     Paths follow, and identifiers that were the file name.
+  - **Change Paths…** (context menu, Pictures menu) points the selected
+    pictures to files that were moved or converted: replace a text or a
+    regular expression (`$1` for groups) in their paths, or change the file
+    extension. Identifiers that were the file name follow. A preview marks
+    the changed part of every path and pictures without a file at the new
+    path (left out unless included); hashes can be recalculated for
+    converted files. **Undo** restores paths, identifiers and hashes; only
+    the records change, never the files.
   - **Find Person…** (context menu, ⇧⌘P) finds the faces in a picture,
     asks for the name of the marked one (completing known names while you
     type), stores the person, and lists

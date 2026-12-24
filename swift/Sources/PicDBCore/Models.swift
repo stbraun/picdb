@@ -256,6 +256,8 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
     case textSearch(String)
     /// The database cannot be reached (unknown database, password, server).
     case connection(String)
+    /// A search-and-replace rule cannot be used (invalid pattern or extension).
+    case pattern(String)
 
     public var description: String {
         switch self {
@@ -267,7 +269,7 @@ public enum PicDBError: Error, Equatable, CustomStringConvertible {
              .unknownEntity(let message), .invalidFile(let message),
              .faceRecognition(let message), .contentSearch(let message),
              .flags(let message), .textSearch(let message),
-             .connection(let message): message
+             .connection(let message), .pattern(let message): message
         }
     }
 }

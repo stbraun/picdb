@@ -185,6 +185,42 @@ import PicDBTestSupport
         _ = empty
     }
 
+    @Test func changePathsOfConvertedFilesAndUndo() async throws {
+        let target = try await picture(file: "tiff")
+        var stored = target
+        stored.hash = "old-hash"
+        try await repo.updatePicture(stored)
+        // Converted outside PicDB: a.jpg replaces a.tif.
+        let converted = (target.path as NSString).deletingPathExtension + ".tif"
+        try FileManager.default.moveItem(atPath: target.path, toPath: converted)
+        stored.path = converted
+        stored.identifier = (converted as NSString).lastPathComponent
+        try await repo.updatePicture(stored)
+        try FileManager.default.moveItem(atPath: converted, toPath: target.path)
+        try Data("jpeg".utf8).write(to: URL(fileURLWithPath: target.path))
+        await select([stored])
+        let picked = try #require(model.selectedPicture)
+
+        let plan = try await model.pathChangePlan(
+            for: [picked], rule: .init(kind: .fileExtension, find: "tif", replacement: "jpg"))
+        #expect(plan.changes.map(\.fileMissing) == [false])
+        #expect(await model.applyPathChanges(plan.changes, recalculatingHashes: true))
+
+        let changed = try #require(try await repo.picture(id: target.id))
+        #expect(changed.path == target.path)
+        #expect(changed.identifier == (target.path as NSString).lastPathComponent)
+        #expect(changed.hash == (try MediaFiles.hash(contentsOf: target.path)))
+        #expect(model.selectedPicture?.path == target.path)
+        #expect(model.lastPathChange != nil)
+
+        #expect(await model.undoPathChange())
+        let undone = try #require(try await repo.picture(id: target.id))
+        #expect((undone.path, undone.identifier, undone.hash)
+                == (converted, stored.identifier, "old-hash"))
+        #expect(model.selectedPicture?.path == converted)
+        #expect(model.lastPathChange == nil)
+    }
+
     @Test func hashOfMissingFileIsReported() async throws {
         let missing = try await picture()
         await select([missing])
